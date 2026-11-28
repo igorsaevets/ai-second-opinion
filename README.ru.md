@@ -3,10 +3,11 @@
 [![selftest](https://github.com/igorsaevets/ai-second-opinion/actions/workflows/selftest.yml/badge.svg)](https://github.com/igorsaevets/ai-second-opinion/actions/workflows/selftest.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![no dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](INSTALL.md)
+[![English](https://img.shields.io/badge/README-English-lightgrey.svg)](README.md) [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-blue.svg)](README.ru.md) [![简体中文](https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey.svg)](README.zh-CN.md)
 
 **Каждая нейросеть знает своё. Спросите несколько сразу — и получите не только проверку, но и советы, которых одна модель вам бы не дала. Включая то, о чём вы не спрашивали.**
 
-**Один документ уходит сразу нескольким ИИ-моделям, а на выходе — один отчёт.** Отправить документ вендорам тех каналов, которые вы включили, — в этом и смысл; у самого инструмента нет сервера, он ничего не собирает и сам по себе только проверяет на GitHub, не вышла ли новая версия, не чаще раза в день ([что куда уходит](PRIVACY.md)).
+**Один документ — код, план, записка — уходит сразу нескольким нейросетям (GPT, Gemini, Grok, Qwen, Kimi, DeepSeek, GLM и другим), а на выходе — один отчёт.** Отправить документ вендорам тех каналов, которые вы включили, — в этом и смысл; у самого инструмента нет сервера, он ничего не собирает и сам по себе только проверяет на GitHub, не вышла ли новая версия, не чаще раза в день ([что куда уходит](PRIVACY.md)).
 
 ## Что нашёл настоящий прогон
 
@@ -48,7 +49,7 @@
 
 Чистый Python, ноль зависимостей, лицензия MIT.
 
-[English version](README.md) · [Техническое описание](TECHNICAL.md) ·
+[English version](README.md) · [中文版](README.zh-CN.md) · [Техническое описание](TECHNICAL.md) ·
 [Установка](INSTALL.md) · [Если что-то сломалось](TROUBLESHOOTING.md) ·
 [Для ИИ-агентов](AGENTS.md)
 

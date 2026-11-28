@@ -3,10 +3,11 @@
 [![selftest](https://github.com/igorsaevets/ai-second-opinion/actions/workflows/selftest.yml/badge.svg)](https://github.com/igorsaevets/ai-second-opinion/actions/workflows/selftest.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![no dependencies](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](INSTALL.md)
+[![English](https://img.shields.io/badge/README-English-blue.svg)](README.md) [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-lightgrey.svg)](README.ru.md) [![简体中文](https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-lightgrey.svg)](README.zh-CN.md)
 
 **Every AI model knows different things. Ask several at once and you get not only a check, but advice no single model would have given you — including on what you did not ask.**
 
-**One document goes to several AI models at once, and one report comes back.** Sending your document to the AI vendors behind the channels you turn on is the whole point; the tool itself has no server and collects nothing, and on its own it only checks GitHub for a new version, at most once a day ([what goes where](PRIVACY.md)).
+**One document — code, a plan, a memo — goes to several AI models at once (GPT, Gemini, Grok, Qwen, Kimi, DeepSeek, GLM and more), and one report comes back.** Sending your document to the AI vendors behind the channels you turn on is the whole point; the tool itself has no server and collects nothing, and on its own it only checks GitHub for a new version, at most once a day ([what goes where](PRIVACY.md)).
 
 ## What a real run found
 
@@ -48,7 +49,7 @@ In Claude Code the plugin reacts to "second opinion" by itself. For any other ag
 
 Pure Python, zero dependencies, MIT license.
 
-[Русская версия](README.ru.md) · [How it works, in technical detail](TECHNICAL.md) ·
+[Русская версия](README.ru.md) · [中文版](README.zh-CN.md) · [How it works, in technical detail](TECHNICAL.md) ·
 [Install](INSTALL.md) · [When something breaks](TROUBLESHOOTING.md) ·
 [For AI agents](AGENTS.md)
 
