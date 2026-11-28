@@ -7431,11 +7431,13 @@ def suite_r86_self_update():
 
         # ---- (m) no kit document promises an update that does not happen ------------------
         roots = [os.path.join(HERE, "kit"), os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))]
+        # R198 И-2 (2026-11-28): README.zh-CN.md joined the kit; its «updates itself» would read so
         stale = ("auto-updates)", "updates itself", "arrive on their own", "обновляется сам",
-                 "nothing phones home", "no phone-home", "updates itself with nobody")
+                 "nothing phones home", "no phone-home", "updates itself with nobody",
+                 "自动更新自己", "会自己更新", "自行更新")
         seen, bad = [], []
-        for name in ("INSTALL.md", "README.md", "README.ru.md", "TECHNICAL.md", "SECURITY.md",
-                     "PRIVACY.md", "AGENTS.md"):
+        for name in ("INSTALL.md", "README.md", "README.ru.md", "README.zh-CN.md", "TECHNICAL.md",
+                     "SECURITY.md", "PRIVACY.md", "AGENTS.md"):
             p = next((os.path.join(r, name) for r in roots if os.path.isfile(os.path.join(r, name))),
                      None)
             if not p:
@@ -7445,7 +7447,7 @@ def suite_r86_self_update():
             for s in stale:
                 if s in text:
                     bad.append("%s: %r" % (name, s))
-            if name in ("INSTALL.md", "README.md", "README.ru.md", "AGENTS.md") \
+            if name in ("INSTALL.md", "README.md", "README.ru.md", "README.zh-CN.md", "AGENTS.md") \
                     and "update_check.py --apply" not in text:
                 bad.append("%s: does not name update_check.py --apply" % name)
         check("README.md" in seen and not bad,
