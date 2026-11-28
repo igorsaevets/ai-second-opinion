@@ -266,6 +266,20 @@ def _is_timeout(e):
     return isinstance(e, (socket.timeout, TimeoutError))
 
 
+_MODEL_PLACEHOLDERS = frozenset(("unknown", "none", "null"))
+
+
+def _served_model(ev):
+    """R196 (2026-11-27): the model an API frame says it was SERVED by, or None. An `error` frame names no model that
+    answered - OpenRouter's mid-stream error frame carries `"model": "unknown"`, and K101's GLM 5.3 FlashX Legal (six
+    HTTP-500 frames from Z.AI, zero tokens) was graded «MODEL SUBSTITUTION ... served 'unknown'», which sent the
+    reader to a swapped model instead of the provider's outage."""
+    m = ev.get("model") if isinstance(ev, dict) else None
+    if not isinstance(m, str) or not m.strip() or ev.get("error"):
+        return None
+    return None if m.strip().lower() in _MODEL_PLACEHOLDERS else m
+
+
 def _arm_read(sock, *moments):
     """Set the socket's per-read limit to the time left until the nearest of `moments` (epoch seconds; None = no
     limit). False when that moment has already come."""
@@ -1322,6 +1336,19 @@ FIRECRAWL_DENY = [
     "firecrawl_interact", "firecrawl_interact_stop",
 ]
 
+# R191 (Igor 2026-11-19 «Да, вараинт A»: opencode voices lose firecrawl's paid tools, the rest of MCP stays).
+# FIRECRAWL_DENY above is a DENY list of 15 July names, while firecrawl-mcp serves 33 tools today (alexandria_*,
+# people_company_*, jobs_search, developer_search, gov_search ... are metered and not on it). An opencode run gets the
+# opposite shape: every tool of a firecrawl server denied, then the two Codex keeps (scrape, map) allowed back - a tool
+# firecrawl adds later stays denied. opencode 2.x `permissions` rules (action = <server>_<tool>, the LAST matching
+# rule wins), appended to the run's own config. Measured on 2.3.2, free (runs/r191-relay-agent-guard/deny_probe*.out):
+# Code Mode's search() 33 -> 2 firecrawl tools; a denied tool's nested call refused («Unknown tool»); the user's own
+# global rules kept (Igor's firecrawl_search deny held under a run list of one unrelated rule); the shared background
+# service never reads a run's config (33 visible) - so call_opencode moves such a run to a private server.
+OPENCODE_FIRECRAWL_RULES = [{"action": "*firecrawl_*", "resource": "*", "effect": "deny"},
+                            {"action": "*firecrawl_scrape", "resource": "*", "effect": "allow"},
+                            {"action": "*firecrawl_map", "resource": "*", "effect": "allow"}]
+
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -1545,6 +1572,231 @@ def _known_secret_values():
         v = v.strip()
         if _SECRET_ENV_VALUE.match(v) and not v.startswith("/") and "://" not in v:
             out.setdefault(k.upper(), set()).add(v)
+    return out
+
+
+def _jsonc_loads(text):
+    """json.loads of a JSONC text (opencode's config): // and /* */ comments and trailing commas dropped OUTSIDE
+    strings (a URL's `//` stays). ValueError like json.loads."""
+    def scan(s, keep):
+        out, i, n, in_str = [], 0, len(s), False
+        while i < n:
+            c = s[i]
+            if in_str:
+                out.append(c)
+                if c == "\\" and i + 1 < n:
+                    out.append(s[i + 1])
+                    i += 2
+                    continue
+                in_str = c != '"'
+                i += 1
+                continue
+            if c == '"':
+                in_str = True
+                out.append(c)
+                i += 1
+                continue
+            i = keep(s, i, out)
+        return "".join(out)
+
+    def no_comments(s, i, out):
+        if s.startswith("//", i):
+            j = s.find("\n", i)
+            return len(s) if j == -1 else j
+        if s.startswith("/*", i):
+            j = s.find("*/", i + 2)
+            return len(s) if j == -1 else j + 2
+        out.append(s[i])
+        return i + 1
+
+    def no_trailing_commas(s, i, out):
+        if s[i] == ",":
+            j = i + 1
+            while j < len(s) and s[j] in " \t\r\n":
+                j += 1
+            if j < len(s) and s[j] in "}]":
+                return i + 1
+        out.append(s[i])
+        return i + 1
+    return json.loads(scan(scan((text or "").lstrip("﻿"), no_comments), no_trailing_commas))
+
+
+def _opencode_config_docs():
+    """[(path or label, dict | None)] - the opencode config a harness run's opencode reads (R191): the global files
+    (opencode's XDG config folder - XDG_CONFIG_HOME or ~/.config - config.json, opencode.json, opencode.jsonc),
+    OPENCODE_CONFIG's file, OPENCODE_CONFIG_DIR's files and OPENCODE_CONFIG_CONTENT. No project config: the harness
+    runs opencode in its neutral folder with the project config off. A file that cannot be parsed gives None."""
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    paths = [os.path.join(base, "opencode", n) for n in ("config.json", "opencode.json", "opencode.jsonc")]
+    if os.environ.get("OPENCODE_CONFIG"):
+        paths.append(os.environ["OPENCODE_CONFIG"])
+    if os.environ.get("OPENCODE_CONFIG_DIR"):
+        paths += [os.path.join(os.environ["OPENCODE_CONFIG_DIR"], n) for n in ("opencode.json", "opencode.jsonc")]
+    docs, seen = [], set()
+    for p in paths:
+        rp = os.path.normcase(os.path.realpath(p))
+        if rp in seen or not os.path.isfile(p):
+            continue
+        seen.add(rp)
+        try:
+            with open(p, encoding="utf-8") as f:
+                doc = _jsonc_loads(f.read())
+        except (OSError, ValueError, UnicodeDecodeError):
+            doc = None
+        docs.append((p, doc if isinstance(doc, dict) else None))
+    if os.environ.get("OPENCODE_CONFIG_CONTENT"):
+        try:
+            doc = _jsonc_loads(os.environ["OPENCODE_CONFIG_CONTENT"])
+        except ValueError:
+            doc = None
+        docs.append(("OPENCODE_CONFIG_CONTENT", doc if isinstance(doc, dict) else None))
+    return docs
+
+
+def _opencode_mcp_entries(doc):
+    """(name, entry) of every MCP server one opencode config declares: 1.x `mcp.<name>`, 2.x `mcp.servers.<name>`."""
+    mcp = doc.get("mcp") if isinstance(doc, dict) else None
+    out = []
+    for k, v in (mcp.items() if isinstance(mcp, dict) else []):
+        if not isinstance(v, dict):
+            continue
+        if k == "servers" and not any(x in v for x in ("type", "command", "url")):
+            out += [(n, e) for n, e in v.items() if isinstance(e, dict)]
+        else:
+            out.append((k, v))
+    return out
+
+
+def _opencode_firecrawl_servers(docs=None):
+    """Sorted names of the enabled firecrawl MCP servers (the name, the command / args or the url says firecrawl) in
+    the opencode config; None when a config file exists but cannot be read and no firecrawl server was seen - the
+    guard then applies anyway (fail closed)."""
+    docs = _opencode_config_docs() if docs is None else docs
+    names, unreadable = set(), False
+    for _label, doc in docs:
+        if doc is None:
+            unreadable = True
+            continue
+        for n, e in _opencode_mcp_entries(doc):
+            if e.get("enabled") is False or e.get("disabled") is True:
+                continue
+            cmd = e.get("command")
+            words = [n, e.get("url")] + (list(cmd) if isinstance(cmd, list) else [cmd]) + list(e.get("args") or [])
+            if any(isinstance(w, str) and "firecrawl" in w.lower() for w in words):
+                names.add(n)
+    return None if unreadable and not names else sorted(names)
+
+
+_CONFIG_SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PAT|AUTHORIZATION"
+                                 r"|CREDENTIALS?)(?:_|$)")
+
+
+def _config_secret_name(k):
+    """True for a config key that names a secret: KEY, TOKEN, SECRET, ... with camelCase, dashes and dots split
+    (tavilyApiKey, x-api-key, PLAYWRIGHT_MCP_EXTENSION_TOKEN)."""
+    return bool(_CONFIG_SECRET_NAME.search(re.sub(r"[-.\s]+", "_", re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(k)))))
+
+
+def _config_secret_value(v):
+    """The secret in one config string, or None: an auth scheme word dropped (Bearer / Basic / Token), references
+    ({env:..}, {file:..}, ${..}), URLs and paths skipped, then the env rule's shape (_SECRET_ENV_VALUE, >= 20)."""
+    if not isinstance(v, str):
+        return None
+    v = re.sub(r"(?i)^(?:bearer|basic|token)\s+", "", v.strip())
+    if "{env:" in v or "{file:" in v or "${" in v or "://" in v or v.startswith(("/", "~", ".")) \
+            or re.match(r"[A-Za-z]:[\\/]", v):
+        return None
+    return v if _SECRET_ENV_VALUE.match(v) else None
+
+
+def _config_secret_harvest(doc):
+    """Every secret VALUE written inline in one parsed config (R191): a string under a secret-named key, any string of
+    a `headers` map, a secret-named query parameter or the password of a URL, `--<secret-name>=<v>` and
+    `--<secret-name> <v>` in an argument list. A set; nothing is printed."""
+    import urllib.parse as _up
+    out = set()
+
+    def add(v):
+        s = _config_secret_value(v)
+        if s:
+            out.add(s)
+
+    def walk(o, key="", in_headers=False):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                walk(v, str(k), str(key).lower() == "headers")
+        elif isinstance(o, list):
+            prev = ""
+            for x in o:
+                if not isinstance(x, str):
+                    walk(x, key)
+                    prev = ""
+                    continue
+                m = re.match(r"--?([A-Za-z][\w.-]*)=(.+)$", x)
+                if m and _config_secret_name(m.group(1)):
+                    add(m.group(2))
+                elif re.match(r"--?[A-Za-z][\w.-]*$", prev) and _config_secret_name(prev.lstrip("-")):
+                    add(x)
+                if "://" in x:
+                    walk(x, "")
+                prev = x
+        elif isinstance(o, str):
+            if in_headers or _config_secret_name(key):
+                add(o)
+            if "://" in o:
+                try:
+                    u = _up.urlsplit(o.strip())
+                    add(u.password)
+                    for qk, qv in _up.parse_qsl(u.query):
+                        if _config_secret_name(qk):
+                            add(qv)
+                except ValueError:
+                    pass
+    walk(doc)
+    return out
+
+
+def _config_secret_values():
+    """{LABEL: {values}} of the secrets written INLINE in the configs a relay agent can open (R191, Igor 2026-11-19
+    «Да, вараинт A»): the opencode config the agent runs under (_opencode_config_docs) and Claude Code's user config
+    (CLAUDE_CONFIG_DIR's or the home's .claude.json - MCP keys added with `claude mcp add -e` live there). Values stay
+    in memory; every caller prints names and counts only. Not read, on purpose: the CLIs' credential STORES (opencode
+    auth.json / mcp-auth.json, Claude's .credentials.json, Codex auth.json and config.toml, Grok / Qwen / Muse auth
+    files) - kit SECURITY.md says why."""
+    out = {}
+    for _label, doc in _opencode_config_docs():
+        vals = _config_secret_harvest(doc) if doc else set()
+        if vals:
+            out.setdefault("OPENCODE_CONFIG", set()).update(vals)
+    cdir = os.environ.get("CLAUDE_CONFIG_DIR")
+    p = os.path.join(cdir, ".claude.json") if cdir else os.path.join(os.path.expanduser("~"), ".claude.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError, UnicodeDecodeError):
+        doc = None
+    vals = _config_secret_harvest(doc) if isinstance(doc, dict) else set()
+    if vals:
+        out.setdefault("CLAUDE_CONFIG", set()).update(vals)
+    # R194 И-2: a Kimi Code CLI relay agent runs under that CLI's own MCP file (KIMI_CODE_HOME or ~/.kimi-code).
+    kh = os.environ.get("KIMI_CODE_HOME") or os.path.join(os.path.expanduser("~"), ".kimi-code")
+    try:
+        with open(os.path.join(kh, "mcp.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError, UnicodeDecodeError):
+        doc = None
+    vals = _config_secret_harvest(doc) if isinstance(doc, dict) else set()
+    if vals:
+        out.setdefault("KIMI_CODE_MCP", set()).update(vals)
+    return out
+
+
+def _relay_secret_values():
+    """What the relay meter's scrub knows for a channel that may not read keys: this machine's secret env values
+    (_known_secret_values) plus the keys written inline in the configs (_config_secret_values, R191)."""
+    out = {k: set(v) for k, v in _known_secret_values().items()}
+    for k, v in _config_secret_values().items():
+        out.setdefault(k, set()).update(v)
     return out
 
 
@@ -2289,7 +2541,8 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
     """
     try:
         os.makedirs(outdir, exist_ok=True)
-        skip = {"REPORT.md", "HANDOFF.md", "BRIEF.md", "PROMPT.md", "agent.md"}
+        # R193: PROGRESS.md (the harness's live state) and READING.md (the reader's notes) are not answers either.
+        skip = {"REPORT.md", "HANDOFF.md", "BRIEF.md", "PROMPT.md", "agent.md", PROGRESS_MD, READING_MD}
         # Map each answer file back to its channel record - for the reading ORDER (Igor, R72:
         # «начинай читать ответы от умных моделей») and for the answer-cap meter. A file no
         # record claims sorts LAST (order 9): it is already flagged as an orphan below, and an
@@ -2312,7 +2565,7 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
         copy_of = {str(_r.get("answer_copy")).lower(): _cn for _cn, _r in (results or {}).items()
                    if isinstance(_r, dict) and _r.get("answer_copy")}
         files, sidecars, attempts = [], [], []
-        for fn in sorted(os.listdir(outdir)):
+        for fn, p in _answer_files(outdir):          # R193 И-3: + the plain answers in .never-read/
             if not fn.endswith(".md") or fn in skip:
                 continue
             # R144 И-7 (H18): the harness's own quote check of an answer (B-9 sidecar) is neither an
@@ -2320,10 +2573,9 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
             if fn.lower().endswith(".quote-verify.md"):
                 sidecars.append(fn)
                 continue
-            if fn.lower() in attempt_of and os.path.isfile(os.path.join(outdir, fn)):
+            if fn.lower() in attempt_of and os.path.isfile(p):
                 attempts.append(fn)
                 continue
-            p = os.path.join(outdir, fn)
             if not os.path.isfile(p):
                 continue
             size = os.path.getsize(p)
@@ -2397,7 +2649,7 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
         # that is not in the folder (moved, deleted, never written). Checked on the filesystem itself.
         claimed_absent = sorted("%s (%s)" % (r["answer_file"], n) for n, r in results.items()
                                 if isinstance(r, dict) and r.get("answer_file")
-                                and not os.path.isfile(os.path.join(outdir, str(r["answer_file"]))))
+                                and not _answer_on_disk(outdir, str(r["answer_file"])))
 
         L = ["# Handoff — what this round produced, and what reading it costs", "",
              "**Which files exist** was read off the filesystem — a directory listing of `%s` "
@@ -2651,6 +2903,925 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
         log("  note: the handoff manifest could not be written (%r). The answers are unaffected; "
             "list %s by hand." % (exc, outdir))
         return None
+
+
+# ---- R193 (2026-11-22): the round's LIVE progress - read the answers that are ready while the rest run ----
+# The operator, 2026-11-20, after a panel whose 13 voices had answered by 23:30 while one slow MiMo session held the
+# round open until 00:59: «ИИ агент, который запускает второе мнение, знает, что можно читать ответы уже тех моделей,
+# которые ответили, и что бы помнил, что надо прочитать и другие когда закончат. А если прошло к примеру 2 часа и
+# какая-то модель не давала ответ, значит ее пропускает или читает что есть.» The same audit: a channel that died
+# in 22 s wrote no file, and its reader told him for two hours it was «still working». So the harness writes, on
+# every start and every end of a channel, PROGRESS.md (for the reader) + progress.json (for `--progress` /
+# `--wait`): who answered (and where), who still runs (since when, its limit), who FAILED (why), who is NEVER READ.
+# The reader's own notes go to READING.md in the same folder - one `## FILE.md` heading per answer read - so what
+# it has read survives /compact; this code only parses those headings. Never raises: progress that could break the
+# round it describes is worse than none.
+PROGRESS_MD, PROGRESS_JSON, READING_MD = "PROGRESS.md", "progress.json", "READING.md"
+PROGRESS_LATE_S = 7200            # the operator's example (2026-11-20): 2 hours after the launch
+WAIT_DEFAULT_S = 540              # under a 10-minute tool limit; background runs have none
+
+
+def _pid_alive(pid):
+    """True / False whether process `pid` is running now; None when it cannot be told. Never raises."""
+    try:
+        pid = int(pid)
+        if pid <= 0:
+            return None
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            h = k.OpenProcess(0x1000, False, pid)            # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return False if ctypes.get_last_error() == 87 else None   # 87: no such process
+            try:
+                code = ctypes.c_ulong()
+                if not k.GetExitCodeProcess(h, ctypes.byref(code)):
+                    return None
+                return code.value == 259                      # STILL_ACTIVE
+            finally:
+                k.CloseHandle(h)
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except Exception:                                         # noqa: BLE001
+        return None
+
+
+def _reading_heads(run_dir):
+    """The answer files the READER has noted in READING.md (`## FILE.md` / `### FILE.md` headings), upper-cased."""
+    try:
+        with open(os.path.join(run_dir, READING_MD), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return set()
+    return {m.group(1).upper() for m in re.finditer(r"(?m)^#{2,3}\s+`?([A-Za-z0-9_.\-]+\.md)`?", text)}
+
+
+def _hms(ts):
+    try:
+        return time.strftime("%H:%M:%S", time.localtime(float(ts)))
+    except Exception:                                         # noqa: BLE001
+        return "?"
+
+
+def _dur(s):
+    s = int(max(0, s or 0))
+    return ("%dh %02dm" % (s // 3600, s % 3600 // 60)) if s >= 3600 else ("%dm %02ds" % (s // 60, s % 60))
+
+
+def render_progress(snap, read=(), now=None, alive=None):
+    """PROGRESS.md text from a progress snapshot. `read` = upper-cased file names with a READING.md heading; `alive`
+    = whether the harness pid runs (None: not checked). Shared by the harness and `--progress` / `--wait`."""
+    now = now or time.time()
+    read = set(read or ())
+    rows = list(snap.get("rows") or [])
+    ended = snap.get("state") == "ended"
+    stopped = (not ended) and alive is False
+
+    def rank(r):
+        st = r.get("state")
+        if r.get("never_read"):
+            return (4, 0, r.get("name") or "")
+        if st in ("answered", "partial"):
+            return (0, 0 if r.get("must_read") else (r.get("read_order") or 9), r.get("name") or "")
+        if st == "running":
+            return (1, int((r.get("start") or 0) + (r.get("limit_s") or 0)), r.get("name") or "")
+        return (2, 0, r.get("name") or "")
+
+    rows.sort(key=rank)
+    readable = [r for r in rows if r.get("state") in ("answered", "partial") and not r.get("never_read")]
+    todo = [r for r in readable if str(r.get("file") or "").upper() not in read]
+    running = [r for r in rows if r.get("state") == "running" and not r.get("never_read")]
+    failed = [r for r in rows if r.get("state") == "failed" and not r.get("never_read")]
+    never = [r for r in rows if r.get("never_read")]
+    head = "ENDED" if ended else ("HARNESS NOT RUNNING - the round was stopped" if stopped else "RUNNING")
+    L = ["# Round progress - %s (seq %s, updated %s)" % (head, snap.get("seq"), _hms(snap.get("updated") or now)), "",
+         "Started %s, %s ago; harness pid %s%s. Answered %d of %d voices, read %d, running %d, failed %d, never read %d."
+         % (_hms(snap.get("started")), _dur(now - float(snap.get("started") or now)), snap.get("pid"),
+            "" if alive is None else (" (running)" if alive else " (NOT running)"),
+            len(readable), len(rows) - len(never), len(readable) - len(todo), len(running), len(failed), len(never))]
+    if snap.get("phase") and not ended:
+        L.append(str(snap["phase"]))
+    L.append("")
+    if todo:
+        L.append("READ NOW (smart-first, ★ first): " + ", ".join(
+            "%s%s (~%.1fK tok%s)" % ("★ " if r.get("must_read") else "", r.get("file"), (r.get("bytes") or 0) / 4000.0,
+                                     ", PARTIAL" if r.get("state") == "partial" else "") for r in todo))
+    elif ended:
+        L.append("ROUND ENDED: every answer is read - HANDOFF.md is the final manifest." if readable else
+                 "ROUND ENDED with no answer to read - see HANDOFF.md / REPORT.md.")
+    elif stopped:
+        L.append("Nothing new will arrive: the harness is gone. Read what is listed; RUNNING rows will not finish.")
+    else:
+        L.append("Nothing new to read yet - wait: `orchestrate.py --wait <this folder>`.")
+    late = [r for r in running if (now - float(snap.get("started") or now)) > float(snap.get("late_after_s") or
+                                                                                      PROGRESS_LATE_S)]
+    if late and not stopped:
+        L.append("⏰ Over 2 h since the launch, still running: %s - do not wait for it: give the synthesis on the "
+                 "voices you have («rests on k of n»), then revise when it lands." % ", ".join(r["name"] for r in late))
+    L += ["", "| voice | file | state | size | read |", "|---|---|---|---|---|"]
+    for r in rows:
+        st, nm = r.get("state"), r.get("name")
+        voice = "%s%s (%s)" % ("★ " if r.get("must_read") else "", nm, r.get("model") or "?")
+        if r.get("role") == "fallback" and r.get("primary"):
+            voice += ", fallback for %s" % r["primary"]
+        elif r.get("role") == "retry":
+            voice += ", retry"
+        if r.get("never_read"):
+            state = "NEVER READ (operator's rule) - never open, grep or count it; it is not part of the panel's view"
+        elif st == "running":
+            lim = r.get("limit_s")
+            state = "RUNNING since %s (%s)%s" % (_hms(r.get("start")), _dur(now - float(r.get("start") or now)),
+                                                 (", limit %s" % _hms(float(r.get("start") or now) + lim)) if lim
+                                                 else "")
+            if stopped:
+                state += " - will NOT finish (harness gone)"
+        elif st in ("answered", "partial"):
+            state = "%s %s (%s)" % ("ANSWERED" if st == "answered" else "PARTIAL (no clean end - read as partial)",
+                                    _hms(r.get("end")), _dur(float(r.get("end") or now) - float(r.get("start") or now)))
+        else:
+            state = "FAILED %s (%s): %s" % (_hms(r.get("end")), _dur(float(r.get("end") or now) -
+                                                                      float(r.get("start") or now)),
+                                            (r.get("reason") or "no answer").replace("|", "/")[:160])
+        shown = st in ("answered", "partial") and not r.get("never_read")     # a never-read file is not named
+        size = ("%d B ~%.1fK tok" % (r["bytes"], r["bytes"] / 4000.0)) if (shown and r.get("bytes")) else ""
+        rd = "yes" if shown and str(r.get("file") or "").upper() in read else ""
+        L.append("| %s | %s | %s | %s | %s |" % (voice, r.get("file") if shown else "-", state, size, rd))
+    L += ["", "How to read while it runs (R193): read each READ NOW file yourself, smart-first; after each one append "
+          "`## <FILE>.md` + your findings (accepted / rejected / backlog, UNASKED) to READING.md in this folder - it "
+          "survives /compact, and `--progress` counts it as read. A FAILED voice will not answer (its fallback row, "
+          "if any, is that voice now). Every conclusion says how many voices it rests on. Next event: "
+          "`orchestrate.py --wait <this folder>`; the state at any time: `orchestrate.py --progress <this folder>`.",
+          ""]
+    return "\n".join(L)
+
+
+class _RoundProgress:
+    """R193: the live state of one review round - rows per launched channel, written to PROGRESS.md + progress.json
+    on every event (atomic replace, a few retries: on Windows a reader holding the file blocks os.replace, E-245).
+    Thread-safe: `done` runs in the worker thread of the finished channel. Never raises."""
+
+    def __init__(self, outdir, plan=None, panel=None, marker=None, started=None):
+        self.outdir, self.plan, self.panel, self.marker = outdir, (plan or {}), panel, marker
+        self.started = started or time.time()
+        self.rows, self.order, self.seq = {}, [], 0
+        self.state, self.phase_note, self.ended = "running", None, None
+        self.lock = threading.Lock()
+        self.warned = False
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "channels.json"), encoding="utf-8") as fh:
+                self._reg = json.load(fh).get("channels") or {}
+        except Exception:                                     # noqa: BLE001 - same fallback as _registry_default
+            self._reg = {}
+
+    def _row(self, name):
+        row = self.rows.get(name)
+        if row is None:
+            p, c = (self.plan.get(name) or {}), (self._reg.get(name) or {})
+            row = {"name": name, "file": name.upper() + ".md", "model": str(p.get("model") or p.get("label") or "")[:60],
+                   "limit_s": _seconds(p.get("timeout"), None), "read_order": c.get("read_order") or None,
+                   "must_read": bool(c.get("must_read")), "never_read": c.get("never_read") is True,
+                   "role": "primary", "primary": None, "state": "running", "start": None, "end": None,
+                   "bytes": None, "reason": None}
+            self.rows[name] = row
+            self.order.append(name)
+        return row
+
+    def _apply(self, row, rec):
+        rec = rec if isinstance(rec, dict) else {}
+        row["end"] = row.get("end") or time.time()
+        if rec.get("answer_file"):
+            row["file"] = os.path.basename(str(rec["answer_file"]))
+        has = _has_answer(rec)
+        row["state"] = ("answered" if rec.get("ok") else "partial") if has else "failed"
+        p = os.path.join(self.outdir, row["file"])
+        try:
+            row["bytes"] = os.path.getsize(p) if os.path.isfile(p) else len((rec.get("text") or "").encode("utf-8"))
+        except OSError:
+            row["bytes"] = None
+        why = rec.get("error") or "; ".join(str(w) for w in (rec.get("warnings") or [])[:2])
+        row["reason"] = scrub(str(why))[:300] if (why and row["state"] != "answered") else None
+
+    def add(self, name, role="primary", primary=None):
+        try:
+            with self.lock:
+                row = self._row(name)
+                row.update({"role": role, "primary": primary, "state": "running", "start": time.time(),
+                            "end": None, "bytes": None, "reason": None})
+                self._write()
+        except Exception as exc:                              # noqa: BLE001
+            self._warn(exc)
+
+    def done(self, name, rec):
+        try:
+            with self.lock:
+                row = self._row(name)
+                if row.get("start") is None:
+                    row["start"] = time.time()
+                row["end"] = None
+                self._apply(row, rec)
+                self._write()
+        except Exception as exc:                              # noqa: BLE001
+            self._warn(exc)
+
+    def phase(self, note):
+        try:
+            with self.lock:
+                self.phase_note = note
+                self._write()
+        except Exception as exc:                              # noqa: BLE001
+            self._warn(exc)
+
+    def end(self, results=None):
+        """The round is over: every row from its FINAL record (retries merged, fallbacks noted)."""
+        try:
+            with self.lock:
+                for n, r in sorted((results or {}).items()):
+                    row = self._row(n)
+                    if row.get("start") is None:
+                        row["start"] = self.started
+                    if row.get("state") == "running" or isinstance(r, dict):
+                        self._apply(row, r)
+                self.state, self.ended = "ended", time.time()
+                self._write()
+        except Exception as exc:                              # noqa: BLE001
+            self._warn(exc)
+
+    def snapshot(self):
+        return {"version": 1, "seq": self.seq, "pid": os.getpid(), "state": self.state, "started": self.started,
+                "updated": time.time(), "ended": self.ended, "panel": self.panel, "marker": self.marker,
+                "phase": self.phase_note, "late_after_s": PROGRESS_LATE_S,
+                "rows": [dict(self.rows[n]) for n in self.order]}
+
+    def _write(self):
+        self.seq += 1
+        snap = self.snapshot()
+        md = render_progress(snap, read=_reading_heads(self.outdir))
+        for path, text in ((os.path.join(self.outdir, PROGRESS_JSON), json.dumps(snap, ensure_ascii=False, indent=1)),
+                           (os.path.join(self.outdir, PROGRESS_MD), md)):
+            for attempt in range(6):
+                try:
+                    _atomic_write(path, text)
+                    break
+                except OSError as exc:
+                    if attempt == 5:
+                        self._warn(exc)
+                    time.sleep(0.1)
+
+    def _warn(self, exc):
+        if not self.warned:
+            self.warned = True
+            log("  note: the live progress file could not be written (%r) - the round is unaffected." % (exc,))
+
+
+def _future_record(f):
+    """A finished future's channel record for the live progress - the record, or a failed one for a raise."""
+    try:
+        r = f.result()
+        return r if isinstance(r, dict) else {"ok": False, "error": "channel returned %s" % type(r).__name__}
+    except BaseException as exc:                              # noqa: BLE001 - mirrors the round's own catch-all
+        return {"ok": False, "error": "channel raised: %r" % (exc,)}
+
+
+NEVER_READ_DIR = ".never-read"
+
+
+def _never_read_dir(outdir):
+    """R193 И-3: `<out>/.never-read/`, hidden BEFORE anything is written into it - a dot name, on Windows the hidden
+    attribute too, and a line in `.ignore` and `.rgignore` (ripgrep reads both outside git, so Claude Code's Grep and
+    `rg` skip it). Returns its path; never raises (a folder that could not be hidden is still compressed at the end)."""
+    hid = os.path.join(outdir, NEVER_READ_DIR)
+    try:
+        os.makedirs(hid, exist_ok=True)
+        if os.name == "nt":
+            import ctypes
+            ctypes.windll.kernel32.SetFileAttributesW(hid, 0x2)          # FILE_ATTRIBUTE_HIDDEN
+        for ign in (".ignore", ".rgignore"):
+            p = os.path.join(outdir, ign)
+            old = open(p, encoding="utf-8").read() if os.path.isfile(p) else ""
+            if "/%s/" % NEVER_READ_DIR not in old.split():
+                with open(p, "a", encoding="utf-8") as fh:
+                    fh.write(("" if not old or old.endswith("\n") else "\n") + "/%s/\n" % NEVER_READ_DIR)
+    except Exception:                                    # noqa: BLE001 - see the docstring
+        pass
+    return hid
+
+
+def _channel_answer_path(outdir, cname, reg):
+    """R193 И-3: where a channel's answer is written. A `never_read` channel's goes into the hidden `.never-read/` from
+    its first byte - its `.fetches` and `.quote-verify.md` follow, both are named after the answer's folder - so it is
+    never a plain file in the run folder while the round runs (R193 И-2 moved it there only at the end, while the
+    reader now reads the answers as they land)."""
+    base = cname.upper() + ".md"
+    if _never_read(reg, cname):
+        return os.path.join(_never_read_dir(outdir), base)
+    return os.path.join(outdir, base)
+
+
+def _answer_files(outdir):
+    """(name, path) of the answer-shaped files of a run folder: its top-level `*.md`, then the plain `*.md` in
+    `.never-read/` (R193 И-3: a never_read answer lives there; HANDOFF names it as never to be opened)."""
+    out = []
+    for d in (outdir, os.path.join(outdir, NEVER_READ_DIR)):
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        out += [(fn, os.path.join(d, fn)) for fn in names if fn.endswith(".md")]
+    return out
+
+
+def _answer_on_disk(outdir, name):
+    """True when answer file `name` is in the run folder or in its `.never-read/` (R193 И-3)."""
+    return any(os.path.isfile(os.path.join(outdir, *x)) for x in ((name,), (NEVER_READ_DIR, name)))
+
+
+def _hide_never_read(outdir, results):
+    """R193 И-2 (2026-11-23): the operator's «никогда не читать ответ от Nemotron» held by the FILES, not only by the
+    words around them. On 2026-11-19 a session grepped a run folder for a phrase and read the Nemotron answer: it lay
+    there under a plain name, and HANDOFF's «never open» line sat in another file. R193 И-3: the answer, its
+    `.quote-verify.md` and its `.fetches` are written into the hidden `.never-read/` from the first byte
+    (_channel_answer_path); here, at the very end of the round (REPORT, HANDOFF, PROGRESS and the citation audit are done),
+    every plain file there is gzip-compressed and every folder (`<channel>.fetches` - a FOLDER in real runs, R196) is
+    packed into a `.tar.gz`; a `<channel>.` file or folder of a never_read channel still at the top level (any case)
+    moves in the same way. The folder is hidden (a dot name; on Windows the hidden attribute too) and listed in
+    `.ignore` and `.rgignore`: ripgrep-based search (Claude Code's Grep, `rg`) skips it on both counts, `Get-ChildItem`
+    without -Force skips a hidden folder, and no text search (`grep -r`, `Select-String`) finds words inside gzip. The
+    operator can still open it on purpose (7-Zip, `python -m gzip -d`). HANDOFF.md gets one line saying where it went.
+    Never raises; returns the names compressed."""
+    import gzip
+    import tarfile
+    try:
+        names = sorted(n for n, r in (results or {}).items() if isinstance(r, dict) and r.get("never_read") is True)
+        if not names or not outdir or not os.path.isdir(outdir):
+            return []
+        listing = os.listdir(outdir)
+    except Exception:                                    # noqa: BLE001 - see the docstring
+        return []
+    hid, moved, todo = os.path.join(outdir, NEVER_READ_DIR), [], []
+    for n in names:
+        pre = n.lower() + "."
+        todo += [(os.path.join(outdir, f), f) for f in sorted(listing) if f.lower().startswith(pre)]
+    if os.path.isdir(hid):
+        try:
+            todo += [(os.path.join(hid, f), f) for f in sorted(os.listdir(hid)) if not f.endswith(".gz")]
+        except OSError:
+            pass
+    for src, f in todo:
+        try:
+            if os.path.isdir(src):
+                _never_read_dir(outdir)
+                with tarfile.open(os.path.join(hid, f + ".tar.gz"), "w:gz") as tf:
+                    tf.add(src, arcname=f)
+                shutil.rmtree(src)
+            elif os.path.isfile(src):
+                _never_read_dir(outdir)
+                with open(src, "rb") as fi, gzip.open(os.path.join(hid, f + ".gz"), "wb") as fo:
+                    shutil.copyfileobj(fi, fo)
+                os.remove(src)
+            else:
+                continue
+            moved.append(f)
+        except Exception as e:                           # noqa: BLE001 - a locked file stays, and says so
+            print("  ⚠ never_read: %s could not be compressed (%s) - it stays where it is; do not open it"
+                  % (f, type(e).__name__))
+    if not moved:
+        return moved
+    try:
+        ho = os.path.join(outdir, "HANDOFF.md")
+        if os.path.isfile(ho):
+            with open(ho, "a", encoding="utf-8") as fh:
+                fh.write("\n🙈 **never_read (%s): %d file(s) in `%s/` - written there from the first byte, gzip-compressed "
+                         "and hidden at the end of the round.** Do not open, grep or decompress them - the operator's "
+                         "rule; they are not part of this round's reading.\n" % (", ".join(names), len(moved),
+                                                                                  NEVER_READ_DIR))
+    except Exception as e:                               # noqa: BLE001
+        print("  ⚠ never_read: %s/ written, but HANDOFF could not say so (%s)" % (NEVER_READ_DIR, type(e).__name__))
+    print("  🙈 never_read: %d file(s) of %s in %s/ (gzip, hidden) - do not open them"
+          % (len(moved), ", ".join(names), NEVER_READ_DIR))
+    return moved
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# R193 И-3 (2026-11-27): a round stopped FROM OUTSIDE, and the index of the rounds of this machine.
+# Measured here (runs/r193-read-while-running/i3/kill_probe.py, Claude Code 2.1.331, Windows 11): TaskStop of a
+# background command killed the harness's whole tree; `taskkill /F /PID <harness>` without /T (= Stop-Process, Task
+# Manager «End task») killed the harness ALONE - its CLI child and grandchild kept running, orphaned; neither reaches
+# the opencode sessions, which run on opencode's shared service (2026-11-19: four sessions worked on for up to ten
+# minutes on the Go plan). No code of a killed process runs, so the clean-up lives in a GUARD: this module started with
+# `--guard` through a short-lived `--guard-launch` intermediate, so its parent is gone and a tree kill of the harness
+# does not reach it (measured: it survived TaskStop and woke within a second of the harness's death). It waits on the
+# harness and, unless the round ENDED, stops the CLI process trees still registered (each pid guarded by its creation
+# time) and interrupts the opencode sessions titled with this round's id (one still open after that ran on a private
+# server that died with the round: its row is deleted, or the next server start resumes it - #55076). Each round is a
+# JSON file in ~/.claude/model-orchestration.rounds/ (MODEL_ORCH_ROUNDS overrides; "off" = no index, no guard):
+# `--rounds` lists them from any project - state, folder, project, answers - and reaps a dead round nobody reaped.
+ROUNDS_ENV = "MODEL_ORCH_ROUNDS"
+ROUNDS_DIR_NAME = "model-orchestration.rounds"
+ROUND_KEEP_S = 7 * 86400            # an ended / stopped round's file is kept a week, then pruned by a later round
+GUARD_MAX_S = 26 * 3600             # a guard never outlives this, whatever it waits for
+GUARD_OC_WAIT = 30.0                # s for an interrupted service session of a stopped round to turn idle
+_LIVE = {"path": None, "entry": None, "lock": threading.RLock(), "children": {}, "run_id": None}
+
+
+def _rounds_dir():
+    """The round index folder, or None when MODEL_ORCH_ROUNDS is "", "off", "0" or "none" (the selftest's world)."""
+    v = os.environ.get(ROUNDS_ENV)
+    if v is not None:
+        return None if v.strip().lower() in ("", "off", "0", "none") else v
+    return os.path.join(os.path.expanduser("~"), ".claude", ROUNDS_DIR_NAME)
+
+
+def _live_run_id():
+    """This process's round id - it rides in every opencode session title of the round, so the guard finds them among
+    every other round's sessions (all of them share one neutral cwd). None when the index is off."""
+    if not _rounds_dir():
+        return None
+    with _LIVE["lock"]:
+        if not _LIVE["run_id"]:
+            _LIVE["run_id"] = "%s-%d" % (time.strftime("%Y%m%d-%H%M%S"), os.getpid())
+        return _LIVE["run_id"]
+
+
+def _proc_ctime(pid):
+    """The process's creation time as an opaque int (Windows: FILETIME; Linux: start ticks from /proc), None when it
+    cannot be read. Every kill by pid is guarded by it: a pid can be reused once its process is gone."""
+    try:
+        pid = int(pid)
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.OpenProcess.restype, k.OpenProcess.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL,
+                                                                               wintypes.DWORD]
+            k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+            k.CloseHandle.argtypes = [wintypes.HANDLE]
+            h = k.OpenProcess(0x1000, False, pid)                       # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return None
+            try:
+                ft = [wintypes.FILETIME() for _ in range(4)]
+                if not k.GetProcessTimes(h, *[ctypes.byref(x) for x in ft]):
+                    return None
+                return (ft[0].dwHighDateTime << 32) | ft[0].dwLowDateTime
+            finally:
+                k.CloseHandle(h)
+        with open("/proc/%d/stat" % pid, encoding="ascii", errors="replace") as fh:
+            return int(fh.read().rsplit(")", 1)[1].split()[19])
+    except Exception:                                    # noqa: BLE001
+        return None
+
+
+def _write_json_atomic(path, obj):
+    """Write `obj` to `path` through a temp file + os.replace, a few retries (a reader holding the file on Windows
+    blocks the replace, E-245). Never raises; True when written."""
+    tmp = "%s.%d-%d.tmp" % (path, os.getpid(), threading.get_ident())
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False, indent=1)
+        for i in range(8):
+            try:
+                os.replace(tmp, path)
+                return True
+            except PermissionError:
+                time.sleep(0.05 * (i + 1))
+        os.remove(tmp)
+    except Exception:                                    # noqa: BLE001
+        pass
+    return False
+
+
+def _live_write():
+    with _LIVE["lock"]:
+        e, path = _LIVE["entry"], _LIVE["path"]
+        if e is None or not path:
+            return
+        e["children"] = sorted((dict(c) for c in _LIVE["children"].values()), key=lambda c: c.get("t") or 0)
+        _write_json_atomic(path, e)
+
+
+def _live_child(pid, label, done=False):
+    """R193 И-3: a CLI process of this round started (or ended); the guard stops the trees still registered when the
+    harness dies before the round ENDS. Only the program's base name is kept, never a command line. Never raises."""
+    try:
+        with _LIVE["lock"]:
+            if done:
+                if _LIVE["children"].pop(int(pid), None) is None:
+                    return
+            else:
+                _LIVE["children"][int(pid)] = {"pid": int(pid), "ctime": _proc_ctime(pid),
+                                               "label": os.path.basename(str(label))[:60], "t": round(time.time(), 1)}
+        _live_write()
+    except Exception:                                    # noqa: BLE001
+        pass
+
+
+def _guard_spawn(argv):
+    """Start `argv` detached: no console, its own process group / session, no handle of ours (std streams to DEVNULL -
+    a background task that waits for our stdout never waits for it). Windows: out of our job when the job allows it
+    (CREATE_BREAKAWAY_FROM_JOB; refused -> without it)."""
+    kw = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+              cwd=os.path.dirname(os.path.abspath(__file__)))
+    if os.name != "nt":
+        return subprocess.Popen(argv, start_new_session=True, **kw)
+    flags = 0x00000008 | 0x00000200                      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    try:
+        return subprocess.Popen(argv, creationflags=flags | 0x01000000, **kw)      # | CREATE_BREAKAWAY_FROM_JOB
+    except OSError:
+        return subprocess.Popen(argv, creationflags=flags, **kw)
+
+
+def _live_round_start(a, reg, names, started):
+    """R193 И-3: this round's file in the index, then its guard. Never raises; returns the file's path or None."""
+    d, rid = _rounds_dir(), _live_run_id()
+    if not d or not rid or _LIVE["path"] or not names:
+        return _LIVE["path"]
+    try:
+        os.makedirs(d, exist_ok=True)
+        _rounds_prune(d)
+        path = os.path.join(d, rid + ".json")
+        try:
+            oc = CLI_RESOLVERS["opencode"]()
+        except Exception:                                # noqa: BLE001
+            oc = None
+        with _LIVE["lock"]:
+            _LIVE["entry"] = {"run_id": rid, "out": os.path.abspath(a.out), "pid": os.getpid(),
+                              "pid_ctime": _proc_ctime(os.getpid()), "started": round(started or time.time(), 1),
+                              "cwd": os.getcwd(), "panel": getattr(a, "panel", None), "channels": sorted(names),
+                              "never_read": sorted(n for n in names if _never_read(reg, n)), "oc_bin": oc,
+                              "state": "running", "ended": None, "reaped": None, "guard_pid": None, "children": []}
+            _LIVE["path"] = path
+        _live_write()
+        g = _guard_spawn([sys.executable, os.path.abspath(__file__), "--guard-launch", path])
+        try:
+            g.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            with open(path[:-5] + ".guard", encoding="ascii") as fh:
+                gp = int(fh.read().strip())
+        except (OSError, ValueError):
+            gp = None
+        with _LIVE["lock"]:
+            _LIVE["entry"]["guard_pid"] = gp
+        _live_write()
+        if not gp:
+            log("  note: the round's guard did not start - a stop from outside would leave its CLI processes and opencode "
+                "sessions running; `orchestrate.py --rounds` reaps them later (R193 И-3)")
+        return path
+    except Exception as exc:                             # noqa: BLE001 - never costs the round
+        log("  note: the round index could not be written (%r) - the round is unaffected" % (exc,))
+        return None
+
+
+def _live_round_end(state):
+    """R193 И-3: the harness ends on its own - `ended` (main returned), `interrupted` (Ctrl+C) or `crashed`; the guard
+    reaps every state but `ended`. A no-op when no round was registered. Never raises."""
+    if not _LIVE["path"]:
+        return
+    with _LIVE["lock"]:
+        e = _LIVE["entry"]
+        if e is None or e.get("state") != "running":
+            return
+        e["state"], e["ended"] = state, round(time.time(), 1)
+    _live_write()
+
+
+def _guard_launch_child(path):
+    """`--guard-launch`: the short-lived intermediate - start the guard and exit, so the guard's parent is gone and a
+    tree kill of the harness (taskkill /T, TaskStop) does not reach it (measured, R193 И-3)."""
+    try:
+        g = _guard_spawn([sys.executable, os.path.abspath(__file__), "--guard", path])
+        with open(path[:-5] + ".guard", "w", encoding="ascii") as fh:
+            fh.write(str(g.pid))
+        return 0
+    except Exception:                                    # noqa: BLE001
+        return 1
+
+
+def _harness_alive(e):
+    """False only when the round's harness is certainly gone (or its pid now belongs to another process)."""
+    pid, ct = e.get("pid"), e.get("pid_ctime")
+    if not pid or _pid_alive(pid) is False:
+        return False
+    cur = _proc_ctime(pid)
+    return not (ct is not None and cur is not None and cur != ct)
+
+
+def _guard_main(path):
+    """`--guard`: wait for the round's harness to end, then reap what a round that did not END left (_reap_round)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            e = json.load(fh)
+        pid, ct = int(e["pid"]), e.get("pid_ctime")
+    except Exception:                                    # noqa: BLE001
+        return 2
+    t_end = time.time() + GUARD_MAX_S
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype, k.OpenProcess.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        k.WaitForSingleObject.restype = wintypes.DWORD
+        k.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        h = k.OpenProcess(0x00100000 | 0x1000, False, pid)          # SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION
+        if h:
+            try:
+                if ct is None or _proc_ctime(pid) == ct:
+                    while time.time() < t_end and k.WaitForSingleObject(h, 60000) == 0x102:   # WAIT_TIMEOUT
+                        pass
+            finally:
+                k.CloseHandle(h)
+    else:
+        while time.time() < t_end and _pid_alive(pid) and (ct is None or _proc_ctime(pid) in (None, ct)):
+            time.sleep(1.0)
+    _reap_round(path, by="guard")
+    return 0
+
+
+def _kill_pid_tree(pid):
+    """Kill process `pid` and its tree (Windows taskkill /F /T; POSIX its process group). Never raises."""
+    try:
+        if os.name == "nt":
+            tk = os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "taskkill.exe")
+            p = subprocess.run([tk if os.path.isfile(tk) else "taskkill", "/F", "/T", "/PID", str(int(pid))],
+                               capture_output=True, timeout=30)
+            return p.returncode == 0
+        import signal
+        try:
+            os.killpg(int(pid), signal.SIGKILL)
+        except OSError:
+            os.kill(int(pid), signal.SIGKILL)
+        return True
+    except Exception:                                    # noqa: BLE001
+        return False
+
+
+def _reap_oc_sessions(rid, started, binary):
+    """The opencode sessions of round `rid` (title `second-opinion:<channel>:<rid>`) that are not idle: interrupted on
+    opencode's service and waited for; one still open after that ran on a private server that died with the round
+    (--standalone), so its row is deleted (the next server start would resume it with its tools - #55076). Another
+    round's session never matches. Returns report lines; never raises."""
+    path = _opencode_store_path()
+    if not rid or not os.path.isfile(path):
+        return []
+    try:
+        import sqlite3
+        import urllib.parse
+        uri = "file:%s?mode=ro" % urllib.parse.quote(path.replace("\\", "/"), safe="/:")
+        con = sqlite3.connect(uri, uri=True, timeout=2)
+        try:
+            roots = [r[0] for r in con.execute(
+                "SELECT id FROM session_v2 WHERE parent_id IS NULL AND title LIKE ? AND time_created >= ? LIMIT 64",
+                ("second-opinion:%:" + rid, int(((started or 0) - 120) * 1000)))]
+        finally:
+            con.close()
+    except Exception as exc:                             # noqa: BLE001
+        return ["opencode's store could not be read (%s) - the round's sessions were not checked" % type(exc).__name__]
+    binary, lines = binary or shutil.which("opencode") or "opencode", []
+    for root in roots:
+        st = _opencode_tree_state(root)
+        if not st or not st["open"]:
+            continue
+        for sid in st["open"][:16]:
+            try:
+                subprocess.run([binary, "api", "session.interrupt", "--param", "sessionID=%s" % sid],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        now, deadline = st, time.time() + GUARD_OC_WAIT
+        while time.time() < deadline:
+            now = _opencode_tree_state(root)
+            if now is None or not now["open"]:
+                break
+            time.sleep(0.5)
+        if now is not None and not now["open"]:
+            lines.append("opencode session ..%s interrupted on opencode's service" % root[-6:])
+            continue
+        try:
+            subprocess.run([binary, "session", "delete", root], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        gone = _opencode_tree_state(root)
+        lines.append(("opencode session ..%s was not idle after the interrupt - its row deleted (a private server's, "
+                      "which the next server start would resume)" % root[-6:]) if gone is not None and gone["rows"] == 0
+                     else ("opencode session ..%s is STILL OPEN - stop it: `opencode api session.interrupt --param "
+                           "sessionID=%s`" % (root[-6:], root)))
+    return lines
+
+
+def _mark_progress_stopped(out, by, lines):
+    """The round's progress.json / PROGRESS.md say it was stopped from outside (R193 И-3), so a reader of the folder
+    (`--progress`, `--wait`) does not wait for answers that will never come. An ENDED progress stays as it is."""
+    try:
+        pj = os.path.join(out, PROGRESS_JSON)
+        if os.path.isfile(pj):
+            with open(pj, encoding="utf-8") as fh:
+                d = json.load(fh)
+            if d.get("state") == "ended":
+                return
+            d["state"], d["stopped"] = "stopped", {"by": by, "at": round(time.time(), 1), "lines": lines}
+            for r in d.get("rows") or []:
+                if isinstance(r, dict) and r.get("state") == "running":
+                    r["state"], r["reason"] = "failed", "the round was stopped from outside before it answered"
+            _write_json_atomic(pj, d)
+        pm = os.path.join(out, PROGRESS_MD)
+        if os.path.isfile(pm):
+            with open(pm, "a", encoding="utf-8") as fh:
+                fh.write("\n## 🛑 STOPPED FROM OUTSIDE (%s, found by the %s)\n\nThe harness ended before the round did; "
+                         "a voice still RUNNING above will not answer.\n\n%s" % (time.strftime("%H:%M:%S"), by, "".join(
+                             "- %s\n" % x for x in lines) or "- nothing of the round was still running\n"))
+    except Exception:                                    # noqa: BLE001
+        pass
+
+
+def _reap_round(path, by):
+    """Stop what round `path` left running when its harness ended before the round did (killed from outside, Ctrl+C, a
+    crash): the CLI process trees still registered (only a pid whose creation time matches - the guard, waking within
+    a second, may also kill one whose time could not be read), its opencode sessions; mark its PROGRESS and its file;
+    compress its never-read files. None when there is nothing to do (ENDED, already reaped, harness alive)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            e = json.load(fh)
+    except Exception:                                    # noqa: BLE001
+        return None
+    if e.get("state") == "ended" or e.get("reaped") or _harness_alive(e):
+        return None
+    e["reaped"] = {"by": by, "at": round(time.time(), 1), "lines": ["(reaping)"]}
+    _write_json_atomic(path, e)
+    lines = []
+    for c in e.get("children") or []:
+        pid, ct = c.get("pid"), c.get("ctime")
+        if not pid or _pid_alive(pid) is not True:
+            continue
+        cur = _proc_ctime(pid)
+        if (ct is not None and cur != ct) or (ct is None and by != "guard"):
+            continue                                     # not provably the same process - never kill a stranger
+        if _kill_pid_tree(pid):
+            lines.append("stopped the process tree of %s (pid %s)" % (c.get("label") or "a CLI", pid))
+    lines += _reap_oc_sessions(e.get("run_id"), e.get("started"), e.get("oc_bin"))
+    _mark_progress_stopped(e.get("out") or "", by, lines)
+    if e.get("out") and e.get("never_read"):
+        _hide_never_read(e["out"], {n: {"never_read": True} for n in e["never_read"]})
+    if e.get("state") == "running":
+        e["state"] = "stopped"
+    e["reaped"] = {"by": by, "at": round(time.time(), 1), "lines": lines}
+    _write_json_atomic(path, e)
+    return lines
+
+
+def _rounds_load(d):
+    """[(path, entry)] of the round files in `d`, newest first."""
+    out = []
+    try:
+        names = [n for n in os.listdir(d) if n.endswith(".json")]
+    except OSError:
+        return out
+    for n in names:
+        p = os.path.join(d, n)
+        try:
+            with open(p, encoding="utf-8") as fh:
+                e = json.load(fh)
+            if isinstance(e, dict):
+                out.append((p, e))
+        except Exception:                                # noqa: BLE001
+            continue
+    return sorted(out, key=lambda pe: pe[1].get("started") or 0, reverse=True)
+
+
+def _round_orphaned(e):
+    """A round whose harness is gone without ENDING and that nobody reaps (its guard is gone too)."""
+    return (e.get("state") == "running" and not e.get("reaped") and not _harness_alive(e)
+            and not (e.get("guard_pid") and _pid_alive(e["guard_pid"]) is True))
+
+
+def _rounds_prune(d):
+    """At a round's start: reap a dead round nobody reaped (its guard died too - a reboot) and drop the files of
+    rounds that ended more than ROUND_KEEP_S ago. Never raises."""
+    now = time.time()
+    for p, e in _rounds_load(d):
+        try:
+            if _round_orphaned(e):
+                _reap_round(p, by="next round")
+                continue
+            last = max([x for x in (e.get("ended"), (e.get("reaped") or {}).get("at"), e.get("started")) if x] or [0])
+            if e.get("state") != "running" and now - last > ROUND_KEEP_S:
+                for q in (p, p[:-5] + ".guard"):
+                    if os.path.isfile(q):
+                        os.remove(q)
+        except Exception:                                # noqa: BLE001
+            continue
+
+
+def _progress_counts(out):
+    try:
+        with open(os.path.join(out or "", PROGRESS_JSON), encoding="utf-8") as fh:
+            rows = json.load(fh).get("rows") or []
+    except Exception:                                    # noqa: BLE001
+        return ""
+    n = {}
+    for r in rows:
+        if isinstance(r, dict):
+            k = "never read" if r.get("never_read") else str(r.get("state"))
+            n[k] = n.get(k, 0) + 1
+    return ", ".join("%s %d" % (k, v) for k, v in sorted(n.items()))
+
+
+def _rounds_cmd():
+    """`--rounds`: the rounds of this machine (any project, the last ROUND_KEEP_S): state, start, folder, project,
+    answers; a dead round nobody reaped is reaped now. Reads files and the process table; spends nothing."""
+    d = _rounds_dir()
+    if not d:
+        print("The round index is off (%s=%s)." % (ROUNDS_ENV, os.environ.get(ROUNDS_ENV)))
+        return 0
+    rounds = _rounds_load(d)
+    if not rounds:
+        print("No round on this machine in the last %d days (%s)." % (ROUND_KEEP_S // 86400, d))
+        return 0
+    now = time.time()
+    print("Rounds on this machine, newest first (%s):" % d)
+    for p, e in rounds:
+        if _round_orphaned(e):
+            _reap_round(p, by="--rounds")
+            try:
+                with open(p, encoding="utf-8") as fh:
+                    e = json.load(fh)
+            except Exception:                            # noqa: BLE001
+                pass
+        st, alive = e.get("state"), _harness_alive(e)
+        label = ("RUNNING" if st == "running" and alive else "ENDED" if st == "ended" else
+                 "STOPPED FROM OUTSIDE" if st in ("running", "stopped") else str(st).upper())
+        age = int(now - (e.get("started") or now))
+        prog = _progress_counts(e.get("out"))
+        print("\n%s  %s  started %s (%dh%02dm ago), panel %s, %d voice(s)%s"
+              % (label, e.get("run_id"), time.strftime("%Y-%m-%d %H:%M", time.localtime(e.get("started") or now)),
+                 age // 3600, age % 3600 // 60, e.get("panel") or "-", len(e.get("channels") or []),
+                 (" - " + prog) if prog else ""))
+        print("   folder:  %s" % e.get("out"))
+        print("   project: %s" % e.get("cwd"))
+        rp = e.get("reaped") or {}
+        for ln in rp.get("lines") or []:
+            print("   reaped by the %s: %s" % (rp.get("by"), ln))
+    print("\nRead a round: orchestrate.py --progress <folder> (or --wait <folder> while it runs).")
+    return 0
+
+
+def _progress_cmd(run_dir, wait_s=None):
+    """`--progress RUN_DIR` (wait_s None) / `--wait RUN_DIR`: print the round's live state; `--wait` first blocks
+    until there is an answer to read that READING.md does not name yet, a new failure, the end of the round, a
+    harness that is gone, or `wait_s` seconds. Reads files only - spends nothing. rc 2 without progress.json."""
+    run_dir = os.path.abspath(run_dir)
+
+    def load():
+        try:
+            with open(os.path.join(run_dir, PROGRESS_JSON), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def view(snap):
+        read = _reading_heads(run_dir)
+        alive = _pid_alive(snap.get("pid")) if snap.get("state") != "ended" else None
+        rows = snap.get("rows") or []
+        todo = [r for r in rows if r.get("state") in ("answered", "partial") and not r.get("never_read")
+                and str(r.get("file") or "").upper() not in read]
+        failed = {r.get("name") for r in rows if r.get("state") == "failed"}
+        return read, alive, todo, failed
+
+    snap = load()
+    if snap is None:
+        print("NO LIVE PROGRESS in %s (no readable %s): an older harness, a --no-log / --ask / --task run, or not a "
+              "run folder. Read HANDOFF.md if the round ended, else list the folder." % (run_dir, PROGRESS_JSON))
+        return 2
+    reason = None
+    if wait_s is not None:
+        t0, base_failed = time.time(), view(snap)[3]
+        while True:
+            snap = load() or snap
+            _read, alive, todo, failed = view(snap)
+            if todo:
+                reason = "READY %d to read" % len(todo)
+            elif failed - base_failed:
+                reason = "FAILED: %s" % ", ".join(sorted(failed - base_failed))
+            elif snap.get("state") == "ended":
+                reason = "ROUND ENDED"
+            elif alive is False:
+                reason = "HARNESS NOT RUNNING"
+            elif time.time() - t0 >= wait_s:
+                reason = "TIMEOUT - nothing new in %d s; wait again" % int(wait_s)
+            if reason:
+                break
+            time.sleep(max(0.2, min(5.0, wait_s - (time.time() - t0))))
+    read, alive, _todo, _failed = view(snap)
+    if reason:
+        print("WAIT: " + reason)
+    print(render_progress(snap, read=read, alive=alive))
+    return 0
 
 
 # How many cited URLs to probe per channel. A review normally cites 10-35; a runaway answer can
@@ -4667,6 +5838,7 @@ def _run_grok(cmd, timeout, env, sid):
     kw = {} if os.name == "nt" else {"start_new_session": True}
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          encoding="utf-8", errors="replace", env=env, **kw)
+    _live_child(p.pid, cmd[0])                          # R193 И-3
     t0, seen, st, tst = time.time(), None, {}, {}
     try:
         while True:
@@ -4715,6 +5887,8 @@ def _run_grok(cmd, timeout, env, sid):
         if p.poll() is None:
             _kill_tree(p)
         raise
+    finally:
+        _live_child(p.pid, None, done=True)
 
 
 def _grok_imports_active(j):
@@ -6073,6 +7247,34 @@ def _opencode_child_env(name, base_model, binary, cwd):
     return env, info
 
 
+def _opencode_firecrawl_guard(env, info, binary):
+    """R191 (Igor 2026-11-19 «Да, вараинт A»): an opencode run whose config holds a firecrawl MCP server gets
+    OPENCODE_FIRECRAWL_RULES appended to its own config's `permissions` (after any rule the environment set) and a
+    private server - the shared background service never reads a run's config. Sets info["standalone"] and
+    info["firecrawl"], or info["firecrawl_note"] (why the tools stay reachable). Codex / Grok / agy have their own."""
+    fc = _opencode_firecrawl_servers()
+    if fc == []:
+        return env
+    if not _opencode_supports_standalone(binary):
+        info["firecrawl_note"] = ("firecrawl's paid tools stay reachable: the opencode config has a firecrawl server, "
+                                  "and this opencode has no `run --standalone` to carry the run's own deny")
+        return env
+    try:
+        cfg = json.loads(env.get("OPENCODE_CONFIG_CONTENT") or "{}")
+    except ValueError:
+        cfg = None
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("permissions", []), list):
+        info["firecrawl_note"] = ("firecrawl's paid tools stay reachable: OPENCODE_CONFIG_CONTENT in this environment "
+                                  "is not a JSON object whose `permissions` is a list")
+        return env
+    cfg["permissions"] = list(cfg.get("permissions") or []) + [dict(r) for r in OPENCODE_FIRECRAWL_RULES]
+    env["OPENCODE_CONFIG_CONTENT"] = json.dumps(cfg)
+    info["standalone"] = True
+    info["firecrawl"] = ("firecrawl's paid tools denied (%s; scrape + map kept)"
+                         % ("server " + "/".join(fc) if fc else "an opencode config file is unreadable"))
+    return env
+
+
 def _opencode_catalogue_output(base_model):
     """limit.output of `provider/model` in opencode's cached model catalogue (`<cache>/opencode/models.json`),
     or None. Only read on a failed step, to print the number the step ran into."""
@@ -6221,6 +7423,7 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
     # R153 И-2: PWD, no self-update, the channel's output limit (see _opencode_child_env).
     ncwd = neutral_cwd()
     env, oc_info = _opencode_child_env(name, base_model, binary, ncwd)
+    env = _opencode_firecrawl_guard(env, oc_info, binary)  # R191: firecrawl's paid tools off - on a private server
     if relay:                                            # R190 И-4: the provider comes from THIS run's own config,
         env = _relay_child_env(env, relay)               # which only a private server reads (call_relay_agent)
         oc_info["standalone"] = True
@@ -6240,15 +7443,20 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
             why.append("%s in the child env only" % oc_info["key"])
         if relay:
             why.append("the relay meter's provider %s/ from this run's config" % RELAY_AGENT_PID)
+        if oc_info.get("firecrawl"):
+            why.append(oc_info["firecrawl"])
         log("  [%s] %s -> a private server (--standalone)" % (name, "; ".join(why)))
     elif oc_info["note"]:
         log("  [%s] %s" % (name, oc_info["note"]))
+    if oc_info.get("firecrawl_note"):
+        log("  [%s] %s" % (name, oc_info["firecrawl_note"]))
     # R190 И-4 (Igor 18.11: «особенно у opencode много чатов и потом когда я пользуюсь opencode сложно найти чат»):
     # every session this harness starts is created ARCHIVED - out of every list the TUI / app shows (they ask for
     # `archived: false`), still in the store (the answer recovery of R184 reads it) and in `opencode session list`
     # - and titled with the channel, so it is told apart there; a title also spares opencode its title-model call.
     if not v1_note and _opencode_supports_archived(binary):
-        cmd += ["--archived", "--title", "second-opinion:" + name]
+        _rid = _live_run_id()            # R193 И-3: the guard finds this round's sessions by it
+        cmd += ["--archived", "--title", "second-opinion:%s%s" % (name, ":" + _rid if _rid else "")]
 
     # R146 И-3: the opencode-go/ provider is Igor's OpenCode Go plan, not the free tier. R158 И-2: and a provider of
     # the user's own opencode config (wokey.ai) is PAID per call - the phrase comes from the model's provider and
@@ -6533,6 +7741,11 @@ def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
     env = dict(os.environ)
     for k in CLAUDECLI_SCRUB_ENV:
         env.pop(k, None)
+    # R197 И-2: CLAUDE_CODE_EFFORT_LEVEL outranks --effort (code.claude.com/docs/en/model-config, read 2026-11-27: the
+    # variable is step 1 of the effort order, --effort step 3), and the operator's own user environment sets it - so
+    # the child gets the channel's level and a user's value never wins silently.
+    if effort:
+        env["CLAUDE_CODE_EFFORT_LEVEL"] = effort
 
     log("  [%s] Claude Code CLI on the claude.ai login (API-key vars scrubbed); brief via stdin "
         "(%d chars), effort=%s, fallback=%s, permissions BYPASSED, max_turns=%d"
@@ -7467,13 +8680,27 @@ KIMI_PANEL_AGENT = (
     "${base_prompt}\n")
 
 
-def _kimi_agent_file(wd):
+# R194 И-2: firecrawl's metered tools out of a Kimi Code CLI relay agent's reach, the same shape as
+# OPENCODE_FIRECRAWL_RULES (every tool of a firecrawl server and every firecrawl_* tool denied, scrape + map kept;
+# a tool firecrawl adds later stays denied). Kimi Code CLI 2.7.2 (dist main.mjs `isToolActive`, read 2026-11-20)
+# matches an agent file's disallowedTools against MCP tools (`mcp__<server>__<tool>`) with picomatch globs and
+# against built-in tools by exact name; the free stand-in (runs/r194-kimi-code-qwen-time/i2) shows the offered list.
+KIMI_FIRECRAWL_DENY = ("mcp__*firecrawl*__!(firecrawl_scrape|firecrawl_map)",
+                       "mcp__*__firecrawl_!(scrape|map)")
+
+
+def _kimi_agent_file(wd, deny=()):
     """Write the single-reviewer agent file into this run's own workdir (never a shared dir: two
-    panels at once would race on it, and an invalid --agent-file makes the CLI exit). Its path."""
+    panels at once would race on it, and an invalid --agent-file makes the CLI exit). Its path.
+    `deny`: more disallowedTools patterns (R194 И-2: KIMI_FIRECRAWL_DENY for a relay agent)."""
     os.makedirs(wd, exist_ok=True)
     path = os.path.join(wd, "panel-reviewer.md")
+    text = KIMI_PANEL_AGENT
+    if deny:
+        text = text.replace("disallowedTools: Agent, AgentSwarm\n",
+                            "disallowedTools: Agent, AgentSwarm, %s\n" % ", ".join(deny), 1)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(KIMI_PANEL_AGENT)
+        f.write(text)
     return path
 
 
@@ -7556,9 +8783,9 @@ def _kimi_wire_postmortem(t0, prompt, child_env=None, stopped_at=None):
                 continue
     if not found:
         return None
-    reqs = r429 = think = streak = 0
+    reqs = r429 = think = streak = steps = 0
     other, ev, ended, last_req = {}, [], None, None
-    end_status, end_msg = None, ""
+    end_status, end_msg, end_code, end_cause = None, "", "", ""
     req_t, think_t = {}, {}
     usage, models = dict.fromkeys(_KIMI_USAGE_KEYS, 0), set()
     try:
@@ -7591,6 +8818,7 @@ def _kimi_wire_postmortem(t0, prompt, child_env=None, stopped_at=None):
                         req_t.setdefault(a.name, []).append(t)
                 elif ty == "usage.record":
                     # R142 И-6: the CLI prints no usage on stdout; its session log does, per step.
+                    steps += 1                  # R196: 2.7 logs no llm.request - one usage record per model step
                     for k, v in (rec.get("usage") or {}).items():
                         if k in usage and isinstance(v, (int, float)) and not isinstance(v, bool):
                             usage[k] += v
@@ -7612,11 +8840,22 @@ def _kimi_wire_postmortem(t0, prompt, child_env=None, stopped_at=None):
                     ev.append((t, 1 if ty == "subagent.spawned" else -1))
                 elif ty == "turn.ended" and a.name == "main":
                     er = rec.get("error")
-                    ended = "%s%s" % (rec.get("reason"), (" (%s)" % er.get("name"))
-                                      if isinstance(er, dict) and er.get("name") else "")
+                    # R196 (2026-11-27): Kimi Code CLI 2.7 names the failed STEP in `error.code`
+                    # («compaction.failed») and the provider's reason in `error.cause`; `error.name` is a
+                    # bundler class name («Error2»), which K101's report printed as the whole cause.
+                    ecode = er.get("code") if isinstance(er, dict) else None
+                    ename = er.get("name") if isinstance(er, dict) else None
+                    ended = "%s%s" % (rec.get("reason"), (" (%s)" % (ecode or ename)) if (ecode or ename) else "")
+                    end_code = str(ecode or "")[:60]
+                    cz = er.get("cause") if isinstance(er, dict) else None
+                    if isinstance(cz, dict) and (cz.get("name") or cz.get("message")):
+                        end_cause = "%s: %s" % (cz.get("name") or "error",
+                                                scrub(str(cz.get("message") or ""))[:200])
                     # R153 И-2: the HTTP status that ended the turn (`error.details.statusCode`;
                     # T107: 410 = the vendor retired the model) + the CLI's own short message.
                     det = er.get("details") if isinstance(er, dict) else None
+                    if not isinstance(det, dict) and isinstance(cz, dict):
+                        det = cz.get("details")                     # R196: 2.7 keeps it on the cause
                     sc = det.get("statusCode") if isinstance(det, dict) else None
                     if isinstance(sc, int) and not isinstance(sc, bool):
                         end_status = sc
@@ -7654,8 +8893,16 @@ def _kimi_wire_postmortem(t0, prompt, child_env=None, stopped_at=None):
         cause = ("the endpoint answered HTTP 410 Gone (%s): the vendor has retired this model and "
                  "will not serve it again%s" % (end_msg or "no body",
                                                  "; earlier, " + cause if cause else ""))
+    elif end_code == "compaction.failed":
+        # R196: the CLI compacts its conversation once it nears the context size it was given
+        # (KIMI_MODEL_MAX_CONTEXT_SIZE minus 50 000) and does not retry a failed compaction.
+        cause = ("Kimi Code CLI's own context compaction failed and ended the turn (the CLI compacts once the "
+                 "conversation nears the context size it was given, KIMI_MODEL_MAX_CONTEXT_SIZE): %s%s"
+                 % (end_cause or end_msg or "no reason given", "; earlier, " + cause if cause else ""))
     elif end_status and not cause:
         cause = "the turn failed on HTTP %d (%s)" % (end_status, end_msg or "no message")
+    elif end_cause and not cause:
+        cause = "the turn failed (%s): %s" % (end_code or "no step named", end_cause)
     # R142 И-6 (Б-52): other Kimi sessions on this machine active while this one ran. Since the
     # one-reviewer setup they rarely break a run (05.10: 9 of 12 overlapping sessions finished),
     # but they share a free key's rate limit - 62 of 417 requests (15%) got a 429 against 4 of 70
@@ -7677,9 +8924,12 @@ def _kimi_wire_postmortem(t0, prompt, child_env=None, stopped_at=None):
     if cause and overlap and r429:
         cause += ("; %d other Kimi session(s) on this machine ran at the same time, and runs on "
                   "one key share its rate limit" % overlap)
-    line = ("Kimi session log %s: %d requests; retries: %d x 429, %d thinking-only, other %s%s; "
+    line = ("Kimi session log %s: %s; retries: %d x 429, %d thinking-only, other %s%s; "
             "sub-agents %d (max %d at once); turn %s"
-            % (os.path.basename(found[0])[8:16], reqs, r429, think,
+            % (os.path.basename(found[0])[8:16],
+               ("%d requests" % reqs) if reqs or not steps
+               else "%d model steps (usage records - this CLI version logs no request events)" % steps,
+               r429, think,
                (", ".join("%s x%d" % kv for kv in sorted(other.items())) or "none"),
                ("; the main agent's longest run of failed attempts on one step: %d" % streak)
                if streak else "", spawned, peak,
@@ -7694,7 +8944,8 @@ def _kimi_wire_postmortem(t0, prompt, child_env=None, stopped_at=None):
     return {"cause": cause, "line": line, "requests": reqs, "r429": r429, "thinking": think,
             "subagents": spawned, "peak": peak, "ended": ended, "session": found[0],
             "think_max_s": max(think_secs) if think_secs else None, "streak": streak,
-            "usage": usage, "models": sorted(models), "overlap": overlap, "status": end_status}
+            "usage": usage, "models": sorted(models), "overlap": overlap, "status": end_status,
+            "steps": steps, "code": end_code or None, "end_cause": end_cause or None}
 
 
 _STDLIB_SUBPROCESS_RUN = subprocess.run
@@ -7739,6 +8990,7 @@ def _run_tree(cmd, timeout=None, **kw):
         kw["start_new_session"] = True
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE if inp is not None else None,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kw)
+    _live_child(p.pid, cmd[0] if cmd else "?")          # R193 И-3: the guard stops it if the harness is killed
     try:
         out, err = p.communicate(inp, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -7751,6 +9003,8 @@ def _run_tree(cmd, timeout=None, **kw):
     except BaseException:
         _kill_tree(p)
         raise
+    finally:
+        _live_child(p.pid, None, done=True)
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
@@ -7765,7 +9019,7 @@ def _drop_file(path):
 
 
 def call_kimicli(brief, marker, outfile, model=None, effort=None, system=None,
-                 timeout=2400, name="kimik3free", workdir=None, bypass=False, env_model=None):
+                 timeout=2400, name="kimik3free", workdir=None, bypass=False, env_model=None, relay=None):
     """Kimi Code CLI (Moonshot AI) — free via AIHubMix provider, AIHUBMIX_API_KEY.
 
     Probed 2026-10-02 on kimi v2.1.1 (@moonshot-ai/kimi-code):
@@ -7820,7 +9074,8 @@ def call_kimicli(brief, marker, outfile, model=None, effort=None, system=None,
                     "error": "%s - this channel is routed by env, so it refuses rather than run "
                              "the config.toml route under its own name" % prob,
                     "warnings": ["env_model unusable"], "notes": []}
-        key = _env_key(env_model["key_env"])
+        # R194 И-2: a relay agent's key is the meter's one-run token (call_relay_agent), never a real key.
+        key = relay["token"] if relay else _env_key(env_model["key_env"])
         if not key:
             # R143 И-3: every kit user's cheap panel has nvkimik3 now; this is the line they see
             # at the end of a run, so it names the fix and the off switch.
@@ -7833,10 +9088,12 @@ def call_kimicli(brief, marker, outfile, model=None, effort=None, system=None,
                                     env_model.get("base_url") or "") else "", name),
                     "warnings": ["no key"], "notes": []}
         child_env = _kimi_model_env(env_model, effort, key)
+        if relay:
+            child_env.update(relay.get("env") or {})
         route = ("env model override -> %s %s (config.toml untouched; allowlisted env: "
                  "%d of %d variables, no other vendor's key)"
-                 % (env_model.get("base_url"), env_model.get("model"), len(child_env),
-                    len(os.environ)))
+                 % ("the harness's relay meter" if relay else env_model.get("base_url"),
+                    env_model.get("model"), len(child_env), len(os.environ)))
     text_in = ((system.strip() + "\n\n---\n\n") if system else "") + _with_bypass_safety(brief, True)
 
     base = _kimi_node_argv(binary)
@@ -7849,7 +9106,7 @@ def call_kimicli(brief, marker, outfile, model=None, effort=None, system=None,
     wd = os.path.abspath(workdir or os.path.join(os.path.dirname(os.path.abspath(outfile)),
                                                  name + "-ws"))
     wd = _ascii_safe_workdir(wd, name, name)
-    agent = ["--agent-file", _kimi_agent_file(wd)]      # R142 И-3: one reviewer, no sub-agents
+    agent = ["--agent-file", _kimi_agent_file(wd, (relay or {}).get("deny") or ())]  # R142 И-3: one reviewer
     cmd = (base or [binary]) + agent + ["-p", text_in, "--output-format", "stream-json"]
     how, brief_file = "prompt as -p arg", None
     # R137: past the CreateProcess cap - or when only the cmd.exe shim exists, which would cut
@@ -8516,6 +9773,24 @@ OAI_PROVIDERS = {
         "streaming": False,
         "max_concurrent": 2,
     },
+    # R197 И-2 (the operator 2026-11-27: «Kimi K3 - пусть у меня работает через прямой api он уже есть в kimi code
+    # cli»): Moonshot's own platform with the key his Kimi Code CLI already uses. K3 takes a top-level
+    # `reasoning_effort` low / high / max, default max, and no `thinking` parameter (platform.kimi.ai/docs/api/
+    # models-overview, read 2026-11-27). Per 1M: $3.00 in, $0.30 cached, $15.00 out (platform.kimi.ai/docs/pricing/
+    # chat-k3, read 2026-11-27) - the dearest Kimi K3 route, 5x wokey. Served to a Kimi Code CLI agent through the
+    # relay meter (RELAY_AGENT_PROVIDERS) like the two relays above; Moonshot sends no `cost`, so the meter prices
+    # the usage (_relay_cost, cache hits at `price_per_m.cached`).
+    "moonshot": {
+        "label": "Moonshot AI platform (Kimi API, direct)",
+        "url": os.environ.get("MOONSHOT_BASE", "https://api.moonshot.ai/v1") + "/chat/completions",
+        "key_env": "MOONSHOT_API_KEY",
+        "key_hint": "a key: platform.kimi.ai (Moonshot AI)",
+        "headers": {},
+        "depth": "effort_field",
+        "search": "none",
+        "usage_request": "openai",
+        "streaming": True,
+    },
 }
 
 
@@ -8556,8 +9831,22 @@ def _provider_slot(prov):
 #     channel that may not read keys (channel_may_read_keys: an asale channel, whose sellers see every prompt and
 #     tool output - Igor 2026-11-18: «главное защиту от api ключей и паролей поставить»).
 RELAY_AGENT_PID = "aso-relay"        # the provider id injected into opencode - never the user's own `wokey` / `Asale`
-RELAY_AGENT_PROVIDERS = ("wokey", "asale")
+RELAY_AGENT_PROVIDERS = ("wokey", "asale", "moonshot")   # R197 И-2: moonshot is a vendor, not a relay - the meter serves it the same way
 RELAY_AGENT_CONTEXT = 128000         # opencode compacts the conversation before this; no relay channel serves less
+
+
+def _relay_agent_context(ch):
+    """R196 (2026-11-27): the context size a relay AGENT is told - the registry's `context_window` (read from the
+    relay's own GET /v1/models) when it declares one, else RELAY_AGENT_CONTEXT, the floor no relay serves less than.
+    Kimi Code CLI compacts its conversation once it nears that size (`reservedContextSize` 50 000 in its main.mjs):
+    told 128 000 for Kimi K3, which wokey and asale serve at 1 048 576, it compacted at ~78K tokens in both K101
+    runs (krokai, 2026-11-27), and the compaction request itself failed both times - thinking-only at its length
+    cap once, a dropped connection to the relay once - so the turn ended with ~1 KB of narration and no review."""
+    try:
+        v = int((ch or {}).get("context_window") or 0)
+    except (TypeError, ValueError):
+        v = 0
+    return v if v > RELAY_AGENT_CONTEXT else RELAY_AGENT_CONTEXT
 
 
 def _relay_cost(usage, price):
@@ -8576,13 +9865,36 @@ def _relay_cost(usage, price):
     t_in, t_out = usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0
     if not (t_in or t_out):
         return None
-    return t_in * pin / 1e6 + t_out * pout / 1e6
+    # R197 И-2: a vendor that sends no `cost` bills a cache hit at its own price (Moonshot K3 $0.30 vs $3.00 per 1M);
+    # an agent re-sends its whole conversation every step, so pricing hits as misses read ~10x dear and stopped a
+    # review at the $ ceiling long before it had spent it.
+    try:
+        pc = float(price["cached"]) if price.get("cached") is not None else pin
+    except (TypeError, ValueError):
+        pc = pin
+    hit = min(_usage_cached_tokens(usage), t_in)
+    return (t_in - hit) * pin / 1e6 + hit * pc / 1e6 + t_out * pout / 1e6
+
+
+def _usage_cached_tokens(usage):
+    """R197 И-2: the cache-hit input tokens of an OpenAI-shaped usage - `prompt_tokens_details.cached_tokens`, else a
+    top-level `cached_tokens` (Moonshot's spelling); 0 when neither holds a positive number."""
+    det = usage.get("prompt_tokens_details")
+    for v in ((det.get("cached_tokens") if isinstance(det, dict) else None), usage.get("cached_tokens")):
+        try:
+            if v is not None and int(v) > 0:
+                return int(v)
+        except (TypeError, ValueError):
+            continue
+    return 0
 
 
 def _relay_scrub(messages, values):
     """(messages, n): every string in the messages with SECRET_PATTERNS runs and this machine's key VALUES replaced by
     a labelled placeholder (re.sub - never a truncation). Names only: no value is returned or logged."""
     n = [0]
+    # R191: the longest value first - a shorter value that is a prefix of a longer one would leave the longer one's tail
+    pairs = sorted(((v, nm) for nm, vs in (values or {}).items() for v in vs if v), key=lambda p: -len(p[0]))
 
     def s(t):
         if not isinstance(t, str) or not t:
@@ -8590,11 +9902,10 @@ def _relay_scrub(messages, values):
         for kind, rx in SECRET_PATTERNS:
             t, k = rx.subn("[REDACTED:%s]" % kind, t)
             n[0] += k
-        for nm, vs in (values or {}).items():
-            for v in vs:
-                if v and v in t:
-                    n[0] += t.count(v)
-                    t = t.replace(v, "[REDACTED:%s]" % nm)
+        for v, nm in pairs:
+            if v in t:
+                n[0] += t.count(v)
+                t = t.replace(v, "[REDACTED:%s]" % nm)
         return t
 
     def walk(o):
@@ -8628,6 +9939,69 @@ def _relay_sse(data):
                                 "finish_reason": c0.get("finish_reason") or ("tool_calls" if tcs else "stop")}],
                 usage=data.get("usage"))]
     return "".join("data: %s\n\n" % json.dumps(x) for x in out) + "data: [DONE]\n\n"
+
+
+def _relay_assemble(lines):
+    """The reverse of _relay_sse (R194 И-2): a relay's SSE stream as ONE chat.completion, for a client that asked
+    unstreamed (Kimi Code CLI's -p) while the relay is asked STREAMED - bytes keep flowing through a minutes-long
+    reasoning, where a silent unstreamed request can die at a proxy's idle limit. Content and reasoning concatenated,
+    tool calls merged by index (arguments concatenated). (data, usage, error) - data None with the error's text."""
+    head, content, reas, tcs, fin, usage = {}, [], [], {}, None, {}
+    for line in lines:
+        s = line.strip() if isinstance(line, bytes) else line.strip().encode("utf-8")
+        if not s.startswith(b"data:"):
+            continue
+        s = s[5:].strip()
+        if s == b"[DONE]":
+            break
+        try:
+            ch = json.loads(s.decode("utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(ch, dict):
+            continue
+        if ch.get("error"):
+            e = ch["error"]
+            return None, usage, str(e.get("message") if isinstance(e, dict) else e)[:300]
+        for k in ("id", "created", "model"):
+            if ch.get(k) is not None and k not in head:
+                head[k] = ch[k]
+        if isinstance(ch.get("usage"), dict):
+            usage = ch["usage"]
+        for c in ch.get("choices") or []:
+            d = (c or {}).get("delta") or {}
+            if isinstance(d.get("content"), str):
+                content.append(d["content"])
+            r = d.get("reasoning_content") if isinstance(d.get("reasoning_content"), str) else d.get("reasoning")
+            if isinstance(r, str):
+                reas.append(r)
+            for tc in d.get("tool_calls") or []:
+                if not isinstance(tc, dict):
+                    continue
+                cur = tcs.setdefault(tc.get("index", len(tcs)), {"type": "function",
+                                                                 "function": {"name": "", "arguments": ""}})
+                if tc.get("id"):
+                    cur["id"] = tc["id"]
+                if tc.get("type"):
+                    cur["type"] = tc["type"]
+                fn = tc.get("function") or {}
+                if fn.get("name"):
+                    cur["function"]["name"] = fn["name"]
+                if isinstance(fn.get("arguments"), str):
+                    cur["function"]["arguments"] += fn["arguments"]
+            if c.get("finish_reason"):
+                fin = c["finish_reason"]
+    msg = {"role": "assistant", "content": "".join(content)}
+    if reas:
+        msg["reasoning_content"] = "".join(reas)
+    if tcs:
+        msg["tool_calls"] = [tcs[i] for i in sorted(tcs)]
+    if not head and not content and not tcs:
+        return None, usage, "the relay's stream held no chunk"
+    return ({"id": head.get("id") or "aso-relay", "object": "chat.completion",
+             "created": head.get("created") or int(time.time()), "model": head.get("model"),
+             "choices": [{"index": 0, "message": msg, "finish_reason": fin or ("tool_calls" if tcs else "stop")}],
+             "usage": usage or None}, usage, None)
 
 
 class _RelayMeter:
@@ -8707,6 +10081,15 @@ class _RelayMeter:
              "max_completion_tokens": body.get("max_completion_tokens"), "max_tokens": body.get("max_tokens"),
              "stream": body.get("stream"), "tools": len(body.get("tools") or []),
              "messages": len(body.get("messages") or [])}
+        # R194 И-2: Kimi Code CLI's `kimi` protocol spells the depth `thinking: {type, effort}`, not reasoning_effort,
+        # and K3 needs its reasoning back on the next request of a tool turn - both kept as wire facts.
+        if isinstance(body.get("thinking"), dict):
+            w["thinking"] = body["thinking"].get("type")
+            w["thinking_effort"] = body["thinking"].get("effort")
+        nback = sum(1 for m in body.get("messages") or [] if isinstance(m, dict) and m.get("role") == "assistant"
+                    and isinstance(m.get("reasoning_content"), str) and m["reasoning_content"])
+        if nback:
+            w["reasoning_back"] = nback
         names = sorted({str(((t or {}).get("function") or {}).get("name")) for t in body.get("tools") or []
                         if isinstance(t, dict)})
         called = {str(((tc or {}).get("function") or {}).get("name")) for m in body.get("messages") or []
@@ -8729,12 +10112,14 @@ class _RelayMeter:
                 w["redacted"] = nred
         want_stream = bool(body.get("stream"))
         stream_up = want_stream and r["prov"].get("streaming", True) is not False
-        up = dict(body, model=r["model"], stream=stream_up)
-        if stream_up:
+        # R194 И-2: an unstreamed client (Kimi Code CLI -p) on a relay that streams: ask streamed, answer assembled.
+        assemble = (not want_stream and bool(r.get("assemble")) and r["prov"].get("streaming", True) is not False)
+        up = dict(body, model=r["model"], stream=stream_up or assemble)
+        if stream_up or assemble:
             up["stream_options"] = {"include_usage": True}
         else:
             up.pop("stream_options", None)
-        w["stream_up"] = stream_up
+        w["stream_up"] = stream_up or assemble
         hdrs = dict(r["prov"].get("headers") or {})
         hdrs.update({"Content-Type": "application/json", "Authorization": "Bearer " + r["key"]})
         req = urllib.request.Request(r["prov"]["url"], data=json.dumps(up).encode("utf-8"), headers=hdrs,
@@ -8744,16 +10129,46 @@ class _RelayMeter:
             slot.acquire()
         t1 = time.time()
         try:
-            try:
-                resp = urllib.request.urlopen(req, timeout=r["req_timeout"])
-            except urllib.error.HTTPError as e:
-                data = e.read() or b""
-                w.update(status=e.code, secs=round(time.time() - t1, 1))
-                return h.reply(e.code, data or {"error": {"message": "relay HTTP %d" % e.code}})
-            except (urllib.error.URLError, OSError, ValueError) as e:
-                w.update(status=502, secs=round(time.time() - t1, 1), error=e.__class__.__name__)
-                return h.reply(502, {"error": {"message": "relay unreachable: %s" % e.__class__.__name__}})
-            usage = {}
+            for attempt in (1, 2):
+                try:
+                    resp = urllib.request.urlopen(req, timeout=r["req_timeout"])
+                    break
+                except urllib.error.HTTPError as e:
+                    data = e.read() or b""
+                    w.update(status=e.code, secs=round(time.time() - t1, 1))
+                    return h.reply(e.code, data or {"error": {"message": "relay HTTP %d" % e.code}})
+                except (urllib.error.URLError, OSError, ValueError) as e:
+                    why = e.__class__.__name__
+                    if isinstance(e, urllib.error.URLError) and isinstance(getattr(e, "reason", None), BaseException):
+                        why += " (%s)" % e.reason.__class__.__name__
+                    # R196 (2026-11-27): urllib raises URLError only while it CONNECTS or SENDS (do_open wraps
+                    # h.request; an error after the request was sent surfaces raw), so the relay never received the
+                    # whole request and billed nothing - one re-send, 2 s later. K101 (krokai): Kimi Code CLI's
+                    # compaction request got this 502 once and its turn failed, since that CLI does not retry a
+                    # compaction. A read timeout or a reset after the send (OSError) is never re-sent: it may bill.
+                    if attempt == 1 and isinstance(e, urllib.error.URLError):
+                        w["resent"] = why
+                        time.sleep(2)
+                        continue
+                    w.update(status=502, secs=round(time.time() - t1, 1), error=why)
+                    return h.reply(502, {"error": {"message": "relay unreachable: %s" % why}})
+            usage, done = {}, []
+
+            def record(u):
+                # R195 (2026-11-22): the usage and the cost are recorded BEFORE the client gets the end of its answer.
+                # The meter used to reply first, so a CLI that exits on its last answer let call_relay_agent read the
+                # wire without that request's tokens / cost (R194 И-2 (e) red under the full selftest's load:
+                # input_tokens 11 of 22), and the ceiling check of a quick next request ran on a stale sum.
+                if done:
+                    return
+                done.append(1)
+                w.update(status=200, secs=round(time.time() - t1, 1),
+                         usage={k: u.get(k) for k in ("prompt_tokens", "completion_tokens") if k in u})
+                c = _relay_cost(u, r.get("price"))
+                if c is not None:
+                    with self.lock:
+                        r["usd"] += c
+                        r["usd_max"] = max(r["usd_max"], c)
             if stream_up:
                 try:
                     h.send_response(200)
@@ -8761,8 +10176,6 @@ class _RelayMeter:
                     h.send_header("Cache-Control", "no-cache")
                     h.end_headers()
                     for line in resp:
-                        h.wfile.write(line)
-                        h.wfile.flush()
                         s = line.strip()
                         if s.startswith(b"data:") and b'"usage"' in s:
                             try:
@@ -8771,8 +10184,22 @@ class _RelayMeter:
                                 u = None
                             if isinstance(u, dict):
                                 usage = u
+                        if s == b"data: [DONE]":
+                            record(usage)                # before the client reads the end of its turn
+                        h.wfile.write(line)
+                        h.wfile.flush()
                 except OSError:
                     w["cut"] = True
+            elif assemble:
+                try:
+                    data, usage, err = _relay_assemble(resp)
+                except OSError as e:
+                    data, usage, err = None, {}, "the relay's stream broke: %s" % e.__class__.__name__
+                if data is None:
+                    w.update(status=502, secs=round(time.time() - t1, 1), error=err)
+                    return h.reply(502, {"error": {"message": "relay stream: %s" % err}})
+                record(usage)
+                h.reply(200, json.dumps(data).encode("utf-8"))
             else:
                 raw = resp.read()
                 try:
@@ -8781,17 +10208,12 @@ class _RelayMeter:
                     w.update(status=502, secs=round(time.time() - t1, 1))
                     return h.reply(502, {"error": {"message": "the relay's answer is not JSON"}})
                 usage = (data.get("usage") if isinstance(data, dict) else None) or {}
+                record(usage)
                 if want_stream and isinstance(data, dict):
                     h.reply(200, _relay_sse(data).encode("utf-8"), "text/event-stream")
                 else:
                     h.reply(200, raw)
-            w.update(status=200, secs=round(time.time() - t1, 1),
-                     usage={k: usage.get(k) for k in ("prompt_tokens", "completion_tokens") if k in usage})
-            c = _relay_cost(usage, r.get("price"))
-            if c is not None:
-                with self.lock:
-                    r["usd"] += c
-                    r["usd_max"] = max(r["usd_max"], c)
+            record(usage)                                # a stream with no [DONE] line: recorded at its end
         finally:
             if slot is not None:
                 slot.release()
@@ -8840,31 +10262,59 @@ def _relay_agent_plan(cname, provider=None, reg=None):
         ch = (reg.get("channels") or {}).get(cname) or {}
     except Exception:                                     # noqa: BLE001 - a plan line never kills a run
         return {"run": False, "line": None}
-    if ch.get("agent_harness") != "opencode":            # not `agent`: agy's channels name their agy agent there
+    harness = ch.get("agent_harness")
+    if harness not in ("opencode", "kimi"):              # not `agent`: agy's channels name their agy agent there
         return {"run": False, "line": None}
     prov = provider or ch.get("provider")
     loop = "our own loop (the brief + fetch_url: no files, shell or MCP)"
     if prov not in RELAY_AGENT_PROVIDERS or prov not in OAI_PROVIDERS:
         return {"run": False, "line": "%s - `agent` is set, but %r is not a relay the meter serves" % (loop, prov)}
-    binary = opencode_bin()
-    if not binary or not (os.path.isfile(binary) or shutil.which(binary)):
-        return {"run": False, "line": loop + " - opencode is not installed here"}
-    ver = _opencode_version(binary)
-    if not ver or ver[0] < 2 or not _opencode_supports_standalone(binary) or not _opencode_supports_archived(binary):
-        return {"run": False, "line": "%s - this opencode (%s) has no `run --standalone` + `--archived` (2.2.6+)"
-                % (loop, ".".join(map(str, ver)) if ver else "version unknown")}
     p = OAI_PROVIDERS[prov]
     how = ("asks %s UNSTREAMED (its gateway drops a seller silent for 30 s), %s requests at a time per account"
            % (prov, p.get("max_concurrent") or "any") if p.get("streaming") is False else "streams %s through" % prov)
     eff = (ch.get("reasoning") or {}).get("effort")
-    keys = "" if channel_may_read_keys(cname, reg) else "; key-shaped values removed from what leaves"
-    return {"run": True, "line": "an AGENT in opencode %s (files, shell, MCP), reasoning_effort=%s, through the "
+    keys = ("" if channel_may_read_keys(cname, reg) else "; key-shaped values removed from what leaves, and the keys "
+            "written into the opencode / Claude Code configs")
+    # R194 И-2 (Igor 2026-11-20: «у меня kimi k3 переведи на kimi code»): "kimi" = the Kimi Code CLI agent through the
+    # same meter (KIMI_MODEL_* point the CLI at it); where that CLI cannot run, the opencode agent, then the loop.
+    kimi_why = _kimi_agent_problem() if harness == "kimi" else None
+    if harness == "kimi" and kimi_why is None:
+        return {"run": True, "harness": "kimi",
+                "line": "an AGENT in Kimi Code CLI (its own tools: files, shell, web, your Kimi Code MCP servers - "
+                        "firecrawl's paid tools denied), thinking effort=%s, through the harness's local relay meter "
+                        "(holds the key and the $ ceiling, %s%s)"
+                        % (eff or "none", how, keys.replace("Claude Code configs", "Claude Code / Kimi Code configs"))}
+    pre = "Kimi Code CLI cannot run here (%s), so " % kimi_why if kimi_why else ""
+    binary = opencode_bin()
+    if not binary or not (os.path.isfile(binary) or shutil.which(binary)):
+        return {"run": False, "line": pre + loop + " - opencode is not installed here"}
+    ver = _opencode_version(binary)
+    if not ver or ver[0] < 2 or not _opencode_supports_standalone(binary) or not _opencode_supports_archived(binary):
+        return {"run": False, "line": "%s%s - this opencode (%s) has no `run --standalone` + `--archived` (2.2.6+)"
+                % (pre, loop, ".".join(map(str, ver)) if ver else "version unknown")}
+    return {"run": True, "harness": "opencode",
+            "line": "%san AGENT in opencode %s (files, shell, MCP), reasoning_effort=%s, through the "
             "harness's local relay meter (holds the key and the $ ceiling, %s%s)"
-            % (".".join(map(str, ver)), eff or "none", how, keys)}
+            % (pre, ".".join(map(str, ver)), eff or "none", how, keys)}
+
+
+def _kimi_agent_problem():
+    """None when Kimi Code CLI can run a relay agent here (R194 И-2): installed, resolved to node + main.mjs, and that
+    bundle reads KIMI_MODEL_* (else the CLI would run its own config.toml route under the relay channel's name)."""
+    b = kimi_bin()
+    if not b or not (os.path.isfile(b) or shutil.which(b)):
+        return "it is not installed"
+    argv = _kimi_node_argv(b)
+    if not argv:
+        return "kimi could not be resolved to node + main.mjs"
+    if _kimi_reads_env_model(argv[-1]) is not True:
+        return "this version does not read KIMI_MODEL_*"
+    return None
 
 
 def call_relay_agent(brief, marker, outfile, name, model=None, system=None, timeout=2400, reasoning=None,
-                     max_tokens=None, provider=None, spend_guard=None, price_per_m=None, served_as=None, **_more):
+                     max_tokens=None, provider=None, spend_guard=None, price_per_m=None, served_as=None, harness=None,
+                     **_more):
     """One relay channel as an opencode agent (R190 И-4): a meter route, opencode with the meter's provider injected
     (2.x `providers` shape - a v1 `variants` array drops the whole provider, #63338), the channel's effort as the
     variant's body (proven on the wire in R190 И-3), call_opencode for the run, the meter's facts into the record."""
@@ -8880,36 +10330,56 @@ def call_relay_agent(brief, marker, outfile, name, model=None, system=None, time
     except Exception:                                     # noqa: BLE001
         reg = {}
     may_keys = channel_may_read_keys(name, reg)
+    ctx = _relay_agent_context(((reg or {}).get("channels") or {}).get(name))      # R196: the model's own window
     effort = (reasoning or {}).get("effort")
     ceil = (spend_guard or {}).get("max_usd_per_review")
     secs = _seconds(timeout, 2400)
     meter = _relay_meter()
     r = meter.add(channel=name, model=model, prov=prov, key=key, price=price_per_m,
                   ceiling=float(ceil) if ceil is not None else None, scrub=not may_keys,
-                  secret_values=None if may_keys else _known_secret_values(), req_timeout=min(secs, 1800))
+                  secret_values=None if may_keys else _relay_secret_values(), req_timeout=min(secs, 1800),
+                  assemble=harness == "kimi")
     wait_ms = (min(secs, 1800) + 60) * 1000              # the meter answers an unstreamed relay only at its end
-    mdef = {"name": model, "capabilities": {"tools": True, "input": ["text"], "output": ["text"]},
-            "limit": {"context": RELAY_AGENT_CONTEXT, "output": int(max_tokens or 32000)}}
-    if effort:
-        mdef["variants"] = [{"id": effort, "body": {"reasoning_effort": effort}}]
-    relay = {"provider": {"name": "ai-second-opinion relay meter (%s)" % provider,
-                          "package": "@ai-sdk/openai-compatible", "env": ["ASO_RELAY_TOKEN"],
-                          "settings": {"baseURL": meter.base(r), "headerTimeout": wait_ms, "chunkTimeout": wait_ms},
-                          "models": {model: mdef}},
-             "token": r["token"], "scrub_env": not may_keys,
-             "how": "PAID per call on %s through the harness's relay meter (an agent: files, shell, MCP)"
-                    % (prov.get("label") or provider)}
-    try:
-        rec = call_opencode(brief, marker, outfile, model="%s/%s" % (RELAY_AGENT_PID, model), effort=effort,
-                            system=system, timeout=timeout, name=name, relay=relay)
-    finally:
-        meter.close(r)
+    kimi = harness == "kimi"
+    if kimi:
+        # R194 И-2: Kimi Code CLI as the agent - KIMI_MODEL_* point it at this meter route (`kimi` protocol: K3's own
+        # dialect, `thinking: {type, effort}` + reasoning_content kept), the one-run token as its key, firecrawl's
+        # paid tools denied in its agent file, and its LLM headers wait raised past an unstreamed relay's answer.
+        env_model = {"base_url": meter.base(r), "model": model, "key_env": "ASO_RELAY_TOKEN", "provider_type": "kimi",
+                     "reasoning_key": "reasoning_content", "max_context_size": ctx,
+                     "max_output_size": int(max_tokens or 32000)}
+        krel = {"token": r["token"], "deny": KIMI_FIRECRAWL_DENY,
+                "env": {"KIMI_CODE_LLM_HEADERS_TIMEOUT_MS": str(wait_ms)}}
+        try:
+            rec = call_kimicli(brief, marker, outfile, model=model, effort=effort, system=system, timeout=timeout,
+                               name=name, env_model=env_model, relay=krel)
+        finally:
+            meter.close(r)
+    else:
+        mdef = {"name": model, "capabilities": {"tools": True, "input": ["text"], "output": ["text"]},
+                "limit": {"context": ctx, "output": int(max_tokens or 32000)}}
+        if effort:
+            mdef["variants"] = [{"id": effort, "body": {"reasoning_effort": effort}}]
+        relay = {"provider": {"name": "ai-second-opinion relay meter (%s)" % provider,
+                              "package": "@ai-sdk/openai-compatible", "env": ["ASO_RELAY_TOKEN"],
+                              "settings": {"baseURL": meter.base(r), "headerTimeout": wait_ms,
+                                           "chunkTimeout": wait_ms},
+                              "models": {model: mdef}},
+                 "token": r["token"], "scrub_env": not may_keys,
+                 "how": "PAID per call on %s through the harness's relay meter (an agent: files, shell, MCP)"
+                        % (prov.get("label") or provider)}
+        try:
+            rec = call_opencode(brief, marker, outfile, model="%s/%s" % (RELAY_AGENT_PID, model), effort=effort,
+                                system=system, timeout=timeout, name=name, relay=relay)
+        finally:
+            meter.close(r)
     rec = rec if isinstance(rec, dict) else {"channel": name, "ok": False, "error": "no record"}
     wire = list(r["wire"])
     warn, note = rec.setdefault("warnings", []), rec.setdefault("notes", [])
-    efforts = sorted({str(x.get("reasoning_effort")) for x in wire})
+    efforts = sorted({str(x.get("reasoning_effort") if x.get("reasoning_effort") is not None
+                          else x.get("thinking_effort")) for x in wire})
     reds = sum(x.get("redacted") or 0 for x in wire)
-    rec.update(provider=provider, model=model, effort=effort, transport="opencode-agent",
+    rec.update(provider=provider, model=model, effort=effort, transport="kimi-agent" if kimi else "opencode-agent",
                wire={"requests": len(wire), "reasoning_effort": efforts,
                      "stream_up": sorted({str(x.get("stream_up")) for x in wire}),
                      "max_completion_tokens": sorted({str(x.get("max_completion_tokens")) for x in wire}),
@@ -8921,12 +10391,25 @@ def call_relay_agent(brief, marker, outfile, name, model=None, system=None, time
         rec.update(usd=round(r["usd"], 6), usd_estimated=True)
     if served_as:
         rec["served_as"] = served_as
-    note.append("transport: an agent in opencode through the relay meter - %d request(s), reasoning_effort on the "
-                "wire %s, stream to the relay %s%s" % (len(wire), "/".join(efforts) or "-",
-                                                       "/".join(rec["wire"]["stream_up"]) or "-",
-                                                       ", %d key-shaped value(s) removed" % reds if reds else ""))
+    if kimi:
+        rec["wire"]["reasoning_back"] = sum(1 for x in wire if x.get("reasoning_back"))
+        # Kimi Code CLI's session log has no usage for an env-routed model (live R194 И-2: tokens {}); the meter has.
+        if not rec.get("input_tokens"):
+            ins = sum(int((x.get("usage") or {}).get("prompt_tokens") or 0) for x in wire)
+            outs = sum(int((x.get("usage") or {}).get("completion_tokens") or 0) for x in wire)
+            if ins or outs:
+                rec.update(input_tokens=ins, output_tokens=outs, tokens_from="relay meter")
+    note.append("transport: an agent in %s through the relay meter - %d request(s), %s on the "
+                "wire %s, stream to the relay %s%s%s"
+                % ("Kimi Code CLI" if kimi else "opencode", len(wire),
+                   "thinking effort" if kimi else "reasoning_effort", "/".join(efforts) or "-",
+                   "/".join(rec["wire"]["stream_up"]) or "-",
+                   ", reasoning sent back in %d of %d request(s)" % (rec["wire"]["reasoning_back"], len(wire))
+                   if kimi else "",
+                   ", %d key-shaped value(s) removed" % reds if reds else ""))
     if not wire:
-        warn.append("opencode never reached the relay meter (0 requests) - the agent did not run")
+        warn.append("%s never reached the relay meter (0 requests) - the agent did not run"
+                    % ("Kimi Code CLI" if kimi else "opencode"))
     elif effort and efforts != [effort] and r["stopped"] is False:
         warn.append("reasoning_effort on the wire was %s, the channel declares %s" % ("/".join(efforts), effort))
     if r["stopped"]:
@@ -9476,13 +10959,14 @@ def call_oai_reviewer(brief, marker, outfile, model=None, system=None, timeout=2
     if agent and agent.get("run"):
         rec = call_relay_agent(brief, marker, outfile, name=name, model=model, system=system, timeout=timeout,
                                reasoning=reasoning, max_tokens=max_tokens, provider=provider,
-                               spend_guard=spend_guard, price_per_m=price_per_m, served_as=served_as)
+                               spend_guard=spend_guard, price_per_m=price_per_m, served_as=served_as,
+                               harness=agent.get("harness"))
         if (rec.get("ok") or (rec.get("text") or "").strip() or (rec.get("seconds") or 0) > 120
                 or rec.get("spend_stopped") or rec.get("timed_out")):
             return rec
         why = rec.get("error") or "; ".join(rec.get("warnings") or []) or "no answer"
-        log("  [%s] the opencode agent failed at its start (%s) - this channel runs our own loop instead"
-            % (name, why[:240]))
+        log("  [%s] the %s agent failed at its start (%s) - this channel runs our own loop instead"
+            % (name, "Kimi Code CLI" if agent.get("harness") == "kimi" else "opencode", why[:240]))
         rec2 = call_oai_reviewer(brief, marker, outfile, model=model, system=system, timeout=timeout, web=web,
                                  name=name, reasoning=reasoning, max_tokens=max_tokens, fetch_tool=fetch_tool,
                                  provider=provider, provider_route=provider_route, spend_guard=spend_guard,
@@ -9721,7 +11205,7 @@ def call_oai_reviewer(brief, marker, outfile, model=None, system=None, timeout=2
                 ev = json.loads(_read_body_bounded(resp, read_deadline[0]).decode("utf-8", "replace"))
             if ev.get("error"):
                 stream_error.append(ev["error"])
-            if ev.get("model"):
+            if _served_model(ev):
                 served.add(ev["model"])
             use = ev.get("usage") or {}
             for ch in ev.get("choices") or []:
@@ -9788,7 +11272,7 @@ def call_oai_reviewer(brief, marker, outfile, model=None, system=None, timeout=2
                 # "Kimi dialled its effort down" and "the router served something smaller" were
                 # the same observation. Same rule as this round's other half, one layer up: judge
                 # by what came BACK, never by what was sent.
-                if ev.get("model"):
+                if _served_model(ev):
                     served.add(ev["model"])
                 for ch in ev.get("choices") or []:
                     if ch.get("error"):
@@ -12442,7 +13926,7 @@ _LEGACY_KINDS = {"http": "http", "spark": "http", "spark11": "http", "spark12": 
                  "orgpt56lunapro": "openrouter", "orspark12cont": "openrouter",
                  "orspark13cont": "openrouter",
                  "goog36flash": "gemini", "goog38flash": "gemini",
-                 "mimo25pro": "oai", "grok420": "xai", "grokbuild": "grokcli",
+                 "grok420": "xai", "grokbuild": "grokcli",
                  "hermes": "hermes", "ocspark13free": "opencode",
                  "ocspark13go": "opencode",
                  "cclopus46": "claudecli"}
@@ -12609,6 +14093,30 @@ def channel_preflight(want, outdir, kinds=None, plan=None):
         else:
             yield ("%s: Google key present (len %d), /v1beta/interactions with Google's own "
                    "retrieval (google_search + url_context)" % (c, len(k)))
+    for c in sorted(by_kind.get("agy", [])):
+        # R193 И-2: what agy itself offers here. A model it does not list never reaches this point (the plan's
+        # NotOffered gate keeps it out); what is left to say is a rung the listing lacks, or that it could not look.
+        b = CLI_RESOLVERS["agy"]()
+        if not (b and (os.path.isfile(b) or shutil.which(b))):
+            continue                                     # the CLI_RESOLVERS loop above already said so
+        slot = (plan or {}).get(c) or {}
+        got = _agy_listed_models(b)
+        if isinstance(got, str):
+            yield "%s: could not check which models agy offers here: %s" % (c, got)
+            continue
+        base = _agy_base_model(slot.get("model"))
+        _lad = ("minimal", "low", "medium", "high", "xhigh", "max")
+        rungs = sorted({i[len(base) + 1:] for i in got if _agy_base_model(i) == base and i != base},
+                       key=lambda r: (_lad.index(r) if r in _lad else len(_lad), r))
+        want = str(slot.get("effort") or "")
+        if base not in {_agy_base_model(i) for i in got}:
+            yield ("%s: agy here does not offer %s (`agy models`); agy would refuse it at start - run with --skip %s"
+                   % (c, base, c))
+        elif want and rungs and want not in rungs:
+            yield ("%s: agy here lists %s at %s only, the plan asks effort %s - agy may refuse that rung"
+                   % (c, base, "/".join(rungs), want))
+        else:
+            yield "%s: agy offers %s here (`agy models`: %s)" % (c, base, "/".join(rungs) or "listed")
     if by_kind.get("agy"):
         problem = agy_permission_preflight()
         if problem:
@@ -13344,6 +14852,7 @@ def _run_agy(cmd, timeout=3600, cwd=None, stdout_path=None, env=None):
                              stdout=out_f or subprocess.PIPE,
                              stderr=err_f or subprocess.PIPE,
                              cwd=cwd, env=env)
+        _live_child(p.pid, cmd[0])                      # R193 И-3
     except FileNotFoundError:
         if out_f:
             out_f.close()
@@ -13392,6 +14901,7 @@ def _run_agy(cmd, timeout=3600, cwd=None, stdout_path=None, env=None):
                 break
             time.sleep(_POLL)
     finally:
+        _live_child(p.pid, None, done=True)
         if p.poll() is None:
             p.kill()
             try:
@@ -13922,8 +15432,8 @@ def _print_ask_answers(results, reg, ask_channel, marker, outdir, voice_label=No
         if _never_read(reg, name):
             hidden.append(name)
             print("ANSWER  [%s]%s   NOT PRINTED - channels.json marks this voice `never_read` (the operator's rule: "
-                  "its answer is never read); it ran, its file: %s"
-                  % (name, extra, os.path.join(outdir or ".", r.get("answer_file") or name.upper() + ".md")))
+                  "its answer is never read); it ran - its file is hidden in %s/ (R193 И-3): do not open it"
+                  % (name, extra, NEVER_READ_DIR))
             print("=" * 78)
             continue
         body = _strip_marker_tail(r.get("text"), marker)
@@ -13963,6 +15473,138 @@ def _oc_listed_models(binary):
     if p.returncode != 0:
         return "`opencode models` exited %s here" % p.returncode
     return {ln.strip() for ln in (p.stdout or "").splitlines() if ln.strip()}
+
+
+# R193 И-2 (2026-11-23): agy's OWN model listing decides whether an agy voice can run here. A model the account does
+# not offer is refused at start (~20 s; R195: Gemini 4 Carbon on the operator's Pro plan), and a kit user on an
+# Antigravity plan without Gemini 4 Neon would get a voice that fails in every standard panel - after REPORT's stock
+# «length or time limit» advice and one of the user's own agy conversations pruned for it. `agy models` (agy 1.5.x)
+# prints one `<model>-<effort>\t<label>` line per offered rung, free, with no agent turn: measured 2.1-2.9 s, 23 lines
+# (runs/r195-agy-gemini4-models/i2/agy_models_usage_probe.out). ONE listing per process - every plan of a run asks the
+# same account, and the selftest stubs `_agy_listed_models` itself.
+_AGY_LISTING = {}
+_AGY_ID_RE = re.compile(r"^[a-z0-9][a-z0-9.\-]*$")
+_AGY_EFFORT_SUFFIXES = ("-xhigh", "-high", "-medium", "-low", "-minimal", "-max")
+
+
+def _agy_listed_models(binary):
+    """R193 И-2: the `<model>-<effort>` ids `agy models` lists here (a set), or a str saying why it could not tell
+    (an older agy without the command, offline, signed out, a new output format). Never raises; memoised per binary
+    for the life of the process. Nothing is billed and no conversation is started - it is agy's own listing."""
+    if binary in _AGY_LISTING:
+        return _AGY_LISTING[binary]
+    try:
+        p = _run_tree([binary, "models"], timeout=45, capture_output=True, text=True, encoding="utf-8",
+                      errors="replace", input="")
+    except Exception as e:                               # noqa: BLE001 - a listing that fails says so
+        got = "`agy models` did not answer here (%s)" % type(e).__name__
+    else:
+        ids = set()
+        for ln in (p.stdout or "").splitlines():
+            tok = ln.strip().split("\t", 1)[0].split(" ", 1)[0].strip().lower()
+            if tok and "-" in tok and _AGY_ID_RE.match(tok):
+                ids.add(tok)
+        if p.returncode != 0:
+            got = "`agy models` exited %s here" % p.returncode
+        elif not ids:
+            got = "`agy models` printed no model ids here (an older agy, or a new output format)"
+        else:
+            got = ids
+    _AGY_LISTING[binary] = got
+    return got
+
+
+def _agy_base_model(model):
+    """`gemini-4-neon-xhigh` -> `gemini-4-neon`: the model without agy's effort rung (the slug _agy_once sends)."""
+    m = str(model or "").split("#", 1)[0].strip().lower()
+    for suffix in _AGY_EFFORT_SUFFIXES:
+        if m.endswith(suffix):
+            return m[:-len(suffix)]
+    return m
+
+
+def _agy_model_problem(ch, memo=None):
+    """R193 И-2: a routing.NotOffered reason when this machine's `agy models` lists no rung of an agy channel's model,
+    else None. Also None when the binary is missing (preflight says so) or the listing cannot be read: a check that
+    cannot see must not veto a working voice (channel_preflight prints «could not check»). `memo` is accepted for the
+    callers' symmetry; the listing is memoised per process."""
+    if (ch or {}).get("kind") != "agy":
+        return None
+    base = _agy_base_model(ch.get("model"))
+    b = CLI_RESOLVERS["agy"]()
+    if not base or not (b and (os.path.isfile(b) or shutil.which(b))):
+        return None
+    got = _agy_listed_models(b)
+    if isinstance(got, str):
+        return None
+    bases = sorted({_agy_base_model(i) for i in got})
+    if base in bases:
+        return None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import routing
+    return routing.NotOffered("agy here does not offer %s - `agy models` lists %s; agy would refuse it at start"
+                              % (base, ", ".join(bases[:8]) + (" ..." if len(bases) > 8 else "")))
+
+
+_CLAUDECLI_AUTH = {}
+CLAUDECLI_SUBSCRIPTION_AUTH = ("claude.ai", "oauth_token")   # `claude auth status` authMethod values of a subscription
+_CLAUDECLI_AUTH_WORDS = {"api_key": "an Anthropic API key", "api_key_helper": "an API-key helper",
+                         "third_party": "a third-party provider (Bedrock / Vertex / Foundry)"}
+
+
+def _claudecli_auth_status(binary):
+    """R197 И-2: `claude auth status --json` as the channel's child would see it (CLAUDECLI_SCRUB_ENV removed, the
+    neutral cwd) - a dict, or a str saying why it could not be read (an older CLI, a timeout, no JSON). Local and
+    free: nothing reaches Anthropic (code.claude.com/docs/en/cli-reference, read 2026-11-27: JSON by default, exit 0
+    signed in / 1 not, authMethod none / claude.ai / oauth_token / api_key / api_key_helper / third_party). Memoised
+    per binary for the life of the process. Never raises."""
+    if binary in _CLAUDECLI_AUTH:
+        return _CLAUDECLI_AUTH[binary]
+    env = dict(os.environ)
+    for k in CLAUDECLI_SCRUB_ENV:
+        env.pop(k, None)
+    try:
+        p = _run_tree([binary, "auth", "status", "--json"], timeout=60, capture_output=True, text=True,
+                      encoding="utf-8", errors="replace", input="", env=env, cwd=neutral_cwd())
+        got = json.loads((p.stdout or "").strip() or "null")
+        if not isinstance(got, dict):
+            got = "`claude auth status --json` printed no JSON object here (exit %s)" % p.returncode
+    except Exception as e:                               # noqa: BLE001 - a status that cannot be read says so
+        got = "`claude auth status --json` could not be read here (%s)" % type(e).__name__
+    _CLAUDECLI_AUTH[binary] = got
+    return got
+
+
+def _claudecli_login_problem(ch, memo=None):
+    """R197 И-2 (the operator 2026-11-27: «opus 4.7 - если есть подписка, то пусть работает в приоритете через подписку
+    запуская сам claude code cli, а если нету, то уже opencode cli»): a routing.NotOffered reason when Claude Code here
+    would NOT run on a claude.ai subscription - signed out, or signed in with an API key, a key helper or a
+    third-party provider (each bills per token); else None. None too when the binary is missing (preflight says so)
+    or the status cannot be read: a check that cannot see must not veto a working voice. It decides at PLAN time on
+    what this machine is signed in with; it never moves a voice whose subscription limit ran out (the hard rule: a
+    subscription limit is not routed around with a paid key - the Claude Code channels carry no run-time `fallback`).
+    `memo` is accepted for the callers' symmetry; the status is memoised per process."""
+    if (ch or {}).get("kind") != "claudecli":
+        return None
+    b = claudecli_bin()
+    if not (b and (os.path.isfile(b) or shutil.which(b))):
+        return None
+    st = _claudecli_auth_status(b)
+    if not isinstance(st, dict):
+        return None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import routing
+    if st.get("loggedIn") is False:
+        return routing.NotOffered("Claude Code here is not signed in (`claude auth status`: loggedIn false) - this voice "
+                                  "runs only on a Claude subscription: sign in with `claude`, then /login")
+    how = st.get("authMethod")
+    if st.get("loggedIn") is not True or not isinstance(how, str) or not how:
+        return None                                      # a status shape this check cannot read: no veto
+    if how in CLAUDECLI_SUBSCRIPTION_AUTH:
+        return None
+    return routing.NotOffered("Claude Code here is signed in with %s, not a Claude subscription (`claude auth status`: "
+                              "authMethod %s) - every call would bill per token, so this voice does not start"
+                              % (_CLAUDECLI_AUTH_WORDS.get(how, how), how))
 
 
 def _oc_go_problem(ch, memo=None):
@@ -14052,7 +15694,9 @@ def _channel_key_ready(ch, memo=None):
         return _oc_go_problem(ch, memo) is None          # R179: an opencode-go/ model also needs the Go plan
     if kind == "claudecli":
         b = claudecli_bin()
-        return bool(os.path.isfile(b) or shutil.which(b))
+        if not (os.path.isfile(b) or shutil.which(b)):
+            return False
+        return _claudecli_login_problem(ch, memo) is None  # R197 И-2: and signed in with a claude.ai subscription
     if kind == "qwencli":
         b = qwen_bin()
         if not (os.path.isfile(b) or shutil.which(b)):
@@ -14069,7 +15713,13 @@ def _channel_key_ready(ch, memo=None):
         if em is not None:                               # R140 И-4: present = must be usable
             return not _env_model_problem(em) and bool(_env_key(em["key_env"]))
         return True
-    if kind in ("mimocli", "agy", "grokcli", "musecode"):
+    if kind == "agy":
+        # R142 И-3: the binary (below for the other CLIs); R193 И-2: and the account must offer the model.
+        b = CLI_RESOLVERS[kind]()
+        if not (b and (os.path.isfile(b) or shutil.which(b))):
+            return False
+        return _agy_model_problem(ch, memo) is None
+    if kind in ("mimocli", "grokcli", "musecode"):
         # R142 И-3 (Kimi, panel): these fell through to True, so a cascade member whose CLI is
         # missing could win the pick (agy38flash over orgemini38flash, mimov26pro over ormimopro)
         # and its twin, which would have run, never started. opencode/claude/qwen/kimi were
@@ -14158,6 +15808,20 @@ def _not_ready_reason(ch, memo=None):
         if not (os.path.isfile(b) or shutil.which(b)):
             return "qwen CLI not found"
         prob = _qwen_model_problem(ch, memo)
+        if prob:
+            return prob
+    if kind == "agy":                                    # R193 И-2: the CLI, then the account's own model listing
+        b = CLI_RESOLVERS["agy"]()                       # the resolver _channel_key_ready asked, not a second one
+        if not (b and (os.path.isfile(b) or shutil.which(b))):
+            return "agy: its CLI is missing here (not found)"
+        prob = _agy_model_problem(ch, memo)              # a routing.NotOffered: the plan does not start it
+        if prob:
+            return prob
+    if kind == "claudecli":                              # R197 И-2: the CLI, then a subscription login
+        b = claudecli_bin()
+        if not (b and (os.path.isfile(b) or shutil.which(b))):
+            return "Claude Code CLI not found"
+        prob = _claudecli_login_problem(ch, memo)        # a routing.NotOffered: the plan does not start it
         if prob:
             return prob
     if kind in ("openrouter", "oai"):
@@ -15211,7 +16875,30 @@ def main():
                          "one this router has rules for (see ALLOW_ARBITRARY_MODEL_KINDS / "
                          "REFUSE_ARBITRARY_MODEL_KINDS in routing.py). The SLUG may contain "
                          "'/' or ':' (the vendor decides its shape) and is written verbatim")
+    # R193 (2026-11-22): read the answers that are ready while the rest of the round runs (the operator's idea).
+    ap.add_argument("--progress", default=None, metavar="RUN_DIR",
+                    help="print the live state of the round in RUN_DIR (its --out): answered (read in READING.md "
+                         "or not yet), running (since, limit), failed (why), never read - and exit. Reads files "
+                         "only, spends nothing")
+    ap.add_argument("--wait", default=None, metavar="RUN_DIR",
+                    help="block until RUN_DIR holds an answer READING.md does not name yet, a new failure, the "
+                         "round's end, a stopped harness, or --wait-timeout; then print --progress. Run it in the "
+                         "background (Claude Code: run_in_background) or with a tool timeout of 10 min or more")
+    ap.add_argument("--wait-timeout", dest="wait_timeout", type=int, default=WAIT_DEFAULT_S, metavar="S",
+                    help="--wait gives up after S seconds (default %d)" % WAIT_DEFAULT_S)
+    ap.add_argument("--rounds", action="store_true",
+                    help="list the rounds of this machine, from any project (the last 7 days): running / ended / "
+                         "stopped from outside, folder, project, answers; reaps a dead round nobody reaped. Spends "
+                         "nothing")
+    ap.add_argument("--guard", default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--guard-launch", dest="guard_launch", default=None, help=argparse.SUPPRESS)
     a = ap.parse_args()
+    if a.guard or a.guard_launch:                  # R193 И-3: the round's guard, started by the harness itself
+        return _guard_main(a.guard) if a.guard else _guard_launch_child(a.guard_launch)
+    if a.rounds:                                   # R193 И-3: the rounds of this machine - nothing spent
+        return _rounds_cmd()
+    if a.progress or a.wait:                       # R193: reader commands - no brief, no channel, nothing spent
+        return _progress_cmd(a.wait or a.progress, a.wait_timeout if a.wait else None)
 
     # R173 И-2 (2026-11-02): the chat panel refuses to run without an explicit vendor (D4,
     # approved 2026-11-02: «запускать чаты только явно и когда сказали какие именно claude или
@@ -15352,6 +17039,7 @@ def main():
 
     # Start the file log before anything can fail, so a failure in validation is still recorded.
     started = time.time()
+    _prog_box = [None]               # R193: the round's live progress (_RoundProgress), set once channels launch
     if not a.no_log:
         try:
             os.makedirs(a.out, exist_ok=True)
@@ -15953,7 +17641,7 @@ def main():
         p = (plan or {}).get(cname) or _legacy_slot(cname)
         p["_name"] = cname
         kind = p.get("kind")
-        outfile = os.path.join(a.out, cname.upper() + ".md")
+        outfile = _channel_answer_path(a.out, cname, reg)       # R193 И-3: never_read -> .never-read/ from byte 1
         workdir = _ws(a, cname)
         use_refs = bool((atts or att_dirs) and kind in REFS_KINDS)
         cbrief = (((brief_refs_full if _tools_full(kind, cname, a, reg) else brief_refs)
@@ -16093,6 +17781,35 @@ def main():
         log("  [%s] cannot dispatch again: unknown kind %r" % (cname, kind))
         return None
 
+    # R193 (2026-11-22): every re-dispatch - an auto-retry, an in-round or after-round fallback, a second link - goes
+    # through _submit_again, so wrapping it here puts each of them in the live progress (PROGRESS.md) as it starts and
+    # ends. The wrapper never breaks a dispatch: the progress part is fenced, the future is returned as is.
+    _submit_again_raw = _submit_again
+
+    def _progress_track(cname, fut, role="primary", primary=None):
+        _pg = _prog_box[0]
+        if _pg is None or fut is None:
+            return
+        _pg.add(cname, role=role, primary=primary)
+        fut.add_done_callback(lambda f, c=cname, pg=_pg: pg.done(c, _future_record(f)))
+
+    def _submit_again(_rex, cname):                                  # noqa: F811 - the R193 wrapper, on purpose
+        fut = _submit_again_raw(_rex, cname)
+        try:
+            if fut is not None and _prog_box[0] is not None:
+                _prim = None
+                if cname not in jobs:
+                    for _pn, _ps in sorted((plan or {}).items()):
+                        _fb = (_ps or {}).get("fallback") if isinstance(_ps, dict) else None
+                        _fb = _fb if isinstance(_fb, dict) else {}
+                        _then = _fb.get("then")
+                        if cname in (_fb.get("channel"), _then.get("channel") if isinstance(_then, dict) else None):
+                            _prim = _pn
+                            break
+                _progress_track(cname, fut, role="retry" if cname in jobs else "fallback", primary=_prim)
+        except Exception as exc:                                      # noqa: BLE001
+            log("  note: live progress missed %s (%r) - the dispatch is unaffected." % (cname, exc))
+        return fut
 
     jobs, unlaunched = {}, {}
     log("brief=%d chars  tier=%s  marker=%s" % (len(brief), a.tier, a.marker))
@@ -16114,7 +17831,7 @@ def main():
             # display label - labels collide (three "Gemini 3.6 Flash" seats), names cannot.
             p["_name"] = cname
             kind = p.get("kind")
-            outfile = os.path.join(a.out, cname.upper() + ".md")
+            outfile = _channel_answer_path(a.out, cname, reg)       # R193 И-3: never_read -> .never-read/ from byte 1
             workdir = _ws(a, cname)       # R148 И-2: outside the project when --out is inside one
             # Which payload variant this channel gets. Identical unless --attach/--attach-dir
             # was passed; then REFS_KINDS read the documents from disk and everyone else gets
@@ -16286,6 +18003,21 @@ def main():
                     "error": "channels.json gives this channel kind %r, which this version of "
                              "orchestrate.py cannot dispatch. Known kinds: %s. Fix the `kind` "
                              "field or disable the channel." % (kind, ", ".join(KNOWN_KINDS))}
+        # R193 (2026-11-22): the live progress starts here - every launched channel is a RUNNING row, every one that
+        # could not be launched a FAILED one, and each future writes its own end the moment it lands (PROGRESS.md +
+        # progress.json in --out), so the reader can read the answers that are ready while the slow ones run. Not for
+        # --task / --ask / --no-log runs.
+        _live_round_start(a, reg, sorted(jobs), started)      # R193 И-3: the machine's round index + the guard
+        if not task_mode and not a.no_log and not getattr(a, "ask", None):
+            try:
+                _prog_box[0] = _RoundProgress(a.out, plan=plan, panel=getattr(a, "panel", None), marker=a.marker,
+                                              started=started)
+                for _pcn in sorted(jobs):
+                    _progress_track(_pcn, jobs[_pcn])
+                for _pcn, _prec in sorted(unlaunched.items()):
+                    _prog_box[0].done(_pcn, _prec)
+            except Exception as exc:                                  # noqa: BLE001
+                log("  note: the live progress could not start (%r) - the round is unaffected." % (exc,))
         # R172 И-2 (2026-11-02): a FIRST_COMPLETED wait loop so a FREE voice that fails early
         # is retried / replaced by its fallback INSIDE the round, before the slowest channel
         # ends (today 61-70 min with DeepSeek V4.1 Flash). Paid and subscription voices keep
@@ -16513,6 +18245,9 @@ def main():
                             (cname, primary,
                              ("OK - %s bytes" % r.get("bytes")) if r.get("ok") else "FAILED too"))
     results.update(unlaunched)
+    if _prog_box[0] is not None:     # R193: the main wave is over; after-round retries / fallbacks may follow
+        _prog_box[0].phase("Main wave ended %s - after-round retries / fallbacks may still run; their rows appear "
+                           "as they start." % _hms(time.time()))
     if task_mode:
         _task_finish(results, task_dirs, task_before, a.out, copy_out=not a.workdir)
         _task_tripwire(task_trip)
@@ -17042,6 +18777,8 @@ def main():
                             panel=getattr(a, "panel", None), started=started,
                             answer_cap=a.answer_cap if a.answer_cap and a.answer_cap > 0
                             else None)
+    if _prog_box[0] is not None:     # R193: the round is over - every row from its FINAL record, then ENDED
+        _prog_box[0].end(results)
 
     # 🔴 WHAT DID THIS ROUND COST? Until 2026-08-08 the honest answer was "nobody knows", and the
     # reason was not that the vendors hide it - OpenRouter returns `usage.cost` on a request this
@@ -17317,6 +19054,7 @@ def main():
         _release_notice()
         return 0 if ok_count else 1
 
+    _hide_never_read(a.out, results)     # R193 И-2: LAST - every reader of the answer files above has run
     log("Now report, per channel: accepted / rejected with proof / where they disagreed. "
         "The disagreement is the product.")
     _release_notice()
@@ -17332,13 +19070,18 @@ def _crash_handler():
     means the next question - "send me the file" - has an answer that costs the user nothing.
     """
     try:
-        return main()
+        rc = main()
+        _live_round_end("ended")                       # R193 И-3: the round ENDED - its guard has nothing to do
+        return rc
     except KeyboardInterrupt:
+        _live_round_end("interrupted")                 # its guard stops what is still running
         log("\ninterrupted by user")
         return 130
     except SystemExit:
+        _live_round_end("ended")
         raise
     except BaseException as exc:                       # noqa: BLE001 - deliberate catch-all
+        _live_round_end("crashed")
         tb = traceback.format_exc()
         log("\nUNEXPECTED ERROR: %s: %s" % (type(exc).__name__, exc))
         out = "./reviews"

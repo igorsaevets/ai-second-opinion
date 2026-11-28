@@ -446,16 +446,16 @@ disagreement this tool exists to produce. Everything else is optional.
 |---|---|---|
 | the opencode CLI v2 (`npm install -g @opencode/cli`) | one **free** voice, in the cheap panel and in `--ask` (not on a day the free allowance was refused): `ocmimo26flashfree` (MiMo v2.6 Flash). `ocglm53flashfree` (GLM 5.3 Flash) and `ocdeepseekv41flashfree` (DeepSeek V4.1 Flash) start only when named; the Nemotron copy retired in 1.116.1, and `ocstep5previewnv` (Step 5 Preview on your NVIDIA key) runs only when named since 1.118.0. The free Spark 1.3 (`ocspark13free`) is gone since 2026-10-17. With an OpenCode Go plan, since 1.120.0, opencode also runs both Muse Spark Contributor voices (`ocspark12go`, `ocspark13go`) on the plan, once a workspace owner or admin turns on «Allow paid endpoints that train on request data» in the OpenCode Console, Settings › Privacy (README, «Spark on an OpenCode Go plan») | **free**; the Go plan is an opencode subscription |
 | `NVIDIA_NIM_API_KEY` (free, [below](#nvidia--nvidia_nim_api_key)) | two **free** voices on NVIDIA's own endpoint: DeepSeek V4.1 Flash (`nvdeepseekv41flash`, since 1.118.0; GLM 5.3 Flash, `nvglm53flash`, is its fallback) and Nemotron 3 Ultra (`nvnemotron3ultra`); Step 5 Preview, the voice of 1.114.0–1.117.2, by name only | **free** |
-| ~~the Kimi Code CLI~~ — **not needed since 1.112.0** ([why](#kimi-code-cli-retired-free-kimi-k3-through-nvidia)) | `nvkimik3` ships switched off: NVIDIA retired its free Kimi K3 on 2026-10-15. Kimi K3 answers in the standard panel through `OPENROUTER_API_KEY` (`kimik3`) | — |
+| ~~the Kimi Code CLI~~ — **not needed since 1.112.0** ([why](#kimi-code-cli-retired-free-kimi-k3-through-nvidia)) | `nvkimik3` shipped switched off and is removed since 1.126.0: NVIDIA retired its free Kimi K3 on 2026-10-15. Kimi K3 answers in the standard panel through `OPENROUTER_API_KEY` (`kimik3`) | — |
 | `OPENROUTER_API_KEY` | **the largest group** — Kimi, Qwen, Gemini, MiMo, Grok, GLM, DeepSeek, the Muse Spark voices where opencode has no Go plan and a **free** NVIDIA Nemotron, all on one account | metered per token, **plus per web search**; the Nemotron model itself is free |
 | `MODEL_API_KEY` | the Muse Spark voices reached directly from Meta | metered API |
 | the Codex CLI, signed in | `codex` | your existing subscription |
-| the Claude Code CLI, signed in | `cclopus46` — Claude Opus, **off by default**; runs with permission prompts bypassed, see its section below | your existing subscription |
+| the Claude Code CLI, signed in | `cclopus47` — Claude Opus 4.7, by name only, on a claude.ai subscription (since 1.126.0); `cclopus46` — Claude Opus, **off by default**; runs with permission prompts bypassed, see its section below | your existing subscription |
 | the Antigravity CLI, signed in | the `agy` Gemini channels | free on a personal Google account, with weekly limits; Google AI plans raise them |
 | the Grok Build CLI, signed in | `grokbuild` — Grok, and it opens pages itself | an xAI account; SuperGrok plans raise the limits |
 | `GEMINI_API_KEY` | Gemini on Google's **own** API — the best-grounded channel here, and the only one whose citations carry character spans. **Off by default**, see below | metered, free tier available |
 | `XAI_API_KEY` | Grok on xAI's **own** API — adds X/Twitter search and reports the dollar cost of each call. **Off by default** | metered |
-| `MIMO_API_KEY` | MiMo on Xiaomi's **own** API — its search opens whole pages instead of returning excerpts. **Off by default** | metered |
+| ~~`MIMO_API_KEY`~~ | **Not used since 1.126.0**: its one channel, MiMo v2.5 Pro on Xiaomi's own API, was retired by Xiaomi and removed; MiMo runs through opencode and OpenRouter | — |
 
 🔴 **Do not count the channels from this file.** The number is whatever `channels.json` enables,
 and it has changed most weeks. Run `python routing.py` — it prints the live list and spends
@@ -720,11 +720,10 @@ location, set `OPENCODE_BIN` to the full path.
 talking to NVIDIA's free endpoint with an `NVIDIA_NIM_API_KEY`. NVIDIA retired that model on
 2026-10-15 at 08:00 UTC: the endpoint answers HTTP 410 «end of life», on every key.
 
-Since 1.112.0 `nvkimik3` ships switched off and the cheap panel has no Kimi voice. Kimi K3 answers in
-the standard panel through OpenRouter (`kimik3`, about $1.38 a run), and «only kimi» / `--only kimi`
-starts that channel alone. If you installed the CLI for the free route, nothing uses it any more;
-keep the `NVIDIA_NIM_API_KEY`: DeepSeek V4.1 Flash (Step 5 Preview until 1.117.2) and Nemotron 3 Ultra use it ([NVIDIA](#nvidia--nvidia_nim_api_key)). If you start `nvkimik3` by name anyway, the run ends with the
-410 and names the cause: the vendor has retired the model.
+Since 1.112.0 the cheap panel has no Kimi voice, and 1.126.0 removed `nvkimik3` from the registry. Kimi K3 answers in
+the standard panel through OpenRouter (`kimik3`, about $1.38 a run), and «only kimik3» / `--only kimik3`
+starts that channel alone (the family word «only kimi» stops first and names the paid copies: a family word never switches you to paid in silence). If you installed the CLI for the free route, nothing uses it any more;
+keep the `NVIDIA_NIM_API_KEY`: DeepSeek V4.1 Flash (Step 5 Preview until 1.117.2) and Nemotron 3 Ultra use it ([NVIDIA](#nvidia--nvidia_nim_api_key)). Since 1.126.0 `nvkimik3` names nothing: a run that asks for it stops at once, before spending.
 
 ### Muse Code CLI (Muse Wonder on a Muse Code subscription)
 
@@ -777,6 +776,8 @@ codex login
 No key needed — it uses your subscription. If you do not have one, run with `--skip codex`.
 
 ### Claude Code CLI (Claude Opus — off by default)
+
+**Claude Opus 4.7 (`cclopus47`, since 1.126.0)** runs in the same CLI, by name only («only opus 4.7», «только опус 4.7», `--only cclopus47`), and only on a claude.ai subscription: before the run the harness asks `claude auth status`, and where the CLI is signed in another way (an API key, a cloud provider) or not at all, the run stops and says why, spending nothing. It runs at effort max: the harness sets `CLAUDE_CODE_EFFORT_LEVEL` for the child, which outranks `--effort`. Like `cclopus46` it runs with permission prompts bypassed ([SECURITY.md](SECURITY.md#the-claude-code-cli-channel-runs-with-permission-prompts-bypassed)); the same sign-in check now guards `cclopus46` too.
 
 Install the Claude Code CLI and sign in with a Claude subscription:
 
@@ -862,6 +863,8 @@ any of the others) in your user environment, or `mcps = false` under `[compat.cl
 The standard panel's Qwen 3.8 Max runs through the Qwen Code CLI (`qwen38maxcli`) when `qwen` is installed and signed in AND your user settings file names the model: `qwen3.8-max` as `model.name`, or as the `id` of an entry under `modelProviders`, in `~/.qwen/settings.json` (or `$QWEN_HOME/settings.json`). Otherwise the voice goes to wokey.ai, then OpenRouter, and the plan says why. Qwen Code has no command that lists your plan's models, so the harness reads that one file: a model declared only in Qwen Code's system-level settings is not seen. Which Alibaba plan includes `qwen3.8-max` is Alibaba's to say; on 2026-11-17 Qwen Code's docs named the QwenCloud Token Plan and pay-as-you-go keys, not the Coding Plan. The harness runs `qwen` with `--chat-recording`, so these dialogs are kept in Qwen Code's history: its budget salvage resumes them.
 
 ### Antigravity CLI (Gemini)
+
+**Gemini 4 (since 1.126.0).** The standard panel's Gemini 4 is **Neon** (`agy4neon`, xhigh); **Argon** (`agy4argon`) and **Hydrogen** (`agy4hydrogen`) run only by name, and **Carbon** (`agy4carbon`) ships off. Neon and Argon need Google AI Pro or Ultra: Google listed neither for free accounts or Google AI Plus (read 2026-11-22); Carbon was not offered on our Google AI Pro account. Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon and Hydrogen share agy's «Gemini Models» limit with Gemini 3.8 Flash; Argon has its own week.
 
 ```
 agy --version

@@ -1087,6 +1087,13 @@ def _check_alias_collisions(reg):
         for mname, m in (ch.get("models") or {}).items():
             for al in m.get("aliases", []):
                 claim(al, "model:%s:%s" % (cname, mname))
+    # R190 И-9: a model entry that names its voice names a group holding its own channel - else the word starts nothing.
+    for cname, ch in reg["channels"].items():
+        for mname, m in (ch.get("models") or {}).items():
+            g = m.get("names_voice") if isinstance(m, dict) else None
+            if g and cname not in (group_members(reg, g) or []):
+                raise RouteError("model %s of %s says names_voice %r, and that group does not hold %s"
+                                 % (mname, cname, g, cname))
     return seen
 
 
@@ -1467,10 +1474,85 @@ def _expand_groups(stream, reg):
     out = []
     for tok in stream:
         if tok[1] == "entity" and tok[2][0] == "group":
+            pin = tok[2][2] if isinstance(tok[2][2], tuple) else None    # R190 И-9: (channel, model) of a voice word
             for c in group_members(reg, tok[2][1]) or []:
-                out.append((tok[0], "entity", ("channel", c, None)))
+                out.append((tok[0], "entity", ("model", c, pin[1]) if pin and c == pin[0] else ("channel", c, None)))
         else:
             out.append(tok)
+    return out
+
+
+def _voice_group_of(reg, cname, mname):
+    """R190 И-9: the group a model entry's `names_voice` names, when that group holds the channel; else None."""
+    mv = (((reg.get("channels") or {}).get(cname) or {}).get("models") or {}).get(mname)
+    g = mv.get("names_voice") if isinstance(mv, dict) else None
+    return g if g and cname in (group_members(reg, g) or []) else None
+
+
+def _voice_stream(text, stream, reg):
+    """
+    🔴 R190 И-9 (2026-11-28): A MODEL'S WORDS NAME ITS VOICE. Kit 1.125.0: «only qwen 3.8 max» started the PAID
+    OpenRouter copy where the Qwen Code subscription CLI was ready, «only gpt 6.1 sol» started Codex on a machine
+    without it while an asale / wokey copy could answer, «only grok 4.6» never reached the wokey copy: the words were
+    MODEL aliases of one channel and the vendor words CHANNEL aliases of one channel
+    (runs/r190-asale-wokey-models/i8/kit_plans_before.out). Two rewrites of the scanned stream, before groups expand:
+    (a) a group word written right before (spaces / a hyphen between) a model alias of one of its members IS that model
+        alias - «gpt 5.6 sol» is Codex at 5.6 Sol alone, «qwen 3.7 max» the OpenRouter copy at 3.7, «xai 4.6» Grok 4.6;
+    (b) a model whose entry says `names_voice: <group>`, written without its channel's own name, becomes that group's
+        token carrying the pin (channel, model): every transport of the voice, the cascade starts the first one ready
+        here, the model stays pinned on its own channel, and the group is a family word - not a channel named by its
+        own name (explicitly_named). «codex 6.1 sol» names the channel and stays Codex alone; `--set codex=6.1-sol`
+        reads the same model alias as before (R141).
+    """
+    if not stream:
+        return stream
+    t = " " + text.lower().replace("ё", "е").translate(_APOSTROPHES) + " "
+    groups = reg.get("groups") or {}
+    out = []
+    for i, tok in enumerate(stream):
+        nxt = stream[i + 1] if i + 1 < len(stream) else None
+        if (tok[1] == "entity" and tok[2][0] == "group" and nxt is not None and nxt[1] == "entity"
+                and nxt[2][0] == "model" and nxt[2][1] in (group_members(reg, tok[2][1]) or [])):
+            g = groups.get(tok[2][1]) or {}
+            words = {str(a).lower().replace("ё", "е") for a in [tok[2][1]] + list(g.get("aliases") or [])}
+            if any(t[tok[0]:tok[0] + len(w)] == w and re.fullmatch(r"[\s\-]*", t[tok[0] + len(w):nxt[0]])
+                   for w in words):
+                continue                                  # (a): the model alias after it carries the meaning
+        out.append(tok)
+    own = {tok[2][1] for tok in out if tok[1] == "entity" and tok[2][0] == "channel"}
+    res = []
+    for tok in out:
+        if tok[1] == "entity" and tok[2][0] == "model" and tok[2][1] not in own:
+            g = _voice_group_of(reg, tok[2][1], tok[2][2])
+            if g:
+                res.append((tok[0], "entity", ("group", g, (tok[2][1], tok[2][2]))))    # (b)
+                continue
+        res.append(tok)
+    return res
+
+
+_EFFORT_CANON = {"макс": "max", "максимум": "max"}
+
+
+def _effort_words(text, stream, idx):
+    """
+    R190 И-9 (2026-11-28): the effort word written right after a channel's or a model's name - {position: (effort,
+    [the channels at that position])}. Igor 2026-11-17: «GPT-6.1 Sol в codex так же добавь gpt 5.6 Sol Max и Xhigh для
+    опции, и у меня и в kit, если пользователь захочет вручную изменить модель». R178 made the word legal there, and
+    nothing read it: «codex 5.6 sol xhigh» ran Codex at its default effort. `stream` is the expanded stream.
+    """
+    t = " " + text.lower().replace("ё", "е").translate(_APOSTROPHES) + " "
+    ent_pos = sorted({p for p, k, _ in stream if k == "entity"})
+    out = {}
+    for pos in ent_pos:
+        vals = [v for p, k, v in stream if k == "entity" and p == pos]
+        span = max([len(al) for al, ent in idx if ent in vals and t[pos:pos + len(al)] == al] or [0])
+        if not span:
+            continue
+        nxt = next((p for p in ent_pos if p > pos), len(t))
+        m = re.match(r"[\s,:\-]*([a-zа-я]+)(?![\w\-])", t[pos + span:nxt])
+        if m and m.group(1) in _EFFORT_WORDS:
+            out[pos] = (_EFFORT_CANON.get(m.group(1), m.group(1)), [v[1] for v in vals])
     return out
 
 
@@ -1572,8 +1654,8 @@ def _detect_silent_drop(text, stream, alias_idx, reg):
     groups = reg.get("groups") or {}
     for i, (cpos, names) in enumerate(units):
         end_pos = units[i + 1][0] if i + 1 < len(units) else len(t)
-        has_model = any(cpos < pos < end_pos and k == "entity"
-                        and v[0] == "model" and v[1] in names
+        # R190 И-9: a voice word puts its model token and its other transports at ONE position - the model is named.
+        has_model = any(k == "entity" and v[0] == "model" and ((cpos < pos < end_pos and v[1] in names) or pos == cpos)
                         for pos, k, v in stream)
         if has_model:
             continue
@@ -1611,12 +1693,17 @@ def _detect_silent_drop(text, stream, alias_idx, reg):
         # «только codex 7 sol» ran the default gpt-5.5 in silence: «sol» is three letters, «7» one.
         # R177: after a group word, the model aliases of EVERY member («gemini 4 pro»: «pro» is a word of «3.1 pro»);
         # a function word («or», «and») is never model-looking - the alias words of a big group hold «or».
-        alias_words = {w for cname in names for mv in (reg["channels"][cname].get("models") or {}).values()
+        # R197 И-2: a group may name a channel only the operator's settings define (opus47voice -> wkopus47); in the kit
+        # that member is absent, and it has no aliases to add here.
+        alias_words = {w for cname in names if cname in reg["channels"]
+                       for mv in (reg["channels"][cname].get("models") or {}).values()
                        for a in (mv or {}).get("aliases") or [] for w in str(a).lower().split()}
         for pos, w in runs:
             w = w.strip(".-")
             if not w or w in _FUNCTION_WORDS:
                 continue
+            if w in _EFFORT_WORDS and any((reg["channels"].get(c) or {}).get("kind") == "codex" for c in names):
+                continue                    # R190 И-9: «codex xhigh» - the effort word is read (_effort_words)
             if re.search(r"[а-я]", w):
                 # R178: a Cyrillic word is model-looking only when the registry spells models with it («про», «флеш»);
                 # Cyrillic prose («остальные», «второе мнение») never is. «только мимо про» ran the free MiMo Flash.
@@ -1998,7 +2085,7 @@ def _negation_guard(text, stream, plan, chosen, reg=None):
 def apply_route(plan, reg, text):
     """Interpret free text into plan mutations. Raises RouteError rather than guessing."""
     idx = alias_index(reg)
-    stream = _expand_groups(_scan(text, idx), reg)
+    stream = _expand_groups(_voice_stream(text, _scan(text, idx), reg), reg)     # R190 И-9: a model's words name its voice
     if not any(t[1] == "entity" for t in stream):
         raise RouteError("no channel or model in this route matched the registry: %r. "
                          "Known aliases: %s" % (text, ", ".join(sorted(a for a, _ in idx))))
@@ -2006,6 +2093,17 @@ def apply_route(plan, reg, text):
     # See _detect_silent_drop for the full rationale and #44 criterion 1 in BACKLOG.md.
     _detect_silent_drop(text, stream, idx, reg)
     scanned = stream                    # R153 И-11: the positions as written, for _negation_guard
+    # R190 И-9: an effort word after Codex's name or one of its models sets this run's Codex effort (clamped to the
+    # model's own ladder in the tier block); after another channel's name it changes nothing - and the plan says so.
+    for _pos, (word, chans) in sorted(_effort_words(text, stream, idx).items()):
+        for c in chans:
+            if c not in plan:
+                continue
+            if (reg["channels"].get(c) or {}).get("kind") == "codex":
+                plan[c]["_effort_asked"] = word
+            else:
+                plan[c]["why"].append("route: the effort word %r is read for Codex only (R190 И-9) - %s keeps its own "
+                                      "effort" % (word, c))
 
     # 🔴 R86 2026-09-14 / R153 И-7 2026-10-16: ENTITIES BEFORE THE FIRST MARKER. Russian puts the object first
     # («в codex используй 5.6 sol»), so R86 hoisted that marker to the front - right for «используй» and for a
@@ -2213,9 +2311,6 @@ def apply_route(plan, reg, text):
                 plan[c].pop("_route_off", None)
                 plan[c]["why"].append("route: named explicitly (overrides default-off)")
 
-    # R153 И-11: the independent check, after every mode has run and before anything else reads the plan.
-    _negation_guard(text, scanned, plan, set(only_list) | set(selected), reg)
-
     # A refused model with no stated replacement: fall back to the next model in registry order
     # and SAY SO in the plan. Registry order is curated, so this is deterministic - but it is
     # never silent, because picking an expensive model unannounced is the exact failure mode
@@ -2234,6 +2329,14 @@ def apply_route(plan, reg, text):
             p["model"] = alts[0]
             p["why"].append("NOTE: %s refused, no replacement named - fell back to %s "
                             "(first alternative in channels.json)" % (refused, alts[0]))
+
+    # R153 И-11: the independent check, after every mode has run and before anything else reads the plan.
+    # R195 И-2 (2026-11-22): moved BELOW the refused-model step. It ran before it, so «не используй неон» (a single-
+    # model channel refused by its MODEL word - the words R195 gave Gemini 4 Neon / Hydrogen / Carbon) still looked
+    # enabled here and was refused as «would RUN agy4neon», although the step above then disabled it («the registry
+    # lists no alternative»). A multi-model channel only changes its model in that step, so the guard sees the same
+    # enabled set either way; a single-model one is now judged as the plan will actually run it.
+    _negation_guard(text, scanned, plan, set(only_list) | set(selected), reg)
     return plan
 
 
@@ -2410,7 +2513,7 @@ def _selection_tokens(route, reg):
     chosen list; after a prefix target an add word introduces the replacement; after an infix target the sentence's
     mode resumes.
     """
-    lt = _logical_tokens(_route_stream(_scan(route, alias_index(reg))))
+    lt = _logical_tokens(_route_stream(_voice_stream(route, _scan(route, alias_index(reg)), reg)))    # R190 И-9
     chosen = []
     mode, resume, pending_neg, prev_sel, neg_run = None, None, None, None, 0
     target_next = infix = target_held = False
@@ -2685,7 +2788,17 @@ def family_absent_from_panel(plan, reg, route=None, only=None, named=None, ready
         paid_all = [c for c in picked if (chans.get(c) or {}).get("cost") not in _NON_PAID_COSTS]
         paid = [c for c in can if c in paid_all]
         idle = [c for c in members if c not in can and (chans.get(c) or {}).get("cost") in _NON_PAID_COSTS]
-        if can and len(paid) == len(can) and idle and not set(paid) <= set(named or ()):
+        # R197 И-2: a voice whose group says so (opus47voice - the operator 2026-11-27: «если есть подписка, то пусть
+        # работает в приоритете через подписку ... а если нету, то уже opencode cli») gives its paid seat when the
+        # subscription member is CERTAIN not to run on this machine (a NotOffered verdict: not signed in with a
+        # subscription) - never when it is only off, refused today or out of its limit.
+        if ((reg.get("groups") or {}).get(gname) or {}).get("paid_seat_when_not_offered"):
+            idle = [c for c in idle if not isinstance(verdict.get(c), NotOffered)]
+        # R190 И-9 (2026-11-28): a voice whose group says `paid_steps_ordered` (qwen - the operator's R189 kit order: the
+        # Qwen Code CLI subscription, then wokey.ai, then OpenRouter) runs its paid steps where the subscription CLI
+        # cannot start here (its CLI or login is missing); the cascade's plan line names the copy and says PAID.
+        ordered = bool(((reg.get("groups") or {}).get(gname) or {}).get("paid_steps_ordered"))
+        if can and len(paid) == len(can) and idle and not set(paid) <= set(named or ()) and not ordered:
             raise RouteError(
                 "%r names a family whose free/subscription voices will not start here: %s. The only %s voice "
                 "this %r round would start is PAID per call: %s. A family word never switches you from free to "
@@ -3008,6 +3121,62 @@ def _switched_on(ch):
 class _RefusedToday(str):
     """R181 И-4: the `ready` verdict of a member whose quota group was refused earlier today - a reason like any other,
     which _apply_cascade tells from a missing key or CLI by its TYPE (a member that can run tomorrow)."""
+
+
+class NotOffered(str):
+    """R193 И-2 (2026-11-23): the `ready` verdict of a channel whose own CLI, asked on this machine, does not offer its
+    model (orchestrate._agy_model_problem: `agy models`). Unlike a missing key - which still starts a NAMED channel, to
+    fail in its preflight - this one is certain and is known before anything is spent, so apply_not_offered_gate keeps
+    the channel out even when named, says why in the plan, and lets its fallback take the seat."""
+
+
+def _same_model(a, b):
+    """R193 И-2: do two transports' ids name one model? Each vendor spells it its own way - measured on the cascade
+    pairs of both panels 2026-11-23: `nvidia/nemotron-3-ultra-550b-a55b` / `...-a55b:free`, `opencode-go/mimo-v2.6-flash`
+    / `opencode/mimo-v2.6-flash-free`, `opencode-go/muse-spark-1.2-contributor` / `meta/muse-spark-1.2-contributor`.
+    The provider path, `#variant` and a `free` part are dropped; the rest, split on `-` / `:`, must agree, one list
+    allowed to extend the other. `gpt-5.6-sol` (the operator's codex) vs `gpt-6.1-sol` (its cascade copy) differ."""
+    def parts(m):
+        key = str(m or "").split("#", 1)[0].rsplit("/", 1)[-1].strip().lower()
+        return [t for t in re.split(r"[-:]", key) if t and t != "free"]
+    x, y = parts(a), parts(b)
+    n = min(len(x), len(y))
+    return bool(n) and x[:n] == y[:n]
+
+
+def apply_not_offered_gate(plan, reg, ready):
+    """R193 И-2 (2026-11-23): a voice whose CLI does not offer its model is not started - named or not - and the plan
+    says so before anything is spent. The 2026-11-19 audit: a voice the registry knew was dead was planned as a normal
+    [RUN] and failed in 22 s; R195's Gemini 4 Carbon (not on the operator's Antigravity plan) and Gemini 4 Neon for a
+    kit user whose plan lacks it are the same class. The channel's registry `fallback` - which would have started
+    after the failure anyway - starts in its place when it can run here (_fallback_off's checks). Runs after the
+    cascade (a NotOffered member already lost its cascade) and before apply_fallback. Records
+    `reg["_not_offered"] = {channel: reason}` for format_plan; raises RouteError when nothing is left to run."""
+    reg["_not_offered"] = {}
+    if ready is None:
+        return plan
+    was_on = [c for c, p in plan.items() if p.get("enabled")]
+    for c in was_on:
+        try:
+            v = ready(c)
+        except Exception:                                # noqa: BLE001 - the cascade's rule: a raise counts as ready
+            continue
+        if not isinstance(v, NotOffered):
+            continue
+        p = plan[c]
+        p["enabled"] = False
+        p.setdefault("why", []).append("NOT started: %s" % v)
+        reg["_not_offered"][c] = str(v)
+    for c in sorted(reg["_not_offered"]):
+        fb = ((reg.get("channels") or {}).get(c) or {}).get("fallback")
+        if fb and fb in plan and _fallback_off(plan, reg, c, fb, ready) is None:
+            plan[fb]["enabled"] = True
+            plan[fb]["_seat_for"] = c
+            plan[fb].setdefault("why", []).append("runs in place of %s (%s)" % (c, reg["_not_offered"][c]))
+    if was_on and not any(p.get("enabled") for p in plan.values()):
+        raise RouteError("nothing left to run: %s. Nothing was spent." % "; ".join(
+            "%s - %s" % (c, r) for c, r in sorted(reg["_not_offered"].items())))
+    return plan
 
 
 def _quota_ready(ready, reg, skips, named):
@@ -3470,6 +3639,7 @@ def resolve(reg, route=None, only=None, skip=None, sets=None, tier=None, panel=N
         raise RouteError("everything left to run is a PAID copy meant for a machine where its free twin cannot run "
                          "(%s), and that twin can run here. Run the free one, or name the paid one to pay for it."
                          % ", ".join(on_before_gate))
+    plan = apply_not_offered_gate(plan, reg, ready)  # R193 И-2: a model its own CLI does not offer here never starts
     plan = apply_fallback(plan, reg, ready)          # R142: after the cascade picked the voices
 
     # 🔴 DECORATE BEFORE APPLYING THE TIER, not after. The tier now SCALES per-channel values
@@ -3490,6 +3660,15 @@ def resolve(reg, route=None, only=None, skip=None, sets=None, tier=None, panel=N
         for cname, p in plan.items():
             if p.get("kind") == "agy":
                 want = t.get("agy_effort", p.get("effort"))
+                if want == "max":
+                    # R195 (2026-11-22): the max tier means THIS model's ceiling. agy 1.5.14 brought Gemini 4 Neon and
+                    # Hydrogen, whose ladders reach xhigh (measured: --effort xhigh accepted, max -> rc 1), while Argon
+                    # and 3.8 Flash stop at high; the one tier value «high» ran the new models a rung under their
+                    # ceiling while the note below said «this model's ceiling». The top of the model's own `efforts`
+                    # list is the value now; a model without a list keeps the old «high».
+                    ladder = [e for e in (((reg["channels"][cname].get("models") or {}).get(p["model"]) or {})
+                                          .get("efforts") or []) if e in EFFORT_ORDER]
+                    want = max(ladder, key=EFFORT_ORDER.index) if ladder else "high"
                 p["effort"] = _clamp_effort(reg, cname, p["model"], want, p)
                 p["timeout"] = t.get("agy_timeout", "25m")
                 p["_tier_note"] = ("effort %s (this model's ceiling), timeout %s"
@@ -3507,7 +3686,13 @@ def resolve(reg, route=None, only=None, skip=None, sets=None, tier=None, panel=N
                 # unsupported value and get a 400 (measured R113: "max is not
                 # supported with the gpt-5.5 model"). The clamper reads the model's
                 # `efforts` array from channels.json and picks the nearest rung.
-                p["effort"] = _clamp_effort(reg, cname, p["model"], p.get("effort"), p)
+                # R190 И-9: «codex 5.6 sol xhigh» - an effort word in the route sets THIS run's effort (clamped too;
+                # «ultra» has no rung in the ladders, so it runs max with the clamp's NOTE).
+                asked, default = p.pop("_effort_asked", None), p.get("effort")
+                p["effort"] = _clamp_effort(reg, cname, p["model"], asked or p.get("effort"), p)
+                if asked:
+                    p["why"].append("route: effort %s asked for this run - runs %s (the default is %s)"
+                                    % (asked, p["effort"], default))
                 p["timeout"] = t.get("codex_timeout", "50m")
                 # R141: this line said «clamped to this model's ceiling» for EVERY codex run, so
                 # gpt-6-astra at xhigh (its ladder tops at max) read as running at its top - the
@@ -3841,6 +4026,10 @@ def _web_line(p):
             base = ("web: as an AGENT in opencode where opencode 2.2.6+ runs (the run's [transport] line says which) "
                     "- opencode's own web fetch + your opencode MCP servers; in our own loop - %s"
                     % (base[5:] if base else "none"))
+        elif p.get("agent_harness") == "kimi":           # R194 И-2: the same relay voice as a Kimi Code CLI agent
+            base = ("web: as an AGENT in Kimi Code CLI where it runs (the run's [transport] line says which) - its "
+                    "own web tools + your Kimi Code MCP servers (firecrawl's paid tools denied); else the opencode "
+                    "agent or our own loop - %s" % (base[5:] if base else "none"))
         return base
     if kind == "gemini":
         return ("web: Google's own retrieval - %s. url_context reaches pages a plain fetch is "
@@ -4130,6 +4319,18 @@ def format_plan(plan, reg):
                          "`--only openrouter` -")
             lines.append("     silently woke it before 2026-08-15.")
         lines.append("-" * 78)
+    nof = reg.get("_not_offered") or {}
+    if nof:
+        # R193 И-2: a voice its own CLI does not offer here - not started, before anything is spent, named or not.
+        for cname in sorted(nof):
+            seat = sorted(s for s, q in plan.items() if q.get("enabled") and q.get("_seat_for") == cname)
+            lines.append("  🔴 %s was NOT started: %s." % (cname, nof[cname]))
+            lines.append("     %s" % (
+                "%s runs in its place - its fallback, %s (%s)." % (
+                    seat[0], (plan[seat[0]].get("model_label") or plan[seat[0]].get("model")),
+                    reg["channels"][seat[0]].get("cost", "?")) if seat
+                else "Nothing runs in its place; nothing was spent on it."))
+        lines.append("-" * 78)
     for c, p in plan.items():
         mark = "RUN " if p["enabled"] else "skip"
         cost = reg["channels"][c].get("cost", "?")
@@ -4225,7 +4426,13 @@ def format_plan(plan, reg):
             lines.append("             %s; its answer is its own file. --no-fallback turns it off."
                          % ("- not if %s (the same model) answers in this round (ok, or %d+ "
                             "bytes)" % (" or ".join(sib), SUBSTANTIAL_BYTES)
-                            if sib else "- the same model as this channel, over another transport"
+                            if sib else (
+                                "- the same model as this channel, over another transport"
+                                if _same_model(p.get("model"), fslot.get("model")) else
+                                # R193 И-2: the operator's codex runs GPT-5.6 Sol; its cascade copy asgpt61sol serves
+                                # GPT-6.1 Sol - the line said «the same model» above a line naming the other one.
+                                "- ANOTHER model than this channel's %s, over another transport (a voice of the same "
+                                "cascade)" % p.get("model"))
                             if c in _same else "- nothing else here carries that model"))
             # R186 (2026-11-16): the size rule above does not hold for a stopped run of these kinds
             if p.get("kind") in TIMEOUT_CUT_KINDS:

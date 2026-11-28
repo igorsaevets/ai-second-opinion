@@ -278,6 +278,18 @@ Since 1.124.0 what such a voice printed before the stop counts as its answer onl
 
 The harness uses the Qwen Code CLI only when your user settings file names `qwen3.8-max` (`model.name`, or an `id` under `modelProviders`, in `~/.qwen/settings.json` or `$QWEN_HOME/settings.json`); the plan prints why it skipped the CLI. A model declared only in Qwen Code's system-level settings is not read.
 
+### A round was stopped from outside: are its reviewers still running? (1.126.0)
+
+Since 1.126.0 every round starts a small guard process. When the harness is killed from outside (Task Manager «End task», `taskkill`, an agent's stop button), the guard stops the reviewers' CLI processes the round started and interrupts its opencode sessions, and `PROGRESS.md` in the run folder says STOPPED FROM OUTSIDE. `python orchestrate.py --rounds` lists this machine's rounds from any folder (state, folder, project, answers) and cleans up a dead round whose guard could not run. `MODEL_ORCH_ROUNDS=off` switches the index and the guard off.
+
+### Some answers are ready while slow voices still run (1.126.0)
+
+`PROGRESS.md` in the run folder shows each voice as ANSWERED, RUNNING (since when, its limit), FAILED (why) or PARTIAL; `python orchestrate.py --progress <run folder>` prints it, and `--wait <run folder>` returns when there is a new answer to read, a new failure or the end (at most 540 s a call). A voice that fails shows FAILED within seconds instead of looking like it is still working.
+
+### The plan says «was NOT started: agy here does not offer ...» (1.126.0)
+
+Before a round the harness reads `agy models` once (free). A Gemini voice whose model your Google account does not list is not started, even when you named it; its fallback, if it has one, takes the seat, and with nothing left the run stops before spending. Gemini 4 Neon and Argon need Google AI Pro or Ultra; Gemini 4 Carbon was not offered on our Google AI Pro account. `agy models` shows what yours offers; a listing that cannot be read vetoes nothing.
+
 ### Where do the reviewers' dialogs go?
 
 The harness deletes nothing. Since 1.125.0, per CLI:

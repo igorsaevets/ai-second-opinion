@@ -127,6 +127,50 @@ did not work.
 The channel-facing UNASKED instruction (`orchestrate.py`, appended to the system layer since R115)
 is unchanged — channels already produce the section reliably; the gap was on the reading side.
 
+### v6 (R193, 2026-11-22): read the answers that are ready while the rest of the round runs
+
+the operator, 2026-11-20, after a panel whose 13 voices had answered by 23:30 while one slow MiMo session held the
+round open until 00:59: «ИИ агент, который запускает второе мнение, знает, что можно читать ответы уже тех моделей,
+которые ответили, и что бы помнил, что надо прочитать и другие когда закончат. А если прошло к примеру 2 часа и
+какая-то модель не давала ответ, значит ее пропускает или читает что есть.» The same audit: one voice died in 22 s,
+wrote no file, and its reader told him for two hours that it was «still working»; the reader also grepped the
+answer the operator's rule says is never read.
+
+Mechanism:
+
+- **`PROGRESS.md` + `progress.json`** in the run folder, rewritten by the harness at every start and every end of a
+  channel (atomic replace): ANSWERED (file, size, ~tokens), RUNNING (since, its registry time limit), FAILED (when,
+  why - within seconds of the failure), PARTIAL, NEVER READ (not named, not offered, not counted), the fallback and
+  retry rows as they start, ENDED at the end. The ★ / `read_order` sort is the same as HANDOFF's.
+- **`READING.md`** - the READER's file in the same folder: one `## <FILE>.md` heading + findings per answer read.
+  The harness only parses the headings. It is what survives `/compact`: the session's memory of what it read is
+  otherwise in the context alone.
+- **`orchestrate.py --progress <RUN_DIR>`** prints the state with the read column; **`--wait <RUN_DIR>`** blocks
+  until there is an answer READING.md does not name, a new failure, the end, a harness that is gone (pid check), or
+  `--wait-timeout` (540 s). Both read files only. In Claude Code run `--wait` with `run_in_background` - the session
+  is woken when it returns; an agent without that runs it in the foreground with a tool timeout of 10 min or more.
+
+The reading loop: `--wait` -> read every READ NOW file smart-first -> append its heading + findings to READING.md ->
+`--wait` again, until ROUND ENDED. Every interim conclusion says how many voices it rests on. A voice still RUNNING
+2 h after the launch (the operator's example; PROGRESS flags it): give the synthesis on the voices you have, name the
+missing one and its limit time, and when it lands read it and say what it changes (agrees / new / contradicts). A
+harness stopped at a voice's limit marks it FAILED, or PARTIAL when text came back - read a PARTIAL as partial.
+
+Not built (yet): a reaper for a round killed from outside (its opencode sessions keep running on the shared service);
+an index of live rounds for a session whose `/compact` summary lost the folder.
+
+### v7 (R193 И-3, 2026-11-27): a round stopped from outside, a lost folder, never-read from the first byte
+
+- **Lost the run folder** (a /compact summary that did not keep it): `orchestrate.py --rounds` lists the rounds of
+  this machine from any project - RUNNING / ENDED / STOPPED FROM OUTSIDE, start, folder, project, answers. Then
+  `--progress <folder>` and READING.md as in v6.
+- **A round stopped from outside** (TaskStop, `taskkill`, a closed window): its guard - a small process started with
+  the round, outside its process tree - stops the CLI processes the round still had running and interrupts its
+  opencode sessions on the shared service, then writes `STOPPED FROM OUTSIDE` into PROGRESS.md and progress.json.
+  A voice still RUNNING there will not answer; do not wait for it. `--rounds` reaps a round whose guard died too.
+- **NEVER READ** answers are written into the hidden `.never-read/` from their first byte (gzip at the end): no
+  plain file of them sits in the run folder while the round runs. Do not open, list or grep that folder.
+
 ## Alternatives considered, and why they were not built
 
 **Have a model summarise the answers.** Rejected. The value of a panel is the *disagreement*

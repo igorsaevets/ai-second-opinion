@@ -182,11 +182,11 @@ stable and worth knowing:
 | thing | value |
 |---|---|
 | `MODEL_API_KEY` | the **only** environment variable that must be set. Everything else has a working default |
-| HTTPS endpoint / model | `https://api.meta.ai/v1`; the model comes from `channels.json` and the **registry wins over `MODEL_NAME`** — one process-wide variable cannot address one of two channels on one endpoint. Docs: `dev.meta.ai/docs` |
+| HTTPS endpoint / model | `https://api.meta.ai/v1`; the model comes from `channels.json` (the registry wins over `MODEL_NAME`). Docs: `dev.meta.ai/docs` |
 | Codex CLI | resolved via `CODEX_BIN` → PATH → known install dirs |
 | Antigravity CLI | `agy`, **not on PATH** on Windows; resolved via `AGY_BIN` → PATH → `%LOCALAPPDATA%\agy\bin\agy.exe` |
 | agy models | one model per channel, base slug plus `--effort`; a suffixed slug (`-high`) plus a disagreeing `--effort` is exit 1 in 3 s (`references/channels.md` §6.3) |
-| Grok Build CLI | `grok`, **not on PATH**; `GROK_BIN` → PATH → `%USERPROFILE%\.grok\bin`. Subscription session, no key. Reads `CLAUDE.md` from its cwd upward → neutral cwd. 🔴 **One denied tool discards the whole turn**, and `--tools` does not bound the MCP gateway. Flags in `channels.json` |
+| Grok Build CLI | `grok`, **not on PATH**; `GROK_BIN` → PATH → `%USERPROFILE%\.grok\bin`. Subscription, no key; neutral cwd. 🔴 One denied tool discards the whole turn (`references/channels.md`) |
 | harness | `orchestrate.py`, standard library only, no `pip install`, Python 3.9+ (`patch_codex_firecrawl.py` alone needs 3.11+ and says so) |
 
 **Secrets.** Never `Read`, `cat`, `echo` or `Write-Output` the key. The script reads it from the
@@ -295,15 +295,16 @@ arrived in the UNASKED section or under "what are we missing". Always include th
 brief, and when reading results, **always read the UNASKED section and all other unsolicited
 observations** — not just the answers to the questions you asked.
 
-🔴 **`HANDOFF.md` is the reading list — a `listdir`, never built by hand — priced in tokens and
-sorted smart-first** (`read` 1 = frontier reasoners, 3 = flash-class and measured-weak; tiers in
-`channels.json → read_order`). **Read the answers YOURSELF in that order — never via sub-agents;
-open the 3s only if context room remains. ★ = the mandatory minimum** (the operator 2026-09-01): read
-that row yourself whatever the pressure, even before a deferred round's telemetry report —
-flag `must_read` in `channels.json`. With the default `--answer-cap` the full read is usually
-direct-readable. Over ~40K tokens with a session already large: do NOT read them this turn —
-report the telemetry, hand the operator the resume prompt, let a fresh context read after `/compact`.
-Detail: `references/reading-the-answers.md`.
+🔴 **Read while the round runs (R193, the operator 2026-11-20).** Launch it in the background, then
+loop `orchestrate.py --wait <RUN_DIR>` (Claude Code: `run_in_background`; other agents: a tool
+timeout ≥ 10 min). Read each READ NOW answer YOURSELF, smart-first (★ = the mandatory minimum; 3s
+only if room remains; never via sub-agents), then append `## <FILE>.md` + findings to
+`<RUN_DIR>/READING.md` — your memory across `/compact` (after one: `--progress <RUN_DIR>` + READING.md; folder lost: `--rounds`).
+FAILED = will not answer, never «still working». NEVER READ (Nemotron): never open, grep or count it
+(written into hidden `.never-read/`, gzipped at the end). A plan's «NOT started» voice is not offered here.
+Still running 2 h after the launch: synthesise on the rest («rests on k of n»), revise when it lands.
+`HANDOFF.md` (a `listdir`, priced, smart-first) is the final manifest; over ~40K tokens in a large
+session, let a fresh context read. Detail: `references/reading-the-answers.md`.
 
 ---
 

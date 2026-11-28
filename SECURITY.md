@@ -117,6 +117,8 @@ it, add deny rules to `~/.claude/settings.json`; they apply in every mode. The c
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the child's environment: with either set the
 CLI bills that key instead of the claude.ai login, and this channel is subscription-only.
 
+`cclopus47` (Claude Opus 4.7, since 1.126.0) launches the CLI the same way. It ships **on but named-only**: no panel or group word starts it, only its own name or «only opus 4.7» / «только опус 4.7» - naming it is the decision, and the plan prints the bypass line first. Before it runs, the harness asks `claude auth status`; where the CLI is not signed in with a claude.ai subscription (an API key or a cloud provider), the run stops before anything is sent. The same check now guards `cclopus46`.
+
 ## Bypass opt-in for the other CLI channels (R88, v1.63.0)
 
 Since v1.63.0 the other CLI channels — `codex`, `grokbuild`, `agy38flash`, since 1.115.0 `agy4argon`,
@@ -129,9 +131,10 @@ channel launches with its vendor's own bypass flag:
 |---|---|---|---|
 | `codex` | codex-cli 0.154.0 | `--dangerously-bypass-approvals-and-sandbox` | `--sandbox read-only` |
 | `grokbuild` | grok 1.0.46 | `--permission-mode bypassPermissions`, and since v1.100.0 NO `--tools` allowlist (full toolset + MCP gateway; firecrawl MCP denied by rule; credential files readable - a paid channel, see below) | `--permission-mode dontAsk` + the web-only allowlist |
-| `nvkimik3` (and the local `kimik3free`) | kimi 2.1.1 | none: `-p` already runs every tool with no prompt (vendor default; `--auto` next to `-p` is refused, so it was dropped in v1.100.1). The safety directive rides every brief, the child env is an allowlist with no other vendor's key, and since v1.107.0 a timeout stops the agent's own commands too | — |
+| `kimik3free` (local; `nvkimik3` removed in 1.126.0) | kimi 2.1.1 | none: `-p` already runs every tool with no prompt (vendor default; `--auto` next to `-p` is refused, so it was dropped in v1.100.1). The safety directive rides every brief, the child env is an allowlist with no other vendor's key, and since v1.107.0 a timeout stops the agent's own commands too | — |
 | `agy4argon` / `agy38flash` (and the off `31pro` / `36flash`) | agy 1.2.2 (`agy4argon`: 1.4.7) | `--dangerously-skip-permissions` | `--sandbox` |
 | `cclopus46` | claude 2.1.270 | `--permission-mode bypassPermissions` (always on since v1.61.0) | — |
+| `cclopus47` (1.126.0) | claude 2.1.331 | `--permission-mode bypassPermissions` (always) | — |
 | `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree` (and, on by default since 1.120.0, `ocspark12go` / `ocspark13go` where opencode lists the OpenCode Go models) | opencode | (no field on purpose — `opencode run` is already YOLO by default) | — |
 
 `opencode` is intentionally excluded: its `run` subcommand runs with all permissions bypassed by
@@ -205,6 +208,10 @@ decide.
 ## The relay voices run as opencode agents (1.125.0)
 
 Where opencode 2.2.6+ is installed, the wokey.ai / asale.ai voices run through `opencode run --standalone --auto` like the other opencode voices: the model may read files, run commands and call your opencode MCP servers in the run's neutral folder, with permission prompts answered yes. The relay key never reaches opencode: a meter on 127.0.0.1 inside the harness holds it, checks a per-run token opencode presents, keeps the spending ceiling (it answers 402 past it) and records each request. The asale channels additionally get no secret-named variable in their environment and key-shaped values are removed from what they send. To run a relay voice without tools, set `"agent_harness": null` for its channel in your settings file.
+
+## opencode voices cannot use firecrawl's paid tools (1.126.0)
+
+Where your opencode config has a firecrawl MCP server, every opencode voice of the harness - the relay agents included - runs on a private opencode server (`--standalone`) whose permission rules deny firecrawl's tools except `scrape` and `map`: the shared opencode service never reads a run's own config. Your own rules are kept. The cost, measured: about 7 s more per run, and some MCP servers may be absent on that private server (two of ours were). An opencode config the harness cannot read makes the run fail closed instead of starting unguarded.
 
 ## Treat model output as untrusted input
 

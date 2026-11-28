@@ -43,12 +43,13 @@ before anything is sent.** Both are free.
 | the Codex CLI | OpenAI, through the CLI you already have installed |
 | the Antigravity CLI | Google, through the CLI you already have installed |
 | the Grok Build CLI | xAI, through the CLI you already have installed |
+| the Claude Code CLI | Anthropic, through the CLI you already have installed, on your claude.ai subscription: `cclopus47` (Claude Opus 4.7, since 1.126.0) runs only when you name it; `cclopus46` ships off |
 | the opencode CLI | **opencode, which forwards to the model's provider**: its free models run on opencode Zen, `opencode-go/` models on the OpenCode Go plan; the plan names the channel and its model id before anything is sent |
 | `OPENROUTER_API_KEY` | **OpenRouter, which forwards to the model's owner** — which company depends on the channel's model id (Meta, Moonshot, Alibaba, Google, Xiaomi, Z.ai, DeepSeek, xAI and others); the resolved plan names the one that applies before anything is sent |
 | `NVIDIA_NIM_API_KEY` | NVIDIA, over HTTPS (its free API endpoint) |
 | `GEMINI_API_KEY` | Google, directly through their API |
 | `XAI_API_KEY` | xAI, directly through their API |
-| `MIMO_API_KEY` | Xiaomi, directly through their API |
+| ~~`MIMO_API_KEY`~~ | nobody since 1.126.0: its one channel (MiMo v2.5 Pro, retired by Xiaomi) was removed |
 
 Note the OpenRouter row carefully: it is a **reseller**, so enabling one key can route your brief to
 any of several separate companies. Which one is decided by the channel's model id, and it is
@@ -98,6 +99,7 @@ Assume retention on those tiers is permanent.
 Both are optional and start only where you set their key (`WOKEY_API_KEY`, `ASALE_API_KEY`). Each receives the brief, and when the voice runs as an opencode agent, also the files and tool output the model reads.
 
 - **asale.ai is a peer-to-peer market.** Your request is served through a seller's account, so the seller can see what you send. Treat it as published to a stranger. For that reason the asale channels never read key files (`*.env`, keys, tokens), and the harness removes key-shaped values, including the values of the keys it knows on your machine, from every message it sends to asale; no key variable is passed to that agent.
+- Since 1.126.0 the key scrub on the asale channels also knows the keys written inline in your opencode config and in Claude Code's `~/.claude.json` (longest first), so such a key is replaced before anything leaves even where it does not look like a key.
 - **wokey.ai** relays to the vendors' APIs at fixed prices; its own terms govern what it keeps.
 - The secrets gate applies to both as to every channel: a brief holding a key or a password is not sent.
 - To keep a document away from them, run without their keys, or `--skip asale` / `--skip wokey`.
@@ -169,6 +171,8 @@ has appeared in a transcript is leaked, and the only correct response is to rota
 `INSTALL.md`.
 
 ## Your data, your machine
+
+**Since 1.126.0 a round also writes, on your machine only:** `PROGRESS.md` and `progress.json` in its run folder (which voice answered, runs or failed; updated at every start and end), `READING.md` there when a reader keeps notes, and one small file per round in `~/.claude/model-orchestration.rounds/` (the round's state, folder, project and answer files, so `--rounds` can list them from any folder and clean up a round that was killed; kept a week, `MODEL_ORCH_ROUNDS=off` turns it off). The answer of a model marked never-read goes straight into a hidden `.never-read/` folder of the run folder and is packed there at the end. None of it is sent anywhere.
 
 Delete a run's folder and that run is gone from your side. What a vendor retains is between you and
 that vendor; consult their policy.

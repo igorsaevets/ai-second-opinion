@@ -423,7 +423,10 @@ def suite_routing():
         # 🔴 A RENAME MUST NOT BREAK THE COMMANDS PEOPLE ALREADY HAVE. `qwen` and `kimi` were the
         # channel NAMES until 2026-08-07 and are now aliases of the model-bearing names, so these
         # two cases are the regression test for that promise, not decoration.
-        (["--only", "qwen"], {"qwen38max"}, "--only qwen (OLD NAME, now an alias)"),
+        # RESTATED 2026-11-28 (R190 И-9): `qwen` names the Qwen 3.8 Max VOICE now (group qwen: the Qwen Code CLI,
+        # wokey.ai, OpenRouter) - the promise holds (the command still runs Qwen), the cascade keeps ONE transport,
+        # which one depends on this machine; `--only qwen38max` (below) still names the OpenRouter copy.
+        (["--only", "qwen"], ("qwen38maxcli", "wkqwen38max", "qwen38max"), "--only qwen (OLD NAME, now the voice)"),
         # R142 И-6 (Б-53): `kimi` is the Kimi FAMILY group now - as an alias of the paid channel it
         # bought the OpenRouter voice while the free NVIDIA one was ready. The promise above holds:
         # the command still runs Kimi; the cascade keeps one transport.
@@ -493,6 +496,10 @@ def suite_routing():
             continue
         ran = {ln.strip().split("]", 1)[1].strip().split()[0]
                for ln in (p.stdout or "").splitlines() if ln.strip().startswith("[RUN ]")}
+        if isinstance(expect, tuple):                    # R190 И-9: a voice word - exactly ONE of its transports runs
+            check(len(ran) == 1 and ran <= set(expect) and p.returncode == 0, f"{label:<28}",
+                  f"enabled={sorted(ran) or '-'}")
+            continue
         check(ran == expect and p.returncode == 0, f"{label:<28}",
               f"enabled={sorted(ran) or '-'}")
 
@@ -3288,7 +3295,17 @@ def suite_panels():
          "Igor 2026-11-17: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: ... wokey grok-4.6 ...». "
          "Grok 4.6 through the wokey relay, last in the cascade [grokbuild, wkgrok46] and grokbuild's run-time "
          "fallback: cheap like grokbuild, the voice it stands in for; it runs where Grok Build cannot (kit users "
-         "without the CLI or its subscription), printed PAID with a $2 ceiling (list-price estimate).")
+         "without the CLI or its subscription), printed PAID with a $2 ceiling (list-price estimate)."),
+        ("R194 2026-11-20", "REMOVE", "nvkimik3",
+         "RETIRED - deleted from the registry. Igor 2026-11-20: «nvkimik3 - давай может его вообще удалим, раз его все равно удалили, что бы он не "
+         "создавал баг». NVIDIA retired kimi-k3 on its free endpoint on 2026-10-15 (HTTP 410, R153); the channel was "
+         "off since then, yet a session in another project named it by id on 2026-11-19 and the plan showed it as a "
+         "normal voice. Deleted from the registry; the Kimi K3 voice is [kimik3free, askimik3, wkkimik3, kimik3]."),
+        ("R196 2026-11-27", "REMOVE", "mimo25pro",
+         "RETIRED - deleted from the registry. Igor 2026-11-27: «Раз mimo 2.5 pro больше нет, тогда удаляем его». "
+         "Xiaomi's API answered HTTP 400 «Unsupported model mimo-v2.5-pro» in the K101 panel (krokai) and "
+         "OpenRouter's catalogue no longer lists the model; it was off by default (local, named only). The MiMo Pro "
+         "voice is MiMo v2.6 Pro (mimov26pro, ormimopro)."),
     ]
     # The fold. Last event per channel wins; order is the file's order, which is why the list is
     # append-only. `ADDED_TO_CHEAP_SINCE` / `REMOVED_FROM_CHEAP_SINCE` keep their names because
@@ -8089,9 +8106,15 @@ def main():
     _world = tempfile.mkdtemp(prefix="orch-selftest-world-")
     os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(_world, "claude-config")
     os.makedirs(os.environ["CLAUDE_CONFIG_DIR"])
+    # R191: the opencode config is read too now (firecrawl guard, relay scrub) - an empty XDG world, no override vars,
+    # so a call_opencode check gives the same command on the author's machine (firecrawl configured) as in CI
+    os.environ["XDG_CONFIG_HOME"] = os.path.join(_world, "xdg-config")
+    for _k in ("OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_CONTENT"):
+        os.environ.pop(_k, None)
     os.environ["MODEL_ORCH_UPDATE_STAMP"] = os.path.join(_world, "update-stamp.json")
     os.environ["MODEL_ORCH_UPDATES_DIR"] = os.path.join(_world, "updates")
     os.environ["MODEL_ORCH_QUOTA_STATE"] = os.path.join(_world, "quota-state.json")     # R157 И-2
+    os.environ["MODEL_ORCH_ROUNDS"] = "off"         # R193 И-3: no round index, no guard - a suite turns it on itself
     # 🔴 R139 И-2: the same class, one layer out - PROGRAMS and the NETWORK. An audit of one run
     # on the author's machine: 220 starts of 11 installed vendor CLIs (each `--version` from the
     # environment report, `hermes` creating 24 folders in its home, 22 `codex app-server` quota
@@ -8126,6 +8149,11 @@ def main():
     import routing as _r
     os.environ[_r.OVERLAY_ENV] = os.path.join(
         tempfile.gettempdir(), "orch_selftest_no_overlay_on_purpose.json")
+    # R193 И-2: the same rule for the agy account - which models THIS machine's agy offers is a fact about the
+    # tester's plan (the operator's agy lists no Gemini 4 Carbon), so no suite may read it. «Could not tell» keeps
+    # every plan as it was before the check existed; suite_r193_i2_truth stubs the listing per check.
+    import orchestrate as _o
+    _o._agy_listed_models = lambda b: "selftest: this machine's `agy models` is not read"
 
     for suite in (suite_degradation, suite_routing, suite_redaction,
                   suite_prose_matches_behaviour, suite_contract,
@@ -8220,6 +8248,18 @@ def main():
                   suite_r190_relays,
                   suite_r190_i4_relay_agent,
                   suite_r190_i7_no_session_log,
+                  suite_r191_relay_agent_guard,
+                  suite_r194_i2_kimi_relay_agent,
+                  suite_r195_agy_gemini4,
+                  suite_r195_meter_order,
+                  suite_r195_i2_neon_standard,
+                  suite_r195_i3_one_gemini4,
+                  suite_r193_read_while_running,
+                  suite_r193_i2_truth,
+                  suite_r196_k101_bugs,
+                  suite_r197_i2_kimi_direct_opus_cc,
+                  suite_r193_i3_stop_from_outside,
+                  suite_r190_i9_voice_words,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
                   suite_r169_agy_argon,
@@ -11430,6 +11470,48 @@ def suite_r130_qwen_home_override():
     shutil.rmtree(tmp_root, ignore_errors=True)
 
 
+# R194 (2026-11-20): nvkimik3 - the only registry channel routed by `env_model` (Kimi Code CLI -> NVIDIA's free
+# endpoint by KIMI_MODEL_* env) - was DELETED on Igor's word («nvkimik3 - давай может его вообще удалим, раз его все
+# равно удалили, что бы он не создавал баг»): NVIDIA retired the model on 2026-10-15. The transport stays in
+# orchestrate (`call_kimicli(env_model=)`, `_kimi_env_model`, `_env_model_problem`) for the next Kimi Code CLI route
+# (R194 И-2), so the suites that pinned it through the registry inject this stand-in - the deleted block's routing
+# fields - into the registry THEY read. A real env_model channel in the registry wins: the stand-in is only added when
+# there is none, so a future channel is tested as itself.
+R194_ENV_KIMI = "r194envkimi"
+R194_ENV_KIMI_CH = {
+    "kind": "kimicli", "panel": "cheap", "vendor": "moonshot", "enabled": False, "distribution": "both",
+    "label": "Kimi K3 env stand-in (R194)", "cost": "free", "model": "nvidia/moonshotai/kimi-k3", "effort": "max",
+    "timeout": "90m",
+    "env_model": {"base_url": "https://integrate.api.nvidia.com/v1", "model": "moonshotai/kimi-k3",
+                  "key_env": "NVIDIA_NIM_API_KEY", "provider_type": "kimi", "max_context_size": 1048576,
+                  "max_output_size": 65536, "reasoning_key": "reasoning_content"},
+    "models": {"nvidia/moonshotai/kimi-k3": {"label": "Kimi K3 (env stand-in, R194)"}},
+    "aliases": ["r194envkimi"]}
+
+
+def _r194_with_env_kimi(reg):
+    """`reg` with the env-routed stand-in at the head of the Kimi cascade (as nvkimik3 stood), when the registry has
+    no env_model channel of its own; the registry unchanged otherwise. Works on the raw file and on load_registry()."""
+    import copy
+    chans = reg.get("channels") or {}
+    if any(isinstance(ch, dict) and isinstance(ch.get("env_model"), dict) for ch in chans.values()):
+        return reg
+    reg = copy.deepcopy(reg)
+    reg.setdefault("channels", {})[R194_ENV_KIMI] = copy.deepcopy(R194_ENV_KIMI_CH)
+    groups = [list(g) for g in reg.get("_cascade_groups") or []]
+    hit = next((g for g in groups if "kimik3free" in g), None)
+    if hit is not None:
+        hit.insert(0, R194_ENV_KIMI)
+    else:
+        groups.append([R194_ENV_KIMI, "kimik3free"])
+    reg["_cascade_groups"] = groups
+    for gname, at in (("kimi", 0), ("cli", None)):      # where nvkimik3 stood (R142 И-6 (a): kimi = every moonshot)
+        g = (reg.get("groups") or {}).get(gname)
+        if isinstance(g, dict) and isinstance(g.get("channels"), list) and R194_ENV_KIMI not in g["channels"]:
+            g["channels"].insert(0 if at == 0 else len(g["channels"]), R194_ENV_KIMI)
+    return reg
+
+
 def suite_r140_i2_nvkimik3():
     """R140 И-2 (2026-10-04): Kimi K3 back in the cheap panel through NVIDIA's free endpoint.
 
@@ -11445,7 +11527,7 @@ def suite_r140_i2_nvkimik3():
     import orchestrate as o
     import routing
     import tempfile
-    reg = json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8"))
+    reg = _r194_with_env_kimi(json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8")))   # R194
     chans = reg.get("channels") or {}
     nv = [c for c, ch in chans.items() if isinstance(ch.get("env_model"), dict)]
     check(bool(nv), "R140 И-2: the registry has a kimicli channel routed by env_model", repr(nv))
@@ -11565,7 +11647,7 @@ def suite_r140_i3_panel_hotfix():
     import doctor
     import orchestrate as o
     import routing
-    raw = json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8"))
+    raw = _r194_with_env_kimi(json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8")))   # R194
     chans = raw.get("channels") or {}
 
     # (a) the wire that was missing, and one implementation
@@ -11577,7 +11659,7 @@ def suite_r140_i3_panel_hotfix():
           "R140 И-3: main() hands routing.resolve this machine's readiness, and orchestrate.py "
           "keeps no second cascade", window[:160])
 
-    reg = routing.load_registry(str(Path(HERE, "channels.json")), overlay=False)
+    reg = _r194_with_env_kimi(routing.load_registry(str(Path(HERE, "channels.json")), overlay=False))   # R194
     groups = [g for g in reg.get("_cascade_groups") or [] if isinstance(g, list) and len(g) >= 2]
     base = routing.resolve(copy.deepcopy(reg))
     tested = 0
@@ -12573,7 +12655,7 @@ def suite_r140_i4_env_fail_closed():
     import tempfile
     import orchestrate as o
     import routing
-    raw = json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8"))
+    raw = _r194_with_env_kimi(json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8")))   # R194
     chans = raw.get("channels") or {}
     env_routed = sorted(c for c, ch in chans.items()
                         if ch.get("kind") == "kimicli" and isinstance(ch.get("env_model"), dict))
@@ -12684,7 +12766,7 @@ def suite_r140_i4_env_fail_closed():
           "R140 И-4: the value scan runs at the answer choke point, before the .md is written")
 
     # (d) + (e) the cascade, through routing.resolve
-    reg = routing.load_registry(str(Path(HERE, "channels.json")), overlay=False)
+    reg = _r194_with_env_kimi(routing.load_registry(str(Path(HERE, "channels.json")), overlay=False))   # R194
     base = routing.resolve(copy.deepcopy(reg))
     groups = [g for g in reg.get("_cascade_groups") or [] if isinstance(g, list) and len(g) >= 2]
     for g in groups:
@@ -13506,8 +13588,9 @@ def suite_r142_i3_kimi_single_agent():
     # (f) the kimicli tier note tells the route the run takes
     def yes(_n):
         return True
-    pl = rt.resolve(rt.load_registry(), tier="max", only=["nvkimik3", "kimik3free"], ready=yes)
-    nv = (pl.get("nvkimik3") or {}).get("_tier_note") or ""
+    pl = rt.resolve(_r194_with_env_kimi(rt.load_registry()), tier="max", only=[R194_ENV_KIMI, "kimik3free"],
+                    ready=yes)                                  # R194: nvkimik3 deleted, its env stand-in
+    nv = (pl.get(R194_ENV_KIMI) or {}).get("_tier_note") or ""
     kf = (pl.get("kimik3free") or {}).get("_tier_note") or ""
     check("routed by env to integrate.api.nvidia.com" in nv and "AIHubMix" not in nv
           and "one reviewer" in nv and "KIMI_MODEL_THINKING_EFFORT" in nv,
@@ -13786,7 +13869,7 @@ def suite_r143_i3_free_voices():
     import orchestrate as o
     import routing
     import tempfile
-    reg = json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8"))
+    reg = _r194_with_env_kimi(json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8")))   # R194
     chans = reg.get("channels") or {}
     groups = [g for g in reg.get("_cascade_groups") or [] if isinstance(g, list)]
     kimi = sorted(c for c, ch in chans.items() if isinstance(ch, dict) and ch.get("vendor") == "moonshot")
@@ -13877,9 +13960,11 @@ def suite_r143_i3_free_voices():
     def _no_process(*a, **k):
         started.append(a[:1])
         raise AssertionError("R143 И-3 probe: a process was started")
+    _kem = o._kimi_env_model                  # R194: the env stand-in lives in THIS suite's registry, not on disk
     try:
         o._env_key = lambda k: None
         o.kimi_bin = lambda: exe
+        o._kimi_env_model = lambda c, r=None: _kem(c, r if r is not None else reg)   # noqa: E731
         lines = list(o.channel_preflight([nv], td, {nv: "kimicli"}, plan={nv: {}}))
         o.subprocess.run = _no_process
         o.subprocess.Popen = _no_process
@@ -13887,6 +13972,7 @@ def suite_r143_i3_free_voices():
                            env_model=chans[nv]["env_model"]) or {}
     finally:
         o._env_key, o.kimi_bin, o.subprocess.run, o.subprocess.Popen = saved
+        o._kimi_env_model = _kem
     key_line = [ln for ln in lines if chans[nv]["env_model"]["key_env"] in ln]
     check(any("build.nvidia.com" in ln and "INSTALL.md" in ln and "--skip %s" % nv in ln
               for ln in key_line),
@@ -14058,7 +14144,7 @@ def suite_r142_i6_kimi():
             check(False, "R142 И-6 %s raised" % label, repr(exc)[:200])
 
     def a():
-        reg = routing.load_registry(overlay=False)
+        reg = _r194_with_env_kimi(routing.load_registry(overlay=False))   # R194: nvkimik3 deleted, its stand-in
         chans = reg["channels"]
         kimi = sorted(c for c, ch in chans.items() if isinstance(ch, dict) and ch.get("vendor") == "moonshot")
         grp = (reg.get("groups") or {}).get("kimi") or {}
@@ -14423,10 +14509,16 @@ def suite_r144_qwen_salvage():
     with open(os.path.join(os.path.dirname(o.__file__), "channels.json"), encoding="utf-8") as fh:
         q = json.load(fh)["channels"].get("qwen38maxcli", {})
     check(osrc.count('max_tool_calls=p.get("max_tool_calls")') == 2
-          and '"max_turns", "max_tool_calls"' in rsrc and q.get("max_tool_calls") == 50,
-          "R144 И-4: channels.json max_tool_calls (50) reaches call_qwencli through the plan slot "
+          and '"max_turns", "max_tool_calls"' in rsrc
+          and isinstance(q.get("max_tool_calls"), int) and q.get("max_tool_calls") > 0,   # R194: 50 -> 100, not a pin
+          "R144 И-4: channels.json max_tool_calls (%s) reaches call_qwencli through the plan slot "
+          % q.get("max_tool_calls") +
           "and BOTH dispatch sites (it was declared since R128-F and read by nothing)",
           "dispatch sites: %d" % osrc.count('max_tool_calls=p.get("max_tool_calls")'))
+    check(q.get("timeout") == "90m" and q.get("max_tool_calls") == 100 and q.get("max_turns") == 100,
+          "R194: qwen38maxcli has the operator's 90 min, 100 tool calls and 100 session turns (Igor 2026-11-20: "
+          "«к примеру 60-100 мин», «Подними до 100»)",
+          repr((q.get("timeout"), q.get("max_tool_calls"), q.get("max_turns"))))
     check("panel_retry_first" in osrc and "🛟 **Salvaged:**" in osrc,
           "R144 I-4: an AUTO-RETRY keeps the first attempt's cause; HANDOFF names a salvaged seat", "")
     shutil.rmtree(tmp, ignore_errors=True)
@@ -15915,7 +16007,8 @@ def suite_r153_i11_hotfix():
     e = []
     for route, sk, bad, reg in (("grokbuild вместо wonder10", ["mcwonder10cont"], "orwonder", base),
                                 ("grokbuild вместо wonder10, не используй mcwonder10cont", None, "orwonder", base),
-                                ("grokbuild вместо kimik3free", ["nvkimik3"], "kimik3", base),
+                                # R194: nvkimik3 deleted - the Kimi cascade has no earlier member to exclude
+                                ("grokbuild вместо kimik3free", None, "kimik3", base),
                                 ("grokbuild вместо spark13cont", ["ocspark13free"], "orspark13cont", kit)):
         on, _p = runs(route, panel="standard", skip=sk, reg=reg)
         if on is None or bad in on or "grokbuild" not in on:
@@ -16871,14 +16964,16 @@ def suite_r153_i2_kimi_eol_oc_limit():
     # (f) the registry of the tree this selftest runs in (source or the shipped kit)
     reg = _r.load_registry()
     ch = reg.get("channels") or {}
-    nv, kf = ch.get("nvkimik3") or {}, ch.get("kimik3free") or {}
+    nv, kf = ch.get("nvkimik3"), ch.get("kimik3free") or {}
     raw = _j.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "channels.json"),
                        encoding="utf-8"))["channels"]
     plan = _r.resolve(reg, panel="cheap")
-    check(nv.get("enabled") is False and "_disabled_r153" in raw.get("nvkimik3", {})
+    # R194 (2026-11-20): restated - nvkimik3 was DELETED on Igor's word, «off» became «gone».
+    check(nv is None and "nvkimik3" not in raw
           and kf.get("distribution") == "local" and not (plan.get("nvkimik3") or {}).get("enabled"),
-          "R153 И-2 (f): nvkimik3 is off (NVIDIA end of life), kimik3free stays local, the cheap plan has no nvkimik3",
-          repr((nv.get("enabled"), kf.get("distribution"), (plan.get("nvkimik3") or {}).get("enabled"))))
+          "R153 И-2 (f): nvkimik3 is gone (NVIDIA end of life; deleted in R194), kimik3free stays local, the cheap "
+          "plan has no nvkimik3",
+          repr((nv is None, kf.get("distribution"), (plan.get("nvkimik3") or {}).get("enabled"))))
 
 
 def suite_r151_i2_mimo_prompt():
@@ -17801,8 +17896,12 @@ def suite_r155_i3_wonder_by_name():
           # RESTATED 2026-11-18 (R190 И-3): R190 И-2 made «gemini 4 argon» and «glm 5.3» name the VOICE (the R178
           # pattern) - groups `argon` (agy4argon, wkgemini4argon, asgemini4argon) and `glm53` (wkglm53, orglm53), with
           # no explicit_only member, so neither opens a gated channel (the guards below).
-          and set(ov) <= {"wonder", "kimi", "mimoflash", "glmflash", "deepseekflash", "grok420voice", "argon", "glm53"}
-          and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("argon") or [])
+          # RESTATED 2026-11-28 (R190 И-9): gpt / qwen / grok46 - the GPT-6.1 Sol, Qwen 3.8 Max and Grok 4.6 voices
+          # (a model's words name its voice), with no explicit_only member, so none opens a gated channel (guard below).
+          and set(ov) <= {"wonder", "kimi", "mimoflash", "glmflash", "deepseekflash", "grok420voice", "argon", "glm53",
+                          "opus47voice", "gpt", "qwen", "grok46"}   # R197 И-2: opus47voice
+          and not any((chs.get(c) or {}).get("explicit_only") for g in ("gpt", "qwen", "grok46") for c in ov.get(g) or [])
+          and all((chs.get(c) or {}).get("explicit_only") for c in ov.get("argon") or [])  # R195 И-3: by name only
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("glm53") or [])
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("mimoflash") or [])
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("glmflash") or [])
@@ -17904,12 +18003,12 @@ def suite_r155_i3_wonder_by_name():
     # the wokey copy off - as the operator's settings file does (R158). R189's own suite pins the wokey-first order.
     # RESTATED 2026-11-18 (R190 И-3): a second paid relay copy, askimik3 (asale.ai, before wokey: Igor «если у asale цена
     # ниже wokey, то asale ставим до wokey»), joined the same cascade and group - kept off here for the same reason.
-    for _relay in ("wkkimik3", "askimik3"):
+    for _relay in ("wkkimik3", "askimik3", "mskimik3"):
         if _relay in kof["channels"]:
             kof["channels"][_relay]["enabled"] = False
     h1 = runs(kof, panel="standard", route="только кими")[0]
     kxo = _cp.deepcopy(base)
-    for _relay in ("wkkimik3", "askimik3"):              # R189 / R190: see above
+    for _relay in ("wkkimik3", "askimik3", "mskimik3"):              # R189 / R190 / R197 И-2: see above
         if _relay in kxo["channels"]:
             kxo["channels"][_relay]["enabled"] = False
     for c in ("kimik3free", "kimik3"):
@@ -20996,8 +21095,11 @@ def suite_r178_route_residuals():
     plan, err = run("добавь мимо про")
     check(bool(cheap) and on(plan) == sorted(set(cheap) | {"ormimopro"}),
           "[fix] (a) «добавь мимо про» = the cheap panel + ormimopro", err[:200] or ", ".join(on(plan)))
+    # R196 (2026-11-27): mimo25pro DELETED (Xiaomi «Unsupported model mimo-v2.5-pro», the operator: «удаляем его») -
+    # the words now stop the plan with the group's own spellings, and nothing runs (was: «still names mimo25pro»).
     plan, err = run("only mimo 2.5 pro")
-    check(on(plan) == ["mimo25pro"], "[control] (a) «only mimo 2.5 pro» still names mimo25pro",
+    check(plan is None and "'2.5'" in err and "mimo pro" in err,
+          "[control] (a) «only mimo 2.5 pro» stops: MiMo v2.5 Pro is gone (R196), the error lists the MiMo spellings",
           err[:200] or ", ".join(on(plan)))
     def nogo_(c):       # R181 (2026-11-15): the Go copies lead MiMo / GLM / DeepSeek; the free allowance is this check's world
         return ("stub: OpenCode Go plan not listed"
@@ -22421,6 +22523,412 @@ def suite_r190_i7_no_session_log():
     _sh.rmtree(tmp, ignore_errors=True)
 
 
+def suite_r194_i2_kimi_relay_agent():
+    """R194 И-2 (2026-11-20), the operator: «В kit оставь как есть, а у меня kimi k3 переведи на kimi code.» - a relay
+    voice with `agent_harness: "kimi"` runs as a Kimi Code CLI agent through the harness's relay meter (KIMI_MODEL_*
+    point the CLI at the meter route, the one-run token is its key). Measured: runs/r194-kimi-code-qwen-time/i2/
+    (free stand-in standin_u.out / standin_s.out, live1.out; Kimi Code CLI 2.7.2 sends `thinking: {type, effort}`,
+    unstreamed requests in -p, and sends the reasoning back).
+    (a) [fix] _kimi_agent_file(wd, KIMI_FIRECRAWL_DENY): disallowedTools carries both patterns; no deny -> the file is
+        KIMI_PANEL_AGENT byte for byte.
+    (b) [fix] KIMI_FIRECRAWL_DENY read as picomatch reads it (`!(a|b)` = anything but a or b; real picomatch 4.0.4
+        gave the same table in the run folder): of firecrawl's tools only scrape + map stay, a firecrawl_* tool on
+        another server is denied, other servers untouched.
+    (c) [fix] _relay_agent_plan: harness kimi + a usable Kimi Code CLI -> run, harness kimi, the line names Kimi Code
+        CLI; an unusable one -> the line says why and the run is not a Kimi agent.
+    (d) [fix] _relay_assemble: chunks -> one chat.completion (content + reasoning joined, tool calls merged by index,
+        usage, finish reason); an error chunk -> None + its message.
+    (e) [fix] call_relay_agent(harness="kimi") with call_kimicli stubbed as the CLI: env_model -> the meter route
+        (provider_type kimi, reasoning_content), the token as the key, the firecrawl deny + the headers timeout; the
+        stub's two unstreamed requests (thinking effort max, the reasoning sent back) through a STREAMING stand-in
+        relay: asked streamed, answered as one JSON; the record: kimi-agent, effort max, reasoning back 1, tokens.
+    (f) [fix] _config_secret_values harvests an inline key of KIMI_CODE_HOME/mcp.json (label KIMI_CODE_MCP).
+    (g) [guard] the SOURCE registry keeps every relay agent on opencode (the kit as it is).
+    """
+    import json as _json
+    import re as _re
+    import threading as _th
+    import urllib.request as _ur
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    print("\n-- R194 И-2: Kimi K3 as a Kimi Code CLI agent through the relay meter (the operator's settings)")
+    import orchestrate as o
+    import routing
+    tmp = tempfile.mkdtemp(prefix="r194i2-")
+    deny = getattr(o, "KIMI_FIRECRAWL_DENY", None)
+    try:
+        p = o._kimi_agent_file(os.path.join(tmp, "a"), deny)
+        txt = open(p, encoding="utf-8").read()
+        p0 = o._kimi_agent_file(os.path.join(tmp, "b"))
+        ok_a = (bool(deny) and all(d in txt.split("disallowedTools:")[1].split("\n")[0] for d in deny)
+                and open(p0, encoding="utf-8").read() == o.KIMI_PANEL_AGENT)
+    except Exception as exc:                                      # noqa: BLE001 - the NC tree lacks the parameter
+        ok_a, txt = False, repr(exc)
+    check(ok_a, "R194 И-2 (a) [fix] the agent file denies firecrawl's paid tools; without deny it is unchanged",
+          txt[:200])
+
+    def pm(name, pat):                                            # picomatch's * and !(a|b), nothing else
+        rx, i = "", 0
+        while i < len(pat):
+            if pat.startswith("!(", i):
+                j = pat.index(")", i)
+                rx += "(?!(?:%s)$).*" % "|".join(_re.escape(x) for x in pat[i + 2:j].split("|"))
+                i = j + 1
+            elif pat[i] == "*":
+                rx, i = rx + ".*", i + 1
+            else:
+                rx, i = rx + _re.escape(pat[i]), i + 1
+        return _re.fullmatch(rx, name) is not None
+    names = {"mcp__firecrawl__firecrawl_scrape": False, "mcp__firecrawl__firecrawl_map": False,
+             "mcp__firecrawl__firecrawl_crawl": True, "mcp__firecrawl__firecrawl_search": True,
+             "mcp__firecrawl__alexandria_library_read": True, "mcp__firecrawl__people_company_enrich": True,
+             "mcp__other__firecrawl_extract": True, "mcp__exa__web_search_exa": False,
+             "mcp__jina-mcp-server__read_url": False}
+    got = {n: any(pm(n, d) for d in (deny or ())) for n in names}
+    check(bool(deny) and got == names, "R194 И-2 (b) [fix] the deny globs: firecrawl scrape + map stay, every other "
+          "firecrawl tool goes, other servers untouched", str({n: v for n, v in got.items() if v != names[n]}))
+
+    saved = {k: getattr(o, k, None) for k in ("_kimi_agent_problem", "opencode_bin", "call_kimicli")}
+    reg = {"channels": {"askimik3": {"kind": "oai", "provider": "asale", "model": "kimi-k3",
+                                     "agent_harness": "kimi", "reasoning": {"effort": "max"}}}}
+    try:
+        o._kimi_agent_problem = lambda: None
+        pl = o._relay_agent_plan("askimik3", None, reg)
+        o._kimi_agent_problem = lambda: "it is not installed"
+        o.opencode_bin = lambda: None
+        pl2 = o._relay_agent_plan("askimik3", None, reg)
+    except Exception as exc:                                      # noqa: BLE001
+        pl, pl2 = {"line": repr(exc)}, {}
+    finally:
+        for k, v in saved.items():
+            if v is not None:
+                setattr(o, k, v)
+    check(pl.get("run") is True and pl.get("harness") == "kimi" and "Kimi Code CLI" in (pl.get("line") or "")
+          and "thinking effort=max" in (pl.get("line") or "") and not pl2.get("run")
+          and "Kimi Code CLI cannot run here (it is not installed)" in (pl2.get("line") or ""),
+          "R194 И-2 (c) [fix] the plan: harness kimi -> a Kimi Code CLI agent; an unusable CLI is named, no Kimi run",
+          "%s | %s" % ((pl.get("line") or "")[:120], (pl2.get("line") or "")[:120]))
+
+    sse = ['data: {"id":"x1","created":5,"model":"k","choices":[{"index":0,"delta":{"role":"assistant",'
+           '"reasoning_content":"thin"}}]}',
+           'data: {"choices":[{"index":0,"delta":{"reasoning_content":"king","content":"He"}}]}',
+           'data: {"choices":[{"index":0,"delta":{"content":"llo","tool_calls":[{"index":1,"id":"c1",'
+           '"function":{"name":"Bash","arguments":"{\\"comm"}},{"index":0,"id":"c0","function":{"name":"Read",'
+           '"arguments":"{}"}}]}}]}',
+           'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"and\\":1}"}}]},'
+           '"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":7,"completion_tokens":3}}',
+           "data: [DONE]"]
+    try:
+        d, u, e = o._relay_assemble([x.encode("utf-8") for x in sse])
+        m = d["choices"][0]["message"]
+        bad = o._relay_assemble([b'data: {"error":{"message":"seller gone"}}'])
+        ok_d = (m["content"] == "Hello" and m["reasoning_content"] == "thinking"
+                and [t["id"] for t in m["tool_calls"]] == ["c0", "c1"]
+                and m["tool_calls"][1]["function"]["arguments"] == '{"command":1}'
+                and d["choices"][0]["finish_reason"] == "tool_calls" and u.get("prompt_tokens") == 7
+                and e is None and bad[0] is None and "seller gone" in bad[2])
+    except Exception as exc:                                      # noqa: BLE001
+        ok_d, m = False, repr(exc)
+    check(ok_d, "R194 И-2 (d) [fix] _relay_assemble: one chat.completion from the chunks; an error chunk -> None",
+          str(m)[:200])
+
+    seen, got_back, calls = [], [], {}
+
+    class Up(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def log_message(self, *a):
+            return
+
+        def do_POST(self):
+            b = _json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8"))
+            seen.append(b.get("stream"))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for ch in ({"choices": [{"index": 0, "delta": {"role": "assistant", "reasoning_content": "R1",
+                                                           "content": "ok"}}]},
+                       {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                        "usage": {"prompt_tokens": 11, "completion_tokens": 2}}):
+                self.wfile.write(("data: %s\n\n" % _json.dumps(ch)).encode("utf-8"))
+            self.wfile.write(b"data: [DONE]\n\n")
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Up)
+    _th.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def fake_cli(brief, marker, outfile, model=None, effort=None, system=None, timeout=None, name=None,
+                 env_model=None, relay=None, **kw):
+        calls.update(env_model=env_model, relay=relay, effort=effort)
+        msgs = [{"role": "user", "content": "hi"}]
+        for i in range(2):
+            req = _ur.Request(env_model["base_url"] + "/chat/completions", method="POST",
+                              data=_json.dumps({"model": env_model["model"], "stream": False, "messages": msgs,
+                                                "thinking": {"type": "enabled", "effort": effort}}).encode("utf-8"),
+                              headers={"Content-Type": "application/json",
+                                       "Authorization": "Bearer " + relay["token"]})
+            got_back.append(_json.loads(_ur.urlopen(req, timeout=30).read().decode("utf-8")))
+            msgs = msgs + [dict(got_back[-1]["choices"][0]["message"]), {"role": "user", "content": "go on"}]
+        return {"channel": name, "ok": True, "text": "answer\n" + marker, "warnings": [], "notes": []}
+
+    old_env = os.environ.get("R194_SUITE_RELAY")
+    os.environ["R194_SUITE_RELAY"] = "r194-suite-dummy"
+    o.OAI_PROVIDERS["r194suite"] = {"url": "http://127.0.0.1:%d/v1/chat/completions" % srv.server_address[1],
+                                    "key_env": "R194_SUITE_RELAY", "label": "suite stand-in"}
+    try:
+        o.call_kimicli = fake_cli
+        rec = o.call_relay_agent("brief", "R194-MARK", os.path.join(tmp, "K.md"), name="askimik3", model="kimi-k3",
+                                 reasoning={"effort": "max"}, max_tokens=65536, provider="r194suite", harness="kimi",
+                                 timeout=60)
+    except Exception as exc:                                      # noqa: BLE001
+        rec = {"error": repr(exc)}
+    finally:
+        o.call_kimicli = saved["call_kimicli"]
+        o.OAI_PROVIDERS.pop("r194suite", None)
+        srv.shutdown()
+        if old_env is None:
+            os.environ.pop("R194_SUITE_RELAY", None)
+        else:
+            os.environ["R194_SUITE_RELAY"] = old_env
+    em, rl, w = calls.get("env_model") or {}, calls.get("relay") or {}, rec.get("wire") or {}
+    ok_e = (str(em.get("base_url", "")).startswith("http://127.0.0.1:") and "/r/" in em.get("base_url", "")
+            and em.get("provider_type") == "kimi" and em.get("reasoning_key") == "reasoning_content"
+            and rl.get("deny") == deny and "KIMI_CODE_LLM_HEADERS_TIMEOUT_MS" in (rl.get("env") or {})
+            and seen == [True, True] and len(got_back) == 2
+            and got_back[0].get("object") == "chat.completion"
+            and got_back[0]["choices"][0]["message"].get("reasoning_content") == "R1"
+            and rec.get("transport") == "kimi-agent" and w.get("reasoning_effort") == ["max"]
+            and w.get("reasoning_back") == 1 and w.get("stream_up") == ["True"] and rec.get("input_tokens") == 22)
+    check(ok_e, "R194 И-2 (e) [fix] call_relay_agent(kimi): the CLI points at the meter with the token, the relay "
+          "is asked streamed and answered as one JSON, effort max + the reasoning back on the record",
+          "seen=%s back=%d transport=%s wire=%s err=%s" % (seen, len(got_back), rec.get("transport"),
+                                                          {k: w.get(k) for k in ("reasoning_effort", "stream_up",
+                                                                                 "reasoning_back")},
+                                                          str(rec.get("error"))[:120]))
+
+    kh_old = os.environ.get("KIMI_CODE_HOME")
+    val = "r194" + "Q" * 24                                       # synthetic, built here - no key shape
+    try:
+        os.makedirs(os.path.join(tmp, "kh"), exist_ok=True)
+        with open(os.path.join(tmp, "kh", "mcp.json"), "w", encoding="utf-8") as f:
+            _json.dump({"mcpServers": {"x": {"command": "npx", "env": {"SOME_API_KEY": val}}}}, f)
+        os.environ["KIMI_CODE_HOME"] = os.path.join(tmp, "kh")
+        got_f = val in (o._config_secret_values().get("KIMI_CODE_MCP") or set())
+    except Exception:                                             # noqa: BLE001
+        got_f = False
+    finally:
+        if kh_old is None:
+            os.environ.pop("KIMI_CODE_HOME", None)
+        else:
+            os.environ["KIMI_CODE_HOME"] = kh_old
+    check(got_f, "R194 И-2 (f) [fix] the asale scrub learns an inline key of Kimi Code CLI's mcp.json")
+    src = routing.load_registry(overlay=False)
+    hs = {c: ch.get("agent_harness") for c, ch in src["channels"].items() if ch.get("agent_harness")}
+    check(bool(hs) and set(hs.values()) == {"opencode"},
+          "R194 И-2 (g) [guard] the kit's relay agents stay on opencode (%d channels)" % len(hs), str(hs))
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def suite_r191_relay_agent_guard():
+    """R191 (2026-11-19), the operator after the R190 explain answer: «Да, вараинт A» - the asale relay's key filter
+    learns the keys written into the CLI configs, and every opencode voice loses firecrawl's paid tools (the rest of
+    MCP stays). runs/r191-relay-agent-guard/ (free probes deny_probe*.out, live_world_check.out).
+    (a) [fix] _jsonc_loads: comments and trailing commas outside strings dropped, a URL's // kept.
+    (b) [fix] _config_secret_values in a built world (XDG opencode.jsonc + CLAUDE_CONFIG_DIR/.claude.json): a header
+        key, a *_TOKEN value, a URL's apiKey query value, --api-key=<v>, --token <v>, a .claude.json MCP env key are
+        harvested; an {env:} reference, a path, a spaced value and a short value are not.
+    (c) [fix] call_relay_agent: an asale (keys_hidden) route knows env values + the config keys, a wokey route none;
+        the meter's scrub then leaves no config key in a tool message holding the config text.
+    (d) [fix] _relay_scrub replaces the longest value first (a prefix value leaves no tail of the longer one).
+    (e) [fix] _opencode_firecrawl_servers: by name / command / url, 1.x mcp.<n> and 2.x mcp.servers.<n>; a disabled
+        one ignored; none -> []; an unreadable file -> None (fail closed).
+    (f) [fix] OPENCODE_FIRECRAWL_RULES evaluated like opencode (the last matching rule wins, * = any) after the
+        operator's own global rules: of firecrawl-mcp's 34 tools only scrape + map stay; context7 untouched.
+    (g) [fix] _opencode_firecrawl_guard: firecrawl configured + --standalone -> the rules after the environment's own
+        permissions, a private server; no firecrawl -> nothing; no --standalone -> a note and no rules.
+    (h) [fix] call_opencode: a keyless voice runs --standalone with the rules when firecrawl is configured, on the
+        shared service without them when it is not.
+    (i) [guard] Codex and Grok keep their own firecrawl policy (FIRECRAWL_DENY, MCPTool(firecrawl__*)).
+    """
+    import fnmatch as _fm
+    import json as _json
+    print("\n-- R191: the asale relay's scrub learns the config keys; opencode voices lose firecrawl's paid tools")
+    import orchestrate as o
+    tmp = tempfile.mkdtemp(prefix="r191-")
+    k = ["r191" + c * 22 for c in "ABCDEFG"]                     # synthetic values, built here - no key shape
+    try:
+        doc = o._jsonc_loads('{\n // a "quoted" comment, https://x/y\n "u": "https://a.b//c", /* x */ "l": [1, 2,],\n}')
+        ok_a = doc == {"u": "https://a.b//c", "l": [1, 2]}
+    except Exception as exc:                                      # noqa: BLE001 - the NC tree lacks the function
+        ok_a, doc = False, exc
+    check(ok_a, "R191 (a) [fix] JSONC: comments + trailing commas outside strings dropped, a URL's // kept", repr(doc))
+    cfg_text = ('{\n  // the operator\'s config, synthetic\n  "mcp": {\n'
+                '    "exa": {"type": "remote", "url": "https://mcp.example.ai/mcp?exaApiKey=%s",\n'
+                '            "headers": {"x-api-key": "%s"}},\n'
+                '    "pw": {"type": "local", "command": ["npx", "-y", "pkg", "--api-key=%s", "--token", "%s"],\n'
+                '           "environment": {"PW_EXTENSION_TOKEN": "%s", "PLAYWRIGHT_BROWSERS_PATH": "C:/ms-pw/x/y/z",\n'
+                '                           "TOOLS": "a b c d e f g h i j k l m n o p"}},\n'
+                '    "ref": {"type": "remote", "url": "https://r.example/mcp",\n'
+                '            "headers": {"Authorization": "Bearer {env:REF_KEY_R191}"}},\n'
+                '    "short": {"type": "local", "command": ["x"], "environment": {"SHORT_KEY": "abc123"}},\n'
+                '    "servers": {"fc": {"type": "local", "command": ["npx", "-y", "firecrawl-mcp"]}},\n'
+                '  },\n}\n') % (k[0], k[1], k[2], k[3], k[4])
+    os.makedirs(os.path.join(tmp, "xdg", "opencode"))
+    os.makedirs(os.path.join(tmp, "claude"))
+    with open(os.path.join(tmp, "xdg", "opencode", "opencode.jsonc"), "w", encoding="utf-8") as f:
+        f.write(cfg_text)
+    with open(os.path.join(tmp, "claude", ".claude.json"), "w", encoding="utf-8") as f:
+        _json.dump({"mcpServers": {"m": {"type": "stdio", "command": "npx", "args": [], "env": {"M_API_KEY": k[5]}}},
+                    "projects": {"p": {"mcpServers": {}}}, "userID": "u" * 40}, f)
+    env_keys = ("XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR",
+                "OPENCODE_CONFIG_CONTENT")
+    saved_env = {x: os.environ.get(x) for x in env_keys}
+    saved = {x: getattr(o, x, None) for x in ("_relay_meter", "call_opencode", "_env_key", "_known_secret_values",
+                                              "_opencode_firecrawl_servers", "_opencode_supports_standalone",
+                                              "opencode_bin", "_opencode_version", "_opencode_supports_archived",
+                                              "_run_tree", "_opencode_store_merge")}
+    try:
+        for x in env_keys[2:]:
+            os.environ.pop(x, None)
+        os.environ["XDG_CONFIG_HOME"] = os.path.join(tmp, "xdg")
+        os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
+        try:
+            cv = o._config_secret_values()
+        except Exception as exc:                                  # noqa: BLE001
+            cv = {"error": repr(exc)}
+        got = set().union(*[v for v in cv.values() if isinstance(v, set)]) if cv else set()
+        check(cv.get("OPENCODE_CONFIG") == {k[0], k[1], k[2], k[3], k[4]} and cv.get("CLAUDE_CONFIG") == {k[5]}
+              and not any(x in got for x in ("C:/ms-pw/x/y/z", "abc123", "{env:REF_KEY_R191}", "u" * 40)),
+              "R191 (b) [fix] config keys harvested (header, *_TOKEN, URL apiKey, --api-key=, --token, .claude.json "
+              "env), not a reference / path / spaced / short value", "%s" % {a: len(b) if isinstance(b, set) else b
+                                                                         for a, b in cv.items()})
+        caught = {}
+
+        class _M:
+            def add(self, **kw):
+                caught[kw.get("channel")] = kw
+                return dict(kw, token="t", wire=[], usd=0.0, usd_max=0.0, stopped=False)
+
+            def base(self, r):
+                return "http://127.0.0.1:1/r/t/v1"
+
+            def close(self, r):
+                return None
+        o._relay_meter = lambda: _M()
+        o.call_opencode = lambda *a, **kw: {"channel": kw.get("name"), "ok": True}
+        o._env_key = lambda n: ("v" * 30) if n else ""
+        o._known_secret_values = lambda: {"R191_ENV_KEY": {"e" * 30}}
+        out_md = os.path.join(tmp, "o.md")
+        try:
+            o.call_relay_agent("b", "M", out_md, "askimik3", model="kimi-k3", provider="asale")
+            o.call_relay_agent("b", "M", out_md, "wkkimik3", model="kimi-k3", provider="wokey")
+            sv = (caught.get("askimik3") or {}).get("secret_values") or {}
+            msgs, nred = o._relay_scrub([{"role": "tool", "content": cfg_text}], sv)
+            flat = _json.dumps(msgs)
+            ok_c = ((caught.get("askimik3") or {}).get("scrub") is True and "e" * 30 in sv.get("R191_ENV_KEY", ())
+                    and (caught.get("wkkimik3") or {}).get("secret_values") is None
+                    and not any(x in flat for x in k[:5]) and nred >= 5)
+        except Exception as exc:                                  # noqa: BLE001
+            ok_c, nred = False, repr(exc)
+        check(ok_c, "R191 (c) [fix] the asale route knows env values + config keys, the wokey route none; the scrub "
+              "leaves no config key in a tool message", "redacted %s, routes %s" % (nred, sorted(caught)))
+        p_, longer = "p" * 24, "p" * 24 + "TAILR191"
+        m2, _n2 = o._relay_scrub([{"c": "x %s y" % longer}], {"A_KEY": {p_}, "B_KEY": {longer}})
+        check("TAILR191" not in _json.dumps(m2) and "[REDACTED:B_KEY]" in _json.dumps(m2),
+              "R191 (d) [fix] the scrub replaces the longest value first (no tail of a longer key left)",
+              _json.dumps(m2)[:120])
+        try:
+            fs = o._opencode_firecrawl_servers
+            e1 = fs([("a", {"mcp": {"firecrawl": {"command": ["npx", "-y", "firecrawl-mcp"]}, "x": {"command": ["y"]}}}),
+                     ("b", {"mcp": {"servers": {"fc2": {"type": "remote", "url": "https://mcp.firecrawl.dev/k/v2"},
+                                                "off": {"command": ["firecrawl"], "enabled": False}}}})])
+            e2, e3 = fs([("c", {"mcp": {"x": {"command": ["y"]}}})]), fs([("d", None)])
+            e4 = fs()                                            # the built world: mcp.servers.fc runs firecrawl-mcp
+        except Exception as exc:                                  # noqa: BLE001
+            e1 = e2 = e3 = e4 = repr(exc)
+        check(e1 == ["fc2", "firecrawl"] and e2 == [] and e3 is None and e4 == ["fc"],
+              "R191 (e) [fix] firecrawl servers by name / command / url (1.x + 2.x), disabled ignored, unreadable -> "
+              "None", repr([e1, e2, e3, e4]))
+        tools = ["alexandria_library_read", "alexandria_library_search", "jobs_search", "people_company_enrich",
+                 "people_company_search"] + ["firecrawl_" + t for t in (
+                     "agent", "agent_status", "check_crawl_status", "crawl", "credit_usage", "developer_search",
+                     "feedback", "gov_search", "interact", "interact_stop", "map", "monitor_check", "monitor_checks",
+                     "monitor_create", "monitor_delete", "monitor_get", "monitor_list", "monitor_run", "monitor_update",
+                     "parse", "research_inspect_paper", "research_lookup_protein", "research_read_paper",
+                     "research_related_papers", "research_search_papers", "save_skill", "scrape", "search",
+                     "search_feedback")]
+        rules = [{"action": "*", "effect": "allow"}, {"action": "firecrawl_*", "effect": "allow"},
+                 {"action": "firecrawl_firecrawl_search", "effect": "deny"}] + list(
+                     getattr(o, "OPENCODE_FIRECRAWL_RULES", []) or [])
+
+        def eff(action):
+            last = None
+            for r in rules:
+                if _fm.fnmatchcase(action, r["action"]):
+                    last = r["effect"]
+            return last
+        allowed = sorted(t for t in tools if eff("firecrawl_" + t) == "allow")
+        check(len(tools) == 34 and allowed == ["firecrawl_map", "firecrawl_scrape"]
+              and eff("context7_resolve-library-id") == "allow" and eff("fc-mcp_firecrawl_crawl") == "deny",
+              "R191 (f) [fix] the rules after the operator's own: of 34 firecrawl tools only scrape + map; context7 "
+              "untouched; another server name for firecrawl also denied", repr(allowed))
+        o._opencode_supports_standalone = lambda b: True
+        o._opencode_firecrawl_servers = lambda docs=None: ["firecrawl"]
+        try:
+            base = {"permissions": [{"action": "x", "resource": "*", "effect": "deny"}], "provider": {"p": {}}}
+            env_g, info_g = {"OPENCODE_CONFIG_CONTENT": _json.dumps(base)}, {"standalone": False}
+            env_g = o._opencode_firecrawl_guard(env_g, info_g, "oc")
+            cg = _json.loads(env_g["OPENCODE_CONFIG_CONTENT"])
+            ok_g = (cg["permissions"][0]["action"] == "x" and cg["permissions"][1:] == o.OPENCODE_FIRECRAWL_RULES
+                    and cg.get("provider") == {"p": {}} and info_g.get("standalone") is True
+                    and "scrape + map kept" in info_g.get("firecrawl", ""))
+            o._opencode_firecrawl_servers = lambda docs=None: []
+            env_n, info_n = {}, {"standalone": False}
+            ok_g = ok_g and o._opencode_firecrawl_guard(env_n, info_n, "oc") == {} and info_n == {"standalone": False}
+            o._opencode_firecrawl_servers = lambda docs=None: ["firecrawl"]
+            o._opencode_supports_standalone = lambda b: False
+            env_v, info_v = {}, {"standalone": False}
+            o._opencode_firecrawl_guard(env_v, info_v, "oc")
+            ok_g = ok_g and "OPENCODE_CONFIG_CONTENT" not in env_v and "stay reachable" in info_v.get(
+                "firecrawl_note", "") and info_v["standalone"] is False
+        except Exception as exc:                                  # noqa: BLE001
+            ok_g, info_g = False, repr(exc)
+        check(ok_g, "R191 (g) [fix] the guard: rules after the environment's own + a private server; nothing without "
+              "firecrawl; a note without --standalone", repr(info_g)[:300])
+        runs = []
+
+        class _P:
+            returncode, stdout, stderr = 0, "", ""
+        o.opencode_bin = lambda: "opencode"
+        o._opencode_version = lambda b: (2, 3, 2)
+        o._opencode_supports_standalone = lambda b: True
+        o._opencode_supports_archived = lambda b: True
+        o._opencode_store_merge = lambda raw, t, c, note: (t, c, "ndjson")
+        o._run_tree = lambda cmd, **kw: (runs.append((list(cmd), dict(kw.get("env") or {}))), _P())[1]
+        o.call_opencode = saved["call_opencode"]                  # (c) stubbed it for call_relay_agent
+        for fc in (["firecrawl"], []):
+            o._opencode_firecrawl_servers = (lambda v: (lambda docs=None: v))(fc)
+            o.call_opencode("brief", "M-END", out_md, model="opencode-go/x", effort="max", name="ocr191x")
+        runs = [r for r in runs if "run" in r[0] and "-m" in r[0]]   # the agent runs only, not a cleanup call
+        (c1, v1), (c2, v2) = (runs + [([], {}), ([], {})])[:2]
+        r1 = _json.loads(v1.get("OPENCODE_CONFIG_CONTENT") or "{}").get("permissions") or []
+        check("--standalone" in c1 and r1[-3:] == getattr(o, "OPENCODE_FIRECRAWL_RULES", None)
+              and "--standalone" not in c2 and "permissions" not in (v2.get("OPENCODE_CONFIG_CONTENT") or ""),
+              "R191 (h) [fix] call_opencode: a keyless voice --standalone + the rules with firecrawl configured, the "
+              "shared service without", repr([c1[:6], c2[:6]]))
+    finally:
+        for x, v in saved.items():
+            if v is not None:
+                setattr(o, x, v)
+        for x, v in saved_env.items():
+            if v is None:
+                os.environ.pop(x, None)
+            else:
+                os.environ[x] = v
+        shutil.rmtree(tmp, ignore_errors=True)
+    check(len(o.FIRECRAWL_DENY) == 15 and "firecrawl_crawl" in o.FIRECRAWL_DENY
+          and o.GROK_BYPASS_DENY_RULES[0] == "MCPTool(firecrawl__*)",
+          "R191 (i) [guard] Codex and Grok keep their own firecrawl policy", repr(o.GROK_BYPASS_DENY_RULES[:1]))
+
+
 def suite_r190_relays():
     """R190 (2026-11-17 / 18), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale
     gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3», «asale стоит
@@ -22481,7 +22989,7 @@ def suite_r190_relays():
             bad.append(n)
     check(not bad, "R190 (b) [fix] six relay channels + wkkimik3 / wkglm53 / wkqwen38max on our loop (oai, both, on, "
           "measured depth, list price, spend ceiling; Qwen no depth)", repr(bad))
-    want_c = [["codex", "asgpt61sol", "wkgpt61sol"], ["nvkimik3", "kimik3free", "askimik3", "wkkimik3", "kimik3"],
+    want_c = [["codex", "asgpt61sol", "wkgpt61sol"], ["kimik3free", "mskimik3", "askimik3", "wkkimik3", "kimik3"],  # R197 И-2
               ["agy4argon", "wkgemini4argon", "asgemini4argon"], ["grokbuild", "wkgrok46"], ["wkglm53", "orglm53"]]
     fb = {n: (ch.get(n) or {}).get("fallback") for n in ("codex", "asgpt61sol", "agy4argon", "wkgemini4argon",
                                                          "grokbuild")}
@@ -22729,7 +23237,7 @@ def suite_r189_kit_panels():
     check(all(v.get("kind") == "oai" and v.get("provider") == "wokey" and str(v.get("model") or "") == want[n]
               and v.get("distribution") == "both" and v.get("enabled") is True and v.get("panel") == "standard"
               and v.get("cost") == "metered" for n, v in wk.items())
-          and ["nvkimik3", "kimik3free", "askimik3", "wkkimik3", "kimik3"] in cas
+          and ["kimik3free", "mskimik3", "askimik3", "wkkimik3", "kimik3"] in cas   # R194: nvkimik3 deleted; R197 И-2
           and ["qwen38maxcli", "wkqwen38max", "qwen38max"] in cas and ["wkglm53", "orglm53"] in cas
           and (ch.get("ordeepseekv4pro") or {}).get("explicit_only") is True
           and (ch.get("qwen38maxcli") or {}).get("distribution") == "both"
@@ -24362,11 +24870,13 @@ def suite_r169_agy_argon():
     resolved gemini-4-argon to gemini-4-argon-high (agy's own log). One real review took 0.218 of Argon's own weekly
     quota on a Pro plan - hence the standard panel, never cheap.
     (a) agy4argon: kind agy, base slug gemini-4-argon (no -low/-medium/-high suffix), efforts [low, medium, high] as
-        measured, enabled, NOT explicit_only, panel standard, ships (distribution not local), aliases = agy4argon +
+        measured, enabled, explicit_only since R195 И-3 (Igor: one Gemini 4 in the standard panel - Neon), panel
+        standard, ships (distribution not local), aliases = agy4argon +
         Igor's «gemini 4 cli» / «gemini 4 аргон»;
     (b) by name (--only agy4argon) the plan runs it alone on gemini-4-argon at effort high - the ceiling, not agy's
         default medium;
-    (c) it is in the groups agy / gemini / cli; --panel standard starts it; --panel cheap does not, nor do --only agy /
+    (c) it is in the groups agy / gemini / cli; --panel standard starts it (SUPERSEDED by R195 И-3: by name only, it
+        no longer does); --panel cheap does not, nor do --only agy /
         gemini / cli under the cheap default (a group keeps the panel, R124);
     (d) Igor's words start it alone: --only and the route «только ...» for «gemini 4 cli» and «gemini 4 аргон».
     """
@@ -24379,7 +24889,7 @@ def suite_r169_agy_argon():
     check(a.get("kind") == "agy" and a.get("model") == "gemini-4-argon"
           and not re.search(r"-(low|medium|high)$", str(a.get("model", "")))
           and m.get("efforts") == ["low", "medium", "high"] and a.get("enabled") is True
-          and not a.get("explicit_only") and a.get("panel") == "standard"
+          and a.get("explicit_only") is True and a.get("panel") == "standard"
           and a.get("distribution", "both") != "local"
           # RESTATED 2026-11-18 (R190 И-3): «gemini 4 аргон» moved to the group `argon` (R190 И-2: the model's words
           # name the VOICE - agy4argon, then wokey, then asale); «gemini 4 cli» still names the CLI channel.
@@ -24387,7 +24897,7 @@ def suite_r169_agy_argon():
           and "agy4argon" in ((reg.get("groups") or {}).get("argon") or {}).get("channels", [])
           and "gemini 4 аргон" in ((reg.get("groups") or {}).get("argon") or {}).get("aliases", []),
           "R169 (a) agy4argon: kind agy, base slug gemini-4-argon, efforts [low, medium, high] as measured, enabled, "
-          "not explicit_only, panel standard, ships, aliases agy4argon + «gemini 4 cli» (R190: «gemini 4 аргон» = "
+          "explicit_only since R195 И-3, panel standard, ships, aliases agy4argon + «gemini 4 cli» (R190: «gemini 4 аргон» = "
           "the voice group argon)",
           repr((a.get("kind"), a.get("model"), m.get("efforts"), a.get("enabled"), a.get("explicit_only"),
                 a.get("panel"), a.get("distribution"), a.get("aliases"))))
@@ -24415,10 +24925,10 @@ def suite_r169_agy_argon():
     mem = [g for g in ("agy", "gemini", "cli") if "agy4argon" in ((groups.get(g) or {}).get("channels") or [])]
     std, cheap = on(panel="standard"), on(panel="cheap")
     grp = {g: on(only=[g]) for g in ("agy", "gemini", "cli")}
-    check(mem == ["agy", "gemini", "cli"] and isinstance(std, list) and "agy4argon" in std
+    check(mem == ["agy", "gemini", "cli"] and isinstance(std, list) and "agy4argon" not in std  # R195 И-3
           and isinstance(cheap, list) and "agy4argon" not in cheap
           and all(isinstance(v, list) and "agy4argon" not in v for v in grp.values()),
-          "R169 (c) agy4argon is in the groups agy / gemini / cli; --panel standard starts it, --panel cheap and the "
+          "R169 (c) agy4argon is in the groups agy / gemini / cli; since R195 И-3 (by name only) --panel standard, --panel cheap and the "
           "groups under the cheap default do not", "members=%s standard=%s cheap=%s groups=%s" % (
               mem, "agy4argon" in std if isinstance(std, list) else std,
               "agy4argon" in cheap if isinstance(cheap, list) else cheap,
@@ -24427,6 +24937,1594 @@ def suite_r169_agy_argon():
     check(all(o == ["agy4argon"] and r == ["agy4argon"] for _w, o, r in words),
           "R169 (d) Igor's words start it alone: --only and the route «только ...» for «gemini 4 cli» and "
           "«gemini 4 аргон»", repr(words))
+
+
+def suite_r195_agy_gemini4():
+    """R195 (2026-11-22). Igor: «У меня в agy появились новые модели, добавь их тоже и ко мне и в kit, что бы я мог их
+    вызывать по названия. Это gemini 4, argon, neon, carbon.» agy 1.5.14 measured free (no agent turn, its conversation
+    store unchanged): `agy models` lists gemini-4-neon-{low,medium,high,xhigh} and gemini-4-hydrogen-{low,medium,high,
+    xhigh} beside Argon; /effort: both top out at xhigh (max -> rc 1); gemini-4-carbon -> rc 1 «not recognized» on this
+    Google AI Pro account (agy's changelog: Carbon plans for the Orchestrator on Gemini Enterprise / ADC sign-ins).
+    Before R195 «только gemini 4 неон» / «... гидроген» / «... карбон» ran agy38flash (Gemini 3.8 Flash) in silence -
+    the unknown Cyrillic word fell away after the family word - and the Latin words were refused.
+    [fix] checks fail on the pre-R195 registry, [guard] checks pass on both:
+      (a) [fix] agy4neon / agy4hydrogen: kind agy, bare slug, efforts [low, medium, high, xhigh] as measured, enabled,
+          explicit_only (SUPERSEDED for agy4neon by R195 И-2 - Igor «Да, давай Neon добавил в Standart»: a standard-
+          panel voice, suite_r195_i2_neon_standard), ship (distribution not local), in the groups agy / gemini /
+          cli; agy4carbon the same shape but OFF (enabled false, efforts [high], the reason in _disabled_r195);
+      (b) [fix] by name each runs alone on its model at its ceiling: Neon xhigh, Hydrogen xhigh, Carbon high (an OFF
+          channel named directly still starts - agy refuses it in seconds where the account lacks the model);
+      (c) [fix] the spoken words start each alone, through --only and the route «только ...»: «gemini 4 neon»,
+          «gemini-4-neon», «gemini 4 неон», «джемини 4 неон», «neon», «неон» (and the Hydrogen / Carbon twins);
+      (d) [guard] no panel or group starts Hydrogen / Carbon: --panel cheap / standard, --only agy / gemini / cli
+          (R195 И-2: Neon is a standard-panel voice now - its panel checks live in suite_r195_i2_neon_standard);
+      (e) [guard] the Argon words still name the Argon voice alone («gemini 4 cli», «gemini 4 аргон», «аргон»).
+    """
+    import copy
+    import routing as rt
+    section("R195: Gemini 4 Neon / Hydrogen / Carbon through the agy CLI - by name only, at their measured ceilings")
+    reg = rt.load_registry(overlay=False)
+    ch = reg.get("channels") or {}
+    groups = reg.get("groups") or {}
+    want = {"agy4neon": ("gemini-4-neon", ["low", "medium", "high", "xhigh"], True, "xhigh"),
+            "agy4hydrogen": ("gemini-4-hydrogen", ["low", "medium", "high", "xhigh"], True, "xhigh"),
+            "agy4carbon": ("gemini-4-carbon", ["high"], False, "high")}
+    shape = {}
+    for n, (slug, eff, en, _top) in want.items():
+        c = ch.get(n) or {}
+        m = (c.get("models") or {}).get(slug) or {}
+        shape[n] = (c.get("kind") == "agy" and c.get("model") == slug and m.get("efforts") == eff
+                    and c.get("enabled") is en and bool(c.get("explicit_only")) is (n != "agy4neon")
+                    and c.get("distribution", "both") != "local"
+                    and all(n in ((groups.get(g) or {}).get("channels") or []) for g in ("agy", "gemini", "cli"))
+                    and (en or "not recognized" in str(c.get("_disabled_r195", ""))))
+    check(all(shape.values()),
+          "R195 (a) [fix] agy4neon / agy4hydrogen: agy, bare slug, efforts low..xhigh as measured, on (Neon in the standard panel "
+          "since R195 И-2, Hydrogen by name only), "
+          "ship, in agy / gemini / cli; agy4carbon the same shape but OFF with efforts [high] and its reason",
+          repr(shape))
+
+    def plan(**kw):
+        res = rt.resolve(copy.deepcopy(reg), tier="max", ready=lambda _n: True, **kw)
+        return res[0] if isinstance(res, tuple) else res
+
+    def on(**kw):
+        try:
+            return sorted(n for n, v in plan(**kw).items() if v.get("enabled"))
+        except Exception as exc:  # noqa: BLE001
+            return "RAISED %r" % exc
+
+    named = {}
+    for n, (slug, _eff, _en, top) in want.items():
+        try:
+            p = plan(only=[n])
+            pa = p.get(n) or {}
+            named[n] = (sorted(k for k, v in p.items() if v.get("enabled")), pa.get("model"), pa.get("effort"))
+        except Exception as exc:  # noqa: BLE001
+            named[n] = ("RAISED %r" % exc,)
+    check(all(named[n] == ([n], want[n][0], want[n][3]) for n in want),
+          "R195 (b) [fix] by name each runs alone at its ceiling: Neon xhigh, Hydrogen xhigh, Carbon (off, named) high",
+          repr(named))
+    words = {"agy4neon": ("gemini 4 neon", "gemini-4-neon", "gemini 4 неон", "джемини 4 неон", "neon", "неон"),
+             "agy4hydrogen": ("gemini 4 hydrogen", "gemini-4-hydrogen", "gemini 4 гидроген", "джемини 4 гидроген",
+                              "hydrogen", "гидроген"),
+             "agy4carbon": ("gemini 4 carbon", "gemini-4-carbon", "gemini 4 карбон", "джемини 4 карбон", "carbon",
+                            "карбон")}
+    bad = [(n, w, o, r) for n, ws in words.items() for w in ws
+           for o, r in [(on(only=[w]), on(route="только " + w))] if not (o == [n] and r == [n])]
+    check(not bad,
+          "R195 (c) [fix] the spoken words start each alone through --only and «только ...» (18 words; before R195 the "
+          "Cyrillic ones ran agy38flash in silence and the Latin ones were refused)", repr(bad[:4]))
+    three = set(want) - {"agy4neon"}  # R195 И-2: Neon joined the standard panel (suite_r195_i2_neon_standard)
+    runs = {"cheap": on(panel="cheap"), "standard": on(panel="standard")}
+    runs.update({g: on(only=[g]) for g in ("agy", "gemini", "cli")})
+    check(all(isinstance(v, list) and not (three & set(v)) for v in runs.values())
+          and isinstance(runs["standard"], list),  # R195 И-3: Argon's panel check is suite_r195_i3_one_gemini4
+          "R195 (d) [guard] no panel or group starts Hydrogen / Carbon (--panel cheap / standard, --only agy / gemini / cli); the "
+          "standard panel resolves (Argon's place in it: suite_r195_i3_one_gemini4)",
+          repr({k: (sorted(three & set(v)) if isinstance(v, list) else v) for k, v in runs.items()}))
+    argon = [(w, on(only=[w]), on(route="только " + w)) for w in ("gemini 4 cli", "gemini 4 аргон", "аргон")]
+    check(all(o == ["agy4argon"] and r == ["agy4argon"] for _w, o, r in argon),
+          "R195 (e) [guard] the Argon words still name the Argon voice alone", repr(argon))
+    cl = {}
+    for n in ("agy38flash", "agy4argon", "agy4neon", "agy4hydrogen"):
+        try:
+            pn = plan(only=[n]).get(n) or {}
+            cl[n] = (pn.get("effort"), [w for w in (pn.get("why") or []) if "has no" in str(w)])
+        except Exception:  # noqa: BLE001 - absent before R195
+            cl[n] = None
+    check(cl.get("agy38flash") == ("high", []) and cl.get("agy4argon") == ("high", [])
+          and all(cl.get(n) is None or cl.get(n) == ("xhigh", []) for n in ("agy4neon", "agy4hydrogen")),
+          "R195 (f) [guard] the max tier (agy_effort «max» = each model's own top rung) still runs Gemini 3.8 Flash and "
+          "Argon at high, the new ones at xhigh, and no agy plan carries a clamp NOTE", repr(cl))
+
+
+def suite_r195_meter_order():
+    """R195 (2026-11-22): the relay meter answered a request BEFORE it recorded the request's usage and cost, so a CLI
+    that exits on its last answer let call_relay_agent read the wire without them (R194 И-2 (e) went red once under
+    the full selftest's load: input_tokens 11 of 22). [fix] with a slow cost step (0.4 s) the spend of each request is
+    on the meter when the client has its answer - the old code answered first, so the client saw $0."""
+    import json as _json
+    import tempfile
+    import threading as _th
+    import time as _t
+    import urllib.request as _ur
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import orchestrate as o
+    section("R195: the relay meter records a request's usage and cost before it answers")
+
+    class Up(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.0"
+
+        def log_message(self, *a):
+            return
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for ch in ({"choices": [{"index": 0, "delta": {"role": "assistant", "content": "ok"}}]},
+                       {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                        "usage": {"prompt_tokens": 1000, "completion_tokens": 1000}}):
+                self.wfile.write(("data: %s\n\n" % _json.dumps(ch)).encode("utf-8"))
+            self.wfile.write(b"data: [DONE]\n\n")
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Up)
+    _th.Thread(target=srv.serve_forever, daemon=True).start()
+    seen = []
+
+    def fake_cli(brief, marker, outfile, model=None, effort=None, system=None, timeout=None, name=None,
+                 env_model=None, relay=None, **kw):
+        for _i in range(2):
+            req = _ur.Request(env_model["base_url"] + "/chat/completions", method="POST",
+                              data=_json.dumps({"model": env_model["model"], "stream": False,
+                                                "messages": [{"role": "user", "content": "hi"}]}).encode("utf-8"),
+                              headers={"Content-Type": "application/json", "Authorization": "Bearer " + relay["token"]})
+            _ur.urlopen(req, timeout=30).read()
+            seen.append(round(sum(((m.routes.get(relay["token"]) or {}).get("usd") or 0) for m in o._RELAY_METER), 6))
+        return {"channel": name, "ok": True, "text": "answer\n" + marker, "warnings": [], "notes": []}
+
+    saved = {k: getattr(o, k) for k in ("call_kimicli", "_relay_cost")}
+
+    def slow_cost(u, price):
+        _t.sleep(0.4)
+        return saved["_relay_cost"](u, price)
+
+    os.environ["R195_SUITE_RELAY"] = "r195-suite-dummy"
+    o.OAI_PROVIDERS["r195suite"] = {"url": "http://127.0.0.1:%d/v1/chat/completions" % srv.server_address[1],
+                                    "key_env": "R195_SUITE_RELAY", "label": "suite stand-in"}
+    try:
+        o.call_kimicli, o._relay_cost = fake_cli, slow_cost
+        rec = o.call_relay_agent("brief", "R195-MARK", os.path.join(tempfile.mkdtemp(prefix="r195-meter-"), "K.md"),
+                                 name="askimik3", model="kimi-k3", reasoning={"effort": "max"}, max_tokens=65536,
+                                 provider="r195suite", harness="kimi", timeout=60, price_per_m={"in": 1.0, "out": 2.0})
+    except Exception as exc:  # noqa: BLE001
+        rec = {"error": repr(exc)}
+    finally:
+        o.call_kimicli, o._relay_cost = saved["call_kimicli"], saved["_relay_cost"]
+        o.OAI_PROVIDERS.pop("r195suite", None)
+        os.environ.pop("R195_SUITE_RELAY", None)
+        srv.shutdown()
+    check(len(seen) == 2 and seen[0] > 0 and seen[1] > seen[0] and rec.get("input_tokens") == 2000,
+          "R195 (g) [fix] the relay meter records each request's usage and cost before the client has its answer (a "
+          "slow cost step: the spend is on the meter when the answer arrives; the record has both requests' tokens)",
+          "seen_usd=%s input_tokens=%s err=%s" % (seen, rec.get("input_tokens"), rec.get("error")))
+
+
+def suite_r195_i2_neon_standard():
+    """R195 И-2 (2026-11-22). Igor, to R195's offer: «Да, давай Neon добавил в Standart.» Gemini 4 Neon (agy4neon, agy
+    at xhigh) joins the STANDARD panel beside Gemini 4 Argon - not instead of it - here and in the kit; the cheap panel
+    and every cheap-default group stay as they were. Found on the way: «стандартная панель, не используй неон» was
+    REFUSED (rc 2, «would RUN agy4neon»): apply_route's _negation_guard ran before the step that disables a single-model
+    channel whose only model the route refused, so the words R195 gave Neon / Hydrogen / Carbon (model aliases) could
+    not drop them - only the channel id could.
+      (a) [fix] --panel standard runs agy4neon at xhigh beside agy38flash (agy4argon left the panel in R195 И-3);
+          --only agy --panel standard holds both; agy4neon is not explicit_only;
+      (b) [fix] its words drop it from the standard panel: «стандартная панель, не используй неон» / «... gemini 4
+          неон» / «... gemini 4 neon» / «стандартная панель без неон» plan the standard panel minus agy4neon, no raise;
+      (c) [guard] the cheap panel and the cheap-default groups (--only agy / gemini / cli) never run it; «только неон»
+          runs it alone; «дешёвая панель, включая неон» = the cheap panel + Neon;
+      (d) [guard] Hydrogen and Carbon stay by name only (no panel starts them); «стандартная панель, не используй
+          аргон» still drops the whole Argon voice.
+    """
+    import copy
+    import routing as rt
+    section("R195 И-2: Gemini 4 Neon in the standard panel; its words drop it")
+    reg = rt.load_registry(overlay=False)
+
+    def on(**kw):
+        try:
+            res = rt.resolve(copy.deepcopy(reg), tier="max", ready=lambda _n: True, **kw)
+            p = res[0] if isinstance(res, tuple) else res
+            return sorted(n for n, v in p.items() if v.get("enabled")), p
+        except Exception as exc:  # noqa: BLE001
+            return "RAISED %s" % str(exc)[:160], {}
+
+    std, pstd = on(panel="standard")
+    agy3, _p = on(only=["agy"], panel="standard")
+    ok_a = (isinstance(std, list) and {"agy4neon", "agy38flash"} <= set(std)
+            and (pstd.get("agy4neon") or {}).get("effort") == "xhigh"
+            and isinstance(agy3, list) and {"agy38flash", "agy4neon"} <= set(agy3)
+            and not ((reg.get("channels") or {}).get("agy4neon") or {}).get("explicit_only"))
+    check(ok_a, "R195 И-2 (a) [fix] --panel standard runs agy4neon at xhigh beside agy38flash; --only agy --panel standard "
+          "holds both; agy4neon not explicit_only",
+          repr((sorted(n for n in std if n.startswith("agy")) if isinstance(std, list) else std,
+                (pstd.get("agy4neon") or {}).get("effort"), agy3)))
+    want_b = sorted(set(std) - {"agy4neon"}) if isinstance(std, list) else None
+    drop = {}
+    for ph in ("стандартная панель, не используй неон", "стандартная панель, не используй gemini 4 неон",
+               "стандартная панель, не используй gemini 4 neon", "стандартная панель без неон"):
+        got, _p = on(route=ph)
+        drop[ph] = True if got == want_b else (got if isinstance(got, str) else sorted(set(got) ^ set(want_b or [])))
+    check(want_b is not None and all(v is True for v in drop.values()),
+          "R195 И-2 (b) [fix] its words drop it: «стандартная панель, не используй неон» (and «gemini 4 неон», «gemini 4 "
+          "neon», «без неон») plan the standard panel minus agy4neon - before, the route was refused", repr(drop))
+    cheap, _p = on(panel="cheap")
+    grp = {g: on(only=[g])[0] for g in ("agy", "gemini", "cli")}
+    alone, _p = on(route="только неон")
+    plus, _p = on(route="дешёвая панель, включая неон")
+    ok_c = (isinstance(cheap, list) and "agy4neon" not in cheap
+            and all(isinstance(v, list) and "agy4neon" not in v for v in grp.values())
+            and alone == ["agy4neon"] and isinstance(plus, list) and set(plus) == set(cheap) | {"agy4neon"})
+    check(ok_c, "R195 И-2 (c) [guard] the cheap panel and --only agy / gemini / cli (cheap default) never run Neon; "
+          "«только неон» runs it alone; «дешёвая панель, включая неон» = the cheap panel + Neon",
+          repr(({g: ("agy4neon" in v) if isinstance(v, list) else v for g, v in grp.items()}, alone,
+                sorted(set(plus) ^ (set(cheap) | {"agy4neon"})) if isinstance(plus, list) and isinstance(cheap, list)
+                else (plus, cheap))))
+    noargon, _p = on(route="стандартная панель, не используй аргон")
+    argon_voice = set(((reg.get("groups") or {}).get("argon") or {}).get("channels") or [])
+    ok_d = (isinstance(std, list) and not ({"agy4hydrogen", "agy4carbon"} & set(std))
+            and isinstance(noargon, list) and bool(argon_voice) and not (argon_voice & set(noargon)))
+    check(ok_d, "R195 И-2 (d) [guard] Hydrogen / Carbon stay by name only; «стандартная панель, не используй аргон» "
+          "drops the whole Argon voice",
+          repr((sorted({"agy4hydrogen", "agy4carbon"} & set(std)) if isinstance(std, list) else std,
+                sorted(argon_voice & set(noargon)) if isinstance(noargon, list) else noargon)))
+
+
+def suite_r190_i9_voice_words():
+    """R190 И-9 (2026-11-28): a model's words name its VOICE (GPT-6.1 Sol, Grok 4.6, Qwen 3.8 Max) + the Codex effort
+    word. Five kit worlds as R190 И-8's probe (runs/r190-asale-wokey-models/i8/kit_plans_i8.py): OR (only OpenRouter
+    ready), OR+relays, OR+wokey, subs (no relay key), all - plus `his`, where Codex defaults to 5.6 Sol at max.
+      (a) [fix] «only qwen 3.8 max» / «only qwen» / «only квен 3.8 max» / «only qwen3.8-max»: the Qwen Code CLI where it
+          is ready, else wokey, else OpenRouter; a paid copy says PAID
+      (b) [fix] «only gpt 6.1 sol» / «only chatgpt 6.1 sol» / «only gpt» / «only openai»: Codex where it is ready, else
+          the asale / wokey copy (PAID); with Codex at 5.6 Sol by default «only gpt 6.1 sol» pins 6.1 Sol on Codex
+      (c) [fix] «only grok 4.6» / «only грок 4.6» / «only xai 4.6»: Grok Build, else wokey (PAID); «add grok 4.6»
+          without Grok Build adds the wokey copy instead of stopping (R153 И-12)
+      (d) [guard] a channel's own name stays that channel, ready or not: «only qwen38max», «only codex», «only
+          grokbuild», «only codex 6.1 sol» (6.1 Sol pinned with the 5.6 default too)
+      (e) [guard] a brand word before another model of a member pins that model on its one channel («only gpt 5.6 sol»,
+          «only qwen 3.7 max», «only grok 4.7»); transport words and the R190 И-2 voices unchanged
+      (f) [fix] the effort word: «codex 5.6 sol xhigh», «codex xhigh», «кодекс 5.6 sol макс», «gpt 6.1 sol high» set
+          this run's Codex effort and say so; «ultra» runs max with the clamp's NOTE; after another channel's model the
+          plan says the word is read for Codex only
+      (g) [fix] the asked effort reaches the codex argv (`-c model_reasoning_effort=`)
+      (h) [fix] a negated voice word runs no transport of that model («standard panel without qwen» drops all three;
+          «without qwen 3.8 max» / «не используй gpt 6.1 sol» stop or run none of them)
+      (i) [fix] the registry: three names_voice entries name one-voice groups equal to their cascades, the other
+          members serve that model by default, the brand words are group words; a names_voice that names a group
+          without its channel is refused at load; [guard] `--set codex=6.1-sol` / `--set qwen38max=3.8 max` (R141)
+    """
+    section("R190 И-9: a model's words name its voice (GPT-6.1 Sol, Grok 4.6, Qwen 3.8 Max) + the Codex effort word")
+    import copy as _copy
+    import shutil as _sh
+    import tempfile as _tf
+    import routing as rt
+    import orchestrate as o
+    kit = rt.load_registry(overlay=False)
+    for c in kit["channels"].values():
+        if isinstance(c, dict) and c.get("distribution") == "local":
+            c["enabled"] = False
+    ch = kit["channels"]
+
+    def prov(n):
+        c = ch.get(n) or {}
+        return c.get("provider") if c.get("kind") == "oai" else None
+
+    def w_or(n):
+        return True if (ch.get(n) or {}).get("kind") == "openrouter" else "not here"
+
+    worlds = {"OR": w_or,
+              "OR+relays": lambda n: True if w_or(n) is True or prov(n) in ("asale", "wokey") else "not here",
+              "OR+wokey": lambda n: True if w_or(n) is True or prov(n) == "wokey" else "not here",
+              "subs": lambda n: "no relay key" if prov(n) in ("asale", "wokey") else True,
+              "all": lambda n: True}
+    his = _copy.deepcopy(kit)                         # the operator's Codex (R190 И-3): GPT-5.6 Sol at max
+    his["channels"]["codex"]["model"], his["channels"]["codex"]["effort"] = "gpt-5.6-sol", "max"
+
+    def run(ph, world="all", reg=None, **kw):
+        try:
+            return rt.resolve(_copy.deepcopy(reg or kit), route=ph, ready=worlds[world], tier="max", **kw), None
+        except Exception as e:                        # noqa: BLE001 - a stop, or anything the old tree raises
+            return None, "%s: %s" % (type(e).__name__, " ".join(str(e).split())[:90])
+
+    def on(p, among):
+        return [c for c in among if p[c]["enabled"]] if p else None
+
+    def says(p, c, words):
+        return bool(p) and words in " ".join(str(w) for w in p[c]["why"])
+
+    QW, GP, GR = ["qwen38maxcli", "wkqwen38max", "qwen38max"], ["codex", "asgpt61sol", "wkgpt61sol"], ["grokbuild",
+                                                                                                    "wkgrok46"]
+    want = {"OR": "qwen38max", "OR+relays": "wkqwen38max", "OR+wokey": "wkqwen38max", "subs": "qwen38maxcli",
+            "all": "qwen38maxcli"}
+    for ph in ("only qwen 3.8 max", "only qwen", "only квен 3.8 max", "only qwen3.8-max"):
+        res = {w: run(ph, w) for w in want}
+        got = {w: on(res[w][0], QW) or res[w][1] for w in want}
+        ok = (all(got[w] == [want[w]] for w in want) and says(res["OR"][0], "qwen38max", "PAID")
+              and says(res["OR+wokey"][0], "wkqwen38max", "PAID"))
+        check(ok, "[fix] (a) %r: the Qwen CLI where ready, else wokey, else OpenRouter (PAID)" % ph, "" if ok else str(got))
+    want = {"OR+relays": "asgpt61sol", "OR+wokey": "wkgpt61sol", "subs": "codex", "all": "codex"}
+    for ph in ("only gpt 6.1 sol", "only chatgpt 6.1 sol", "only gpt", "only openai"):
+        res = {w: run(ph, w) for w in want}
+        got = {w: on(res[w][0], GP) or res[w][1] for w in want}
+        ok = all(got[w] == [want[w]] for w in want) and says(res["OR+relays"][0], "asgpt61sol", "PAID")
+        check(ok, "[fix] (b) %r: Codex where ready, else the asale / wokey copy (PAID)" % ph, "" if ok else str(got))
+    p, err = run("only gpt 6.1 sol", "all", his)
+    check(bool(p) and on(p, GP) == ["codex"] and p["codex"]["model"] == "gpt-6.1-sol",
+          "[guard] (b) «only gpt 6.1 sol» with Codex at 5.6 Sol by default pins 6.1 Sol on Codex",
+          err or str(p and p["codex"]["model"]))
+    want = {"OR+relays": "wkgrok46", "OR+wokey": "wkgrok46", "subs": "grokbuild", "all": "grokbuild"}
+    for ph in ("only grok 4.6", "only грок 4.6", "only xai 4.6"):
+        res = {w: run(ph, w) for w in want}
+        got = {w: on(res[w][0], GR) or res[w][1] for w in want}
+        ok = (all(got[w] == [want[w]] for w in want) and says(res["OR+wokey"][0], "wkgrok46", "PAID")
+              and res["subs"][0]["grokbuild"]["model"] == "grok-4.6")
+        check(ok, "[fix] (c) %r: Grok Build where ready, else wokey (PAID)" % ph, "" if ok else str(got))
+    p, err = run("add grok 4.6", "OR+wokey")
+    check(bool(p) and on(p, GR) == ["wkgrok46"], "[fix] (c) «add grok 4.6» without Grok Build adds the wokey copy "
+          "(it stopped, R153 И-12)", err or str(on(p, GR)))
+    for ph, c, m in (("only qwen38max", "qwen38max", None), ("only codex", "codex", None),
+                     ("only grokbuild", "grokbuild", None), ("only codex 6.1 sol", "codex", "gpt-6.1-sol")):
+        rows = []
+        for w in ("OR+relays", "all"):
+            for reg in (kit, his):
+                p, err = run(ph, w, reg)
+                rows.append(bool(p) and [x for x in QW + GP + GR if p[x]["enabled"]] == [c]
+                            and (m is None or p[c]["model"] == m))
+        check(all(rows), "[guard] (d) %r runs %s alone%s, ready or not" % (ph, c, " at " + m if m else ""), str(rows))
+    for ph, c, m, w in (("only gpt 5.6 sol", "codex", "gpt-5.6-sol", "OR+relays"),
+                        ("only qwen 3.7 max", "qwen38max", "qwen/qwen3.7-max", "subs"),
+                        ("only grok 4.7", "grokbuild", "grok-4.7", "OR+wokey")):
+        p, err = run(ph, w)
+        ok = bool(p) and [x for x in QW + GP + GR if p[x]["enabled"]] == [c] and p[c]["model"] == m
+        check(ok, "[guard] (e) %r pins %s on %s alone (%s world)" % (ph, m, c, w), err or "")
+    idx = dict(rt.alias_index(kit))
+    for al in ("or mimo flash", "грок через openrouter", "mimo flash cli", "oc spark 1.2 go", "3.8 flash api"):
+        ent = idx.get(al)
+        p, err = run("only " + al, "all")
+        ok = bool(ent) and ent[0] == "model" and bool(p) and [c for c, s in p.items() if s["enabled"]] == [ent[1]]
+        check(ok, "[guard] (e) the transport word %r still runs its own channel alone" % al, err or str(ent))
+    for ph, w, c in (("only glm 5.3", "OR+wokey", "wkglm53"), ("only glm 5.3", "OR", "orglm53"),
+                     ("only gemini 4 argon", "subs", "agy4argon"), ("only gemini 4 argon", "OR+wokey", "wkgemini4argon")):
+        p, err = run(ph, w)
+        check(bool(p) and c in [x for x, s in p.items() if s["enabled"]],
+              "[guard] (e) %r in %s still runs %s (R190 И-2)" % (ph, w, c), err or "")
+    p, err = run("only codex 5.6 sol xhigh", "all", his)
+    check(bool(p) and p["codex"]["effort"] == "xhigh" and says(p, "codex", "asked for this run"),
+          "[fix] (f) «only codex 5.6 sol xhigh» runs Codex at xhigh in this run (default max) and says so",
+          err or str(p and p["codex"]["effort"]))
+    for ph, eff, reg in (("only codex xhigh", "xhigh", his), ("only кодекс 5.6 sol макс", "max", kit),
+                         ("only gpt 6.1 sol high", "high", his)):
+        p, err = run(ph, "all", reg)
+        check(bool(p) and p["codex"]["enabled"] and p["codex"]["effort"] == eff,
+              "[fix] (f) %r runs Codex at %s" % (ph, eff), err or str(p and p["codex"]["effort"]))
+    p, err = run("only codex 6.1 sol ultra", "all")
+    check(bool(p) and p["codex"]["effort"] == "max" and says(p, "codex", "'ultra'"),
+          "[fix] (f) «ultra» (no rung in the codex ladders) runs max with the clamp's NOTE", err or "")
+    p, err = run("only grok 4.7 high", "all")
+    check(says(p, "grokbuild", "read for Codex only"),
+          "[fix] (f) an effort word after another channel's model is not silent (read for Codex only)", err or "")
+    seen, real_run, real_bin = {}, o._run, o.codex_bin
+    tmpd = _tf.mkdtemp(prefix="r190i9-")
+
+    def _fake_run(cmd, *a, **k):
+        seen["cmd"] = " ".join(str(x) for x in cmd)
+        raise FileNotFoundError(cmd[0])
+    try:
+        o._run, o.codex_bin = _fake_run, (lambda: "codex")
+        p, err = run("only codex 5.6 sol xhigh", "all", his)
+        if p:
+            o.call_codex("brief", "MARK", tmpd, os.path.join(tmpd, "codex.md"), model=p["codex"]["model"],
+                         effort=p["codex"]["effort"])
+    except Exception as e:                            # noqa: BLE001 - reported below
+        err = "%s: %s" % (type(e).__name__, e)
+    finally:
+        o._run, o.codex_bin = real_run, real_bin
+        _sh.rmtree(tmpd, ignore_errors=True)
+    cmd = seen.get("cmd") or ""
+    check('model_reasoning_effort="xhigh"' in cmd and "gpt-5.6-sol" in cmd,
+          "[fix] (g) the asked effort reaches the codex argv (-c model_reasoning_effort)", err or cmd[-120:])
+    p, err = run("standard panel without qwen", "all")
+    check(bool(p) and on(p, QW) == [], "[fix] (h) «standard panel without qwen» drops every Qwen 3.8 Max transport",
+          err or str(on(p, QW)))
+    for ph, among, mw in (("standard panel without qwen 3.8 max", QW, "3.8-max"),
+                          ("стандартная панель, не используй gpt 6.1 sol", GP, "6.1-sol")):
+        for w in ("subs", "OR+relays"):
+            p, err = run(ph, w)
+            hit = [c for c in among if p and p[c]["enabled"] and mw in str(p[c]["model"])]
+            check(not hit, "[fix] (h) %r (%s) runs no transport of that model (a stop is allowed)" % (ph, w), str(hit))
+    ovg = rt.one_voice_groups(kit)
+    for cname, mname, g in (("codex", "gpt-6.1-sol", "gpt"), ("grokbuild", "grok-4.6", "grok46"),
+                            ("qwen38max", "qwen/qwen3.8-max", "qwen")):
+        mv = ((ch.get(cname) or {}).get("models") or {}).get(mname) or {}
+        members = ovg.get(g) or []
+        others = all(rt._same_model(str(ch[c].get("model")), mname) for c in members if c != cname)
+        check(mv.get("names_voice") == g and cname in members and others,
+              "[fix] (i) %s %s names the voice %r: a one-voice group = its cascade, the other members serve it"
+              % (cname, mname, g), str(members))
+    own = set(str(a).lower() for c in ("codex", "qwen38max") for a in ch[c].get("aliases") or [])
+    moved = {"gpt", "гпт", "chatgpt", "чатгпт", "openai", "опенай", "qwen", "квен", "alibaba", "алибаба", "3.8max"}
+    check(not (moved & own), "[fix] (i) the brand words are group words, no longer aliases of codex / qwen38max",
+          str(sorted(moved & own)))
+    bad = _copy.deepcopy(kit)
+    bad["channels"]["codex"]["models"]["gpt-5.6-sol"]["names_voice"] = "qwen"
+    try:
+        rt._check_alias_collisions(bad)
+        refused = False
+    except rt.RouteError:
+        refused = True
+    check(refused, "[fix] (i) a names_voice naming a group that does not hold its channel is refused at load")
+    for spec, c, m in (("codex=6.1-sol", "codex", "gpt-6.1-sol"), ("qwen38max=3.8 max", "qwen38max",
+                                                                    "qwen/qwen3.8-max")):
+        try:
+            p = rt.resolve(_copy.deepcopy(kit), only=[c], sets=[spec], ready=worlds["all"], tier="max")
+            got = p[c]["model"]
+        except Exception as e:                        # noqa: BLE001
+            got = "%s: %s" % (type(e).__name__, e)
+        check(got == m, "[guard] (i) --set %s still resolves the model alias (R141)" % spec, str(got))
+
+
+def suite_r193_i3_stop_from_outside():
+    """R193 И-3 (2026-11-27): a round stopped FROM OUTSIDE (no code of a killed harness runs), the machine's round
+    index, the never-read answer in .never-read/ from its first byte. Real processes in (a)-(c), ~10 s.
+      (a) [fix] _reap_round stops a registered CLI process that outlived its killed harness, never one whose recorded
+          creation time differs (a reused pid), and marks the round file + progress.json + PROGRESS.md stopped
+      (b) [fix] the guard, started through `--guard-launch` as a round starts it, survives its intermediate, wakes
+          when the harness dies ALONE (no tree kill - the orphan case measured on Windows) and stops the orphan
+      (c) [fix] `--rounds` lists a running round with its folder and reaps a dead round nobody reaped
+      (d) [fix] the opencode sessions of the round are found by the round id in their title (not by folder or time
+          alone - every harness session shares one neutral cwd) and interrupted; another round's session and an
+          older one are left alone; the round id exists only while the index is on
+      (e) [fix] a never_read channel's answer path is inside .never-read/, hidden and ignored BEFORE the first byte;
+          another channel's stays at the top
+      (f) [fix] _hide_never_read packs a never-read `.fetches` FOLDER (top level - R196's K101 shape - and inside
+          .never-read/) and gzips the plain answer written there; no plain word remains; a second call changes nothing
+      (g) [fix] HANDOFF's inventory finds the answer in .never-read/ (not «claimed but absent»); the ask printer does
+          not print its path
+    """
+    section("R193 И-3: a round stopped from outside (the guard), the round index (--rounds), never-read from byte 1")
+    import orchestrate as o
+    import gzip as _gz
+    import inspect as _insp
+    import json as _js
+    import sqlite3 as _sq
+    import tarfile as _tf
+    import time
+    orch = str(HERE / "orchestrate.py")
+    keep_env = {k: os.environ.get(k) for k in ("MODEL_ORCH_ROUNDS", "XDG_DATA_HOME")}
+    world = tempfile.mkdtemp(prefix="r193i3-")
+    rdir = os.path.join(world, "rounds")
+    os.makedirs(rdir, exist_ok=True)
+    os.environ["MODEL_ORCH_ROUNDS"] = rdir
+    os.environ["XDG_DATA_HOME"] = os.path.join(world, "xdg")
+    ctime = getattr(o, "_proc_ctime", lambda p: None)
+    PJ, PM = getattr(o, "PROGRESS_JSON", "progress.json"), getattr(o, "PROGRESS_MD", "PROGRESS.md")
+    procs = []
+
+    def sleeper(sec=120):
+        p = subprocess.Popen([PY, "-c", "import time; time.sleep(%d)" % sec], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        procs.append(p)
+        return p
+
+    def dead_pid():
+        p = subprocess.Popen([PY, "-c", "pass"])
+        p.wait()
+        return p.pid
+
+    def entry(name, hpid, children, **kw):
+        e = {"run_id": name, "out": os.path.join(world, name), "pid": hpid, "pid_ctime": ctime(hpid),
+             "started": time.time() - 5, "cwd": world, "panel": "cheap", "channels": ["x"], "never_read": [],
+             "oc_bin": None, "state": "running", "ended": None, "reaped": None, "guard_pid": None,
+             "children": children}
+        e.update(kw)
+        os.makedirs(e["out"], exist_ok=True)
+        p = os.path.join(rdir, name + ".json")
+        Path(p).write_text(_js.dumps(e), encoding="utf-8")
+        return p
+
+    def load(p):
+        try:
+            return _js.loads(Path(p).read_text(encoding="utf-8"))
+        except Exception:                                    # noqa: BLE001
+            return {}
+
+    def gone(p, s=10):
+        try:
+            p.wait(timeout=s)
+        except subprocess.TimeoutExpired:
+            pass
+        return p.poll() is not None
+
+    try:
+        # (a)
+        reap = getattr(o, "_reap_round", None)
+        c1, c2 = sleeper(), sleeper()
+        pa = entry("ra", dead_pid(), [{"pid": c1.pid, "ctime": ctime(c1.pid), "label": "codex"},
+                                      {"pid": c2.pid, "ctime": (ctime(c2.pid) or 0) + 1, "label": "agy"}])
+        Path(world, "ra", PJ).write_text(_js.dumps({"state": "running", "rows": [{"name": "x", "state": "running"}]}),
+                                         encoding="utf-8")
+        Path(world, "ra", PM).write_text("# progress\n", encoding="utf-8")
+        lines_a = None
+        try:
+            lines_a = reap(pa, by="guard") if reap else None
+        except Exception as exc:                             # noqa: BLE001
+            lines_a = repr(exc)
+        ea, pj = load(pa), load(os.path.join(world, "ra", PJ))
+        check(reap is not None and gone(c1) and c2.poll() is None and ea.get("state") == "stopped"
+              and (ea.get("reaped") or {}).get("by") == "guard" and pj.get("state") == "stopped"
+              and (pj.get("rows") or [{}])[0].get("state") == "failed"
+              and "STOPPED FROM OUTSIDE" in Path(world, "ra", PM).read_text(encoding="utf-8"),
+              "R193 И-3 (a) [fix] a killed round's registered CLI process is stopped, a pid with another creation "
+              "time is not, the round file + progress say stopped",
+              repr({"lines": lines_a, "c1": c1.poll(), "c2": c2.poll(), "state": ea.get("state"), "pj": pj}))
+
+        # (b)
+        h, c3 = sleeper(90), sleeper()
+        pb = entry("rb", h.pid, [{"pid": c3.pid, "ctime": ctime(c3.pid), "label": "kimi"}])
+        try:
+            rb = subprocess.run([PY, orch, "--guard-launch", pb], capture_output=True, text=True, timeout=90)
+            rc_b = rb.returncode
+        except Exception as exc:                             # noqa: BLE001
+            rc_b = repr(exc)
+        gfile = pb[:-5] + ".guard"
+        gpid = Path(gfile).read_text(encoding="ascii").strip() if os.path.isfile(gfile) else None
+        h.kill()                                             # the harness dies ALONE - its child is an orphan now
+        h.wait()
+        orphan_stopped, eb, deadline = gone(c3, 30), {}, time.time() + 30
+        while time.time() < deadline:
+            eb = load(pb)
+            if eb.get("state") == "stopped" and (eb.get("reaped") or {}).get("lines") != ["(reaping)"]:
+                break
+            time.sleep(0.25)
+        check(rc_b == 0 and bool(gpid) and orphan_stopped and eb.get("state") == "stopped"
+              and (eb.get("reaped") or {}).get("by") == "guard",
+              "R193 И-3 (b) [fix] the guard (via --guard-launch) wakes when the harness dies alone and stops its "
+              "orphaned CLI process",
+              repr({"rc": rc_b, "guard": gpid, "orphan_stopped": orphan_stopped, "entry": {
+                  k: eb.get(k) for k in ("state", "reaped")}}))
+
+        # (c)
+        h2 = sleeper(90)
+        entry("rc_run", h2.pid, [])
+        pdead = entry("rc_dead", dead_pid(), [])
+        try:
+            r = subprocess.run([PY, orch, "--rounds"], capture_output=True, text=True, timeout=120, encoding="utf-8",
+                               errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            out_c, rc_c = r.stdout, r.returncode
+        except Exception as exc:                             # noqa: BLE001
+            out_c, rc_c = repr(exc), None
+        ed = load(pdead)
+        check(rc_c == 0 and "RUNNING  rc_run" in out_c and os.path.join(world, "rc_run") in out_c
+              and ed.get("state") == "stopped" and (ed.get("reaped") or {}).get("by") == "--rounds",
+              "R193 И-3 (c) [fix] --rounds lists a running round with its folder and reaps a dead one nobody reaped",
+              repr({"rc": rc_c, "out": out_c[-600:], "dead": {k: ed.get(k) for k in ("state", "reaped")}}))
+
+        # (d)
+        db = os.path.join(world, "xdg", "opencode", "opencode.db")
+        os.makedirs(os.path.dirname(db), exist_ok=True)
+        con = _sq.connect(db)
+        now_ms = int(time.time() * 1000)
+        con.execute("CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, title TEXT, directory TEXT, "
+                    "time_created INTEGER, time_idle INTEGER)")
+        con.executemany("INSERT INTO session_v2 VALUES (?,?,?,?,?,?)", [
+            ("ses_mine1", None, "second-opinion:ocx:RIDX", "n", now_ms, None),
+            ("ses_kid1", "ses_mine1", "sub", "n", now_ms, None),
+            ("ses_other", None, "second-opinion:ocy:RIDY", "n", now_ms, None),
+            ("ses_old", None, "second-opinion:ocz:RIDX", "n", now_ms - 3600 * 1000, None)])
+        con.commit()
+        con.close()
+        calls = []
+        real_run = subprocess.run
+
+        def fake_run(cmd, *aa, **kk):
+            if isinstance(cmd, list) and cmd[:1] == ["fake-opencode"]:
+                calls.append(list(cmd[1:]))
+                sid = cmd[-1].split("=", 1)[-1]
+                c = _sq.connect(db)
+                c.execute("UPDATE session_v2 SET time_idle = ? WHERE id = ?", (now_ms, sid))
+                c.commit()
+                c.close()
+                return subprocess.CompletedProcess(cmd, 0, '{"interrupted": true}', "")
+            return real_run(cmd, *aa, **kk)
+
+        f_oc, lines_d = getattr(o, "_reap_oc_sessions", None), None
+        o.subprocess.run = fake_run
+        try:
+            lines_d = f_oc("RIDX", time.time() - 60, "fake-opencode") if f_oc else None
+        except Exception as exc:                             # noqa: BLE001
+            lines_d = repr(exc)
+        finally:
+            o.subprocess.run = real_run
+        hit = sorted(c[-1] for c in calls)
+        rid_on = o._live_run_id() if hasattr(o, "_live_run_id") else None
+        os.environ["MODEL_ORCH_ROUNDS"] = "off"
+        rid_off = o._live_run_id() if hasattr(o, "_live_run_id") else "absent"
+        os.environ["MODEL_ORCH_ROUNDS"] = rdir
+        src_oc = _insp.getsource(o.call_opencode)
+        check(f_oc is not None and hit == ["sessionID=ses_kid1", "sessionID=ses_mine1"]
+              and isinstance(lines_d, list) and "interrupted" in " ".join(lines_d) and bool(rid_on)
+              and rid_off is None and "_live_run_id()" in src_oc,
+              "R193 И-3 (d) [fix] the round's opencode sessions are found by the round id in their title and "
+              "interrupted; another round's and an older one are not; the id exists only with the index on",
+              repr({"calls": calls, "lines": lines_d, "rid_on": rid_on, "rid_off": rid_off}))
+
+        # (e)
+        reg = {"channels": {"nvnemotron3ultra": {"never_read": True}, "qwen38maxcli": {}}}
+        oute = os.path.join(world, "re")
+        os.makedirs(oute)
+        f_ap = getattr(o, "_channel_answer_path", None)
+        pn = f_ap(oute, "nvnemotron3ultra", reg) if f_ap else ""
+        pq = f_ap(oute, "qwen38maxcli", reg) if f_ap else ""
+        hd = os.path.join(oute, ".never-read")
+        hidden = True
+        if os.name == "nt" and os.path.isdir(hd):
+            import ctypes
+            hidden = bool(ctypes.windll.kernel32.GetFileAttributesW(hd) & 0x2)
+        ign = [Path(oute, x).read_text(encoding="utf-8") if Path(oute, x).is_file() else "" for x in
+               (".ignore", ".rgignore")]
+        check(bool(f_ap) and os.path.dirname(pn) == hd and os.path.basename(pn) == "NVNEMOTRON3ULTRA.md"
+              and not os.path.exists(pn) and os.path.isdir(hd) and hidden
+              and all("/.never-read/" in x.split() for x in ign) and pq == os.path.join(oute, "QWEN38MAXCLI.md"),
+              "R193 И-3 (e) [fix] a never_read answer's path is in .never-read/ (hidden, ignored) before its first "
+              "byte; another answer stays at the top",
+              repr({"never": pn, "other": pq, "hidden": hidden, "ign": ign}))
+
+        # (f)
+        word = "NEMO-NEVER-READ-WORD-I3"
+        outf = os.path.join(world, "rf")
+        os.makedirs(os.path.join(outf, "nvnemotron3ultra.fetches"))
+        Path(outf, "nvnemotron3ultra.fetches", "page1.html").write_text(word * 20, encoding="utf-8")
+        hf = os.path.join(outf, ".never-read")
+        os.makedirs(os.path.join(hf, "nvnemotron3ultra.v2.fetches"))
+        Path(hf, "nvnemotron3ultra.v2.fetches", "p.html").write_text(word * 20, encoding="utf-8")
+        Path(hf, "NVNEMOTRON3ULTRA.md").write_text(word * 50, encoding="utf-8")
+        Path(outf, "QWEN38MAXCLI.md").write_text("qwen answer", encoding="utf-8")
+        res = {"nvnemotron3ultra": {"never_read": True}, "qwen38maxcli": {}}
+        moved_f = o._hide_never_read(outf, res)
+        again = o._hide_never_read(outf, res)
+        plain = []
+        for root, dirs, fs in os.walk(outf):
+            for fn in fs:
+                if word.encode() in Path(root, fn).read_bytes():
+                    plain.append(fn)
+        inside = sorted(os.listdir(hf)) if os.path.isdir(hf) else []
+        back = ""
+        try:
+            with _tf.open(os.path.join(hf, "nvnemotron3ultra.fetches.tar.gz")) as tf:
+                back = tf.extractfile("nvnemotron3ultra.fetches/page1.html").read().decode("utf-8")
+        except Exception as exc:                             # noqa: BLE001
+            back = repr(exc)
+        md_back = ""
+        try:
+            md_back = _gz.open(os.path.join(hf, "NVNEMOTRON3ULTRA.md.gz")).read().decode("utf-8")
+        except Exception as exc:                             # noqa: BLE001
+            md_back = repr(exc)
+        check(not plain and not os.path.exists(os.path.join(outf, "nvnemotron3ultra.fetches")) and again == []
+              and back == word * 20 and md_back == word * 50 and "QWEN38MAXCLI.md" in os.listdir(outf)
+              and "nvnemotron3ultra.v2.fetches.tar.gz" in inside,
+              "R193 И-3 (f) [fix] a never-read .fetches FOLDER (top level and in .never-read/) is packed, the plain "
+              "answer in .never-read/ gzipped, no plain word left, reversible, a second call changes nothing",
+              repr({"moved": moved_f, "again": again, "plain": plain, "inside": inside, "top": os.listdir(outf)}))
+
+        # (g)
+        outg = os.path.join(world, "rg")
+        os.makedirs(os.path.join(outg, ".never-read"))
+        Path(outg, ".never-read", "NVNEMOTRON3ULTRA.md").write_text("x", encoding="utf-8")
+        Path(outg, "QWEN38MAXCLI.md").write_text("y", encoding="utf-8")
+        f_af, f_od = getattr(o, "_answer_files", None), getattr(o, "_answer_on_disk", None)
+        names_g = [fn for fn, _p in f_af(outg)] if f_af else []
+        src_ask = _insp.getsource(o._print_ask_answers) if hasattr(o, "_print_ask_answers") else ""
+        src_ho = _insp.getsource(o.write_handoff) if hasattr(o, "write_handoff") else ""
+        check(bool(f_af and f_od) and names_g == ["QWEN38MAXCLI.md", "NVNEMOTRON3ULTRA.md"]
+              and f_od(outg, "NVNEMOTRON3ULTRA.md") and not f_od(outg, "MISSING.md")
+              and "its file: %s" not in src_ask and "_answer_files(outdir)" in src_ho
+              and "_answer_on_disk(outdir" in src_ho,
+              "R193 И-3 (g) [fix] HANDOFF's inventory reads .never-read/ too (no «claimed but absent»); the ask "
+              "printer does not print a never-read answer's path",
+              repr({"names": names_g}))
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                try:
+                    p.kill()
+                    p.wait(timeout=10)
+                except Exception:                            # noqa: BLE001
+                    pass
+        for k, v in keep_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        if hasattr(o, "_LIVE"):
+            o._LIVE["run_id"] = None
+        shutil.rmtree(world, ignore_errors=True)
+
+
+def suite_r197_i2_kimi_direct_opus_cc():
+    """R197 И-2 (2026-11-27) - the operator: «Kimi K3 - пусть у меня работает через прямой api» and «opus 4.7 - если
+    есть подписка, то пусть работает в приоритете чеерз подписку запуская сам claude code cli, а если нету, то уже
+    opencode cli»:
+      (a) [fix] a `moonshot` provider (api.moonshot.ai, MOONSHOT_API_KEY) that the relay meter serves to an agent;
+      (b) [fix] mskimik3 - Kimi K3 on it, `local`, first in the Kimi K3 cascade and group, priced $3 / $15 / $0.30;
+      (c) [fix] the meter prices cache hits at `price_per_m.cached` (both usage spellings);
+      (d) [fix] _claudecli_login_problem reads `claude auth status`: a subscription login passes, a key / helper /
+          third party / signed-out status is NotOffered, an unreadable status never vetoes;
+      (e) [fix] «opus 4.7» = one voice [cclopus47, wkopus47]: Claude Code on a subscription, else the opencode voice;
+          without both (the kit) the plan says why and nothing runs; `--only cclopus47` never falls to wokey;
+      (f) [fix] call_claudecli gives the child CLAUDE_CODE_EFFORT_LEVEL = the channel's effort (the variable outranks
+          --effort) and still scrubs the API-key variables;
+      (g) [fix] the registry: cclopus47 named-only, no run-time `fallback` and no CLI fallback model; cclopus46 no
+          longer answers to «opus 4.7»; the standard panel's Kimi voice is mskimik3 where it can run.
+    [fix] checks fail on the code before R197 И-2 (runs/r197-kimi-direct-opus-cc/i2/nc_r197i2.py)."""
+    import copy
+    import json as _js
+    import sys
+    import tempfile as _tf
+    import os as _os
+    import orchestrate as o
+    import routing as rt
+    section("R197 И-2: Kimi K3 on the Moonshot API, Opus 4.7 subscription-first through Claude Code")
+    src = _js.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(rt.__file__)), "channels.json"),
+                        encoding="utf-8"))
+    sch = src.get("channels") or {}
+    NO = getattr(rt, "NotOffered", None) or type("NotOffered", (str,), {})
+
+    # (a) the provider and the relay-agent path
+    prov = (getattr(o, "OAI_PROVIDERS", {}) or {}).get("moonshot") or {}
+    a1 = (str(prov.get("url") or "").endswith("/v1/chat/completions") and "moonshot" in str(prov.get("url"))
+          and prov.get("key_env") == "MOONSHOT_API_KEY" and "moonshot" in tuple(getattr(o, "RELAY_AGENT_PROVIDERS", ())))
+    reg_a = copy.deepcopy(rt.load_registry())
+    reg_a.setdefault("channels", {})["mskimik3"] = dict(copy.deepcopy(sch.get("mskimik3") or {"kind": "oai",
+                                                                                            "provider": "moonshot"}),
+                                                        agent_harness="kimi")   # the operator's settings
+    saved_kp = getattr(o, "_kimi_agent_problem", None)
+    o._kimi_agent_problem = lambda: None
+    try:
+        pa = o._relay_agent_plan("mskimik3", reg=reg_a)
+    finally:
+        o._kimi_agent_problem = saved_kp
+    a2 = bool(pa.get("run")) and pa.get("harness") == "kimi"
+    check(a1 and a2, "R197 И-2 (a) [fix] a `moonshot` provider (api.moonshot.ai, MOONSHOT_API_KEY) the relay meter "
+          "serves to a Kimi Code CLI agent",
+          "provider %s, plan run=%s harness=%s" % (bool(a1), pa.get("run"), pa.get("harness")))
+
+    # (b) the channel and its place in the Kimi K3 voice
+    m = sch.get("mskimik3") or {}
+    pr = m.get("price_per_m") or {}
+    kim = [g for g in src.get("_cascade_groups") or [] if isinstance(g, list) and "askimik3" in g]
+    b1 = (m.get("kind") == "oai" and m.get("provider") == "moonshot" and m.get("agent_harness") == "opencode"
+          and m.get("distribution") == "local" and m.get("model") == "kimi-k3"   # ON here, OFF in the kit
+          and (m.get("reasoning") or {}).get("effort") == "max" and m.get("context_window") == 1048576
+          and (pr.get("in"), pr.get("out"), pr.get("cached")) == (3.0, 15.0, 0.3))
+    b2 = (len(kim) == 1 and kim[0][:2] == ["kimik3free", "mskimik3"]
+          and ((src.get("groups") or {}).get("kimi") or {}).get("channels", [None])[:2] == ["kimik3free", "mskimik3"])
+    check(b1 and b2, "R197 И-2 (b) [fix] mskimik3 = Kimi K3 on the Moonshot API at max, `local`, right after the free "
+          "voice in the Kimi K3 cascade and group, priced $3 / $15 / $0.30 cached", "channel %s, order %s" % (b1, b2))
+
+    # (c) cache hits priced at the cached rate
+    price = {"in": 3.0, "out": 15.0, "cached": 0.3}
+    c1 = o._relay_cost({"prompt_tokens": 1000000, "completion_tokens": 0, "cached_tokens": 900000}, price)
+    c2 = o._relay_cost({"prompt_tokens": 1000000, "completion_tokens": 0,
+                        "prompt_tokens_details": {"cached_tokens": 900000}}, price)
+    c3 = o._relay_cost({"prompt_tokens": 1000000, "completion_tokens": 0}, price)
+    c4 = o._relay_cost({"prompt_tokens": 1000000, "completion_tokens": 0, "cached_tokens": 900000},
+                       {"in": 3.0, "out": 15.0})
+    ok_c = all(v is not None for v in (c1, c2, c3, c4)) and abs(c1 - 0.57) < 1e-9 and abs(c2 - 0.57) < 1e-9 \
+        and abs(c3 - 3.0) < 1e-9 and abs(c4 - 3.0) < 1e-9
+    check(ok_c, "R197 И-2 (c) [fix] the relay meter prices cache hits at price_per_m.cached (Moonshot sends no cost)",
+          "costs %s / %s / %s / %s (want 0.57 / 0.57 / 3.0 / 3.0)" % (c1, c2, c3, c4))
+
+    # (d) the subscription gate
+    worlds = [({"loggedIn": True, "authMethod": "claude.ai"}, None),
+              ({"loggedIn": True, "authMethod": "oauth_token"}, None),
+              ({"loggedIn": True, "authMethod": "api_key"}, "API key"),
+              ({"loggedIn": True, "authMethod": "api_key_helper"}, "helper"),
+              ({"loggedIn": True, "authMethod": "third_party"}, "third-party"),
+              ({"loggedIn": False, "authMethod": "none"}, "not signed in"),
+              ("`claude auth status --json` could not be read here (TimeoutExpired)", None),
+              ({"something": "else"}, None)]
+    got_d, ready_d = [], []
+    fn = getattr(o, "_claudecli_login_problem", None)
+    saved = (getattr(o, "_claudecli_auth_status", None), o.claudecli_bin)
+    o.claudecli_bin = lambda: sys.executable
+    try:
+        for st, want in worlds:
+            o._claudecli_auth_status = (lambda b, _st=st: _st)
+            v = fn({"kind": "claudecli", "model": "claude-opus-4-7"}) if fn else None
+            got_d.append((want is None and v is None) or (want is not None and isinstance(v, NO) and want in v))
+            if isinstance(st, dict) and st.get("authMethod") in ("claude.ai", "api_key"):
+                r = o._channel_key_ready({"kind": "claudecli"})
+                ready_d.append(r is (st["authMethod"] == "claude.ai"))
+                if st["authMethod"] == "api_key":
+                    why = o._not_ready_reason({"kind": "claudecli"})
+                    ready_d.append(isinstance(why, NO) and "API key" in why)
+    finally:
+        o._claudecli_auth_status, o.claudecli_bin = saved
+    check(fn is not None and all(got_d) and len(ready_d) == 3 and all(ready_d),
+          "R197 И-2 (d) [fix] a Claude Code voice starts only on a claude.ai subscription login (`claude auth status`); "
+          "an unreadable status never vetoes", "worlds %s, ready/reason %s" % (got_d, ready_d))
+
+    # (e) the one voice «opus 4.7»
+    def plan_run(reg, sub, **kw):
+        def ready(c):
+            if c in ("cclopus47", "cclopus46") and not sub:
+                return NO("Claude Code here is signed in with an Anthropic API key, not a Claude subscription")
+            return True
+        try:
+            p = rt.resolve(reg, ready=ready, **kw)
+        except rt.RouteError as e:
+            return "RouteError: " + str(e)
+        ch = p.get("channels") if isinstance(p.get("channels"), dict) else p
+        return sorted(c for c, v in ch.items() if isinstance(v, dict) and v.get("enabled"))
+
+    base = copy.deepcopy(rt.load_registry())
+    his = copy.deepcopy(base)
+    his["channels"]["wkopus47"] = {"kind": "opencode", "enabled": True, "explicit_only": True, "panel": "standard",
+                                   "vendor": "anthropic", "distribution": "local", "label": "WK Claude Opus 4.7",
+                                   "cost": "metered", "model": "wokey-anthropic/claude-opus-4-7", "effort": None,
+                                   "timeout": "40m", "models": {"wokey-anthropic/claude-opus-4-7": {}},
+                                   "aliases": ["wkopus47"]}
+    kit = copy.deepcopy(base)
+    kit["channels"].pop("wkopus47", None)
+    e1 = plan_run(copy.deepcopy(his), True, route="только opus 4.7")
+    e2 = plan_run(copy.deepcopy(his), False, route="только opus 4.7")
+    e3 = plan_run(copy.deepcopy(kit), False, route="only opus 4.7")
+    e4 = plan_run(copy.deepcopy(his), False, only=["cclopus47"])
+    e5 = plan_run(copy.deepcopy(kit), True, route="only opus 4.7")
+    ok_e = (e1 == ["cclopus47"] and e2 == ["wkopus47"] and isinstance(e3, str) and "subscription" in e3
+            and isinstance(e4, str) and "wkopus47" not in e4.split("nothing left to run")[0] and e5 == ["cclopus47"])
+    check(ok_e, "R197 И-2 (e) [fix] «opus 4.7» = Claude Code on a subscription, else the opencode voice; with neither "
+          "the plan says why; --only cclopus47 never falls to wokey",
+          "sub %s | no sub %s | kit no sub %s | named no sub %s | kit sub %s"
+          % (e1, e2, str(e3)[:90], str(e4)[:60], e5))
+
+    # (f) the child's effort variable
+    seen = {}
+
+    def fake_tree(cmd, **kw):
+        seen["cmd"], seen["env"] = list(cmd), dict(kw.get("env") or {})
+        raise FileNotFoundError("stub")
+
+    saved_tree, saved_env = o._run_tree, {k: _os.environ.get(k) for k in ("CLAUDE_CODE_EFFORT_LEVEL",
+                                                                           "ANTHROPIC_API_KEY")}
+    o._run_tree = fake_tree
+    _os.environ["CLAUDE_CODE_EFFORT_LEVEL"] = "low"
+    _os.environ["ANTHROPIC_API_KEY"] = "x"
+    try:
+        o.call_claudecli("brief", "MARK", _os.path.join(_tf.gettempdir(), "r197i2-never-written.txt"),
+                         model="claude-opus-4-7", effort="max", fallback_model=None, name="cclopus47")
+    except Exception as e:                               # noqa: BLE001 - only the captured call matters
+        seen.setdefault("err", repr(e))
+    finally:
+        o._run_tree = saved_tree
+        for k, v in saved_env.items():
+            if v is None:
+                _os.environ.pop(k, None)
+            else:
+                _os.environ[k] = v
+    env, cmd = seen.get("env") or {}, seen.get("cmd") or []
+    ok_f = (env.get("CLAUDE_CODE_EFFORT_LEVEL") == "max" and "ANTHROPIC_API_KEY" not in env
+            and "--fallback-model" not in cmd and cmd[cmd.index("--effort") + 1:][:1] == ["max"])
+    check(ok_f, "R197 И-2 (f) [fix] the Claude Code child gets CLAUDE_CODE_EFFORT_LEVEL = the channel's effort (it "
+          "outranks --effort), API-key variables still scrubbed, no CLI fallback model",
+          "child effort %r, key scrubbed %s, cmd ok %s" % (env.get("CLAUDE_CODE_EFFORT_LEVEL"),
+                                                           "ANTHROPIC_API_KEY" not in env, "--effort" in cmd))
+
+    # (g) the registry and the standard panel's Kimi voice
+    c47, c46 = sch.get("cclopus47") or {}, sch.get("cclopus46") or {}
+    og = (src.get("groups") or {}).get("opus47voice") or {}
+    g1 = (c47.get("kind") == "claudecli" and c47.get("model") == "claude-opus-4-7" and c47.get("effort") == "max"
+          and c47.get("explicit_only") is True and not c47.get("fallback") and not c47.get("fallback_model")
+          and c47.get("distribution") == "both"
+          and not (((c46.get("models") or {}).get("claude-opus-4-7") or {}).get("aliases"))
+          and og.get("paid_seat_when_not_offered") is True
+          and c46.get("fallback_model") == "claude-opus-4-7" and og.get("channels") == ["cclopus47", "wkopus47"]
+          and "opus 4.7" in (og.get("aliases") or []) and ["cclopus47", "wkopus47"] in (src.get("_cascade_groups") or [])
+          and "cclopus47" in ((src.get("groups") or {}).get("cli") or {}).get("channels", []))
+    std = copy.deepcopy(base)
+    for n in ("mskimik3", "askimik3", "wkkimik3", "kimik3free", "kimik3"):     # the operator's world (his settings)
+        if n in std["channels"]:
+            std["channels"][n]["enabled"] = n in ("mskimik3", "askimik3", "wkkimik3")
+    g2 = plan_run(std, True, panel="standard")
+    g2k = [c for c in g2 if "kimi" in c] if isinstance(g2, list) else g2
+    check(g1 and g2k == ["mskimik3"], "R197 И-2 (g) [fix] cclopus47 named-only with no run-time or CLI fallback, "
+          "cclopus46 no longer «opus 4.7»; the standard panel's Kimi K3 voice is mskimik3 where it can run",
+          "registry %s, standard panel Kimi %s" % (g1, g2k))
+
+
+def suite_r196_k101_bugs():
+    """R196 (2026-11-27) - the K101 panel (krokai, 2026-11-27) and its re-run lost voices to causes the report misnamed:
+      (a) [fix] GLM 5.3 FlashX Legal: Z.AI sent HTTP-500 frames mid-stream (zero tokens, six times) and the report said
+          «MODEL SUBSTITUTION ... served 'unknown'» - OpenRouter's error frame carries "model": "unknown";
+      (b) [fix] Kimi K3 through Kimi Code CLI was told a 128 000-token window (wokey and asale serve K3 at 1 048 576),
+          so the CLI compacted at ~78K tokens and the compaction request failed both times;
+      (c) [fix] the relay meter answered a connect-phase URLError with 502 at once - now one re-send (nothing billed);
+      (d) [fix] the Kimi postmortem printed «turn failed (Error2)» and «0 requests» - now the step (the CLI's own
+          compaction), its cause, and the model steps from the usage records;
+      (e) [fix] MiMo v2.5 Pro deleted (Xiaomi: «Unsupported model mimo-v2.5-pro»; the operator: «удаляем его»): no
+          channel, group, alias or `--set` model serves it, and «only mimo 2.5 pro» stops instead of running it.
+    [fix] checks fail on the code before R196 (runs/r196-k101-panel-bugs/nc_r196.py)."""
+    import copy
+    import http.server
+    import io
+    import json as _js
+    import tempfile as _tf
+    import threading
+    import time as _tm
+    import urllib.error
+    import urllib.request
+    import orchestrate as o
+    import routing as rt
+    section("R196: K101 panel bugs - the false substitution, Kimi's context window, the relay re-send, MiMo 2.5 Pro")
+    d = _tf.mkdtemp(prefix="r196-")
+
+    # (a) an error-only stream whose frames say "model": "unknown"
+    class _Err(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            body = (b'data: {"error": {"code": 500, "message": "Internal Server Error", "metadata": '
+                    b'{"error_type": "server"}}, "model": "unknown"}\n\ndata: [DONE]\n\n')
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), _Err)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    o.OAI_PROVIDERS["_r196sse"] = {"key_env": "SELFTEST_NOT_A_KEY", "label": "r196 loopback", "depth": "reasoning",
+                                   "url": "http://127.0.0.1:%d/v1/chat/completions" % srv.server_address[1],
+                                   "search": "plugin", "usage_request": None, "streaming": True}
+    real_sleep, real_envkey = o.time.sleep, o._env_key
+    rec_a = {}
+    try:
+        o.time.sleep = lambda s: None
+        o._env_key = lambda name: "selftest-dummy"
+        rec_a = o.call_oai_reviewer(BRIEF, "R196-MARK", os.path.join(d, "glm.md"), model="z-ai/glm-5.3-flashx-legal",
+                                    name="_r196sse", provider="_r196sse", fetch_tool={"enabled": False},
+                                    max_tokens=200, timeout=30) or {}
+    except Exception as exc:                                    # noqa: BLE001
+        rec_a = {"warnings": ["selftest: %s %s" % (exc.__class__.__name__, exc)]}
+    finally:
+        o.time.sleep, o._env_key = real_sleep, real_envkey
+        o.OAI_PROVIDERS.pop("_r196sse", None)
+        srv.shutdown()
+    ws = " | ".join(str(w) for w in (rec_a.get("warnings") or []))
+    check("MODEL SUBSTITUTION" not in ws and "PROVIDER ERROR" in ws and not rec_a.get("model_served"),
+          "[fix] (a) an error-only stream (\"model\": \"unknown\") is a provider error, not a MODEL SUBSTITUTION",
+          ws[:300] + " | served=%r" % rec_a.get("model_served"))
+    sm = getattr(o, "_served_model", None)
+    check(sm is not None and sm({"model": "unknown"}) is None and sm({"model": "z-ai/x", "error": {"code": 500}}) is None
+          and sm({"model": "z-ai/glm-5.3-flashx-legal"}) == "z-ai/glm-5.3-flashx-legal" and sm({}) is None,
+          "[fix] (a) _served_model: a placeholder or an error frame names no served model; a real frame does",
+          "missing" if sm is None else "")
+
+    # (b) the context size a Kimi relay agent is told
+    reg0 = rt.load_registry(overlay=False)
+    f_ctx = getattr(o, "_relay_agent_context", None)
+    base = o.RELAY_AGENT_CONTEXT
+    check(f_ctx is not None and f_ctx({"context_window": 1048576}) == 1048576 and f_ctx({}) == base
+          and f_ctx({"context_window": 4096}) == base and f_ctx({"context_window": "x"}) == base and f_ctx(None) == base,
+          "[fix] (b) _relay_agent_context: the registry's context_window, never below the 128K floor",
+          "missing" if f_ctx is None else "")
+    check(all((reg0["channels"].get(n) or {}).get("context_window") == 1048576 for n in ("wkkimik3", "askimik3")),
+          "[fix] (b) wkkimik3 / askimik3 declare K3's 1 048 576-token window (the relays' own /v1/models, 2026-11-27)",
+          str({n: (reg0["channels"].get(n) or {}).get("context_window") for n in ("wkkimik3", "askimik3")}))
+    seen = {}
+    real_k = o.call_kimicli
+    try:
+        o._env_key = lambda name: "selftest-dummy"
+
+        def fake_kimi(brief, marker, outfile, **kw):
+            seen.update(kw.get("env_model") or {})
+            return {"channel": kw.get("name"), "ok": False, "bytes": 0, "error": "selftest stub"}
+        o.call_kimicli = fake_kimi
+        o.call_relay_agent(BRIEF, "R196-MARK", os.path.join(d, "k.md"), "wkkimik3", model="kimi-k3",
+                           provider="wokey", harness="kimi", max_tokens=65536, timeout=60)
+    except Exception as exc:                                    # noqa: BLE001
+        seen["error"] = "%s %s" % (exc.__class__.__name__, exc)
+    finally:
+        o.call_kimicli, o._env_key = real_k, real_envkey
+    check(seen.get("max_context_size") == 1048576,
+          "[fix] (b) call_relay_agent tells Kimi Code CLI K3's own window (KIMI_MODEL_MAX_CONTEXT_SIZE 1048576)",
+          str({k: seen.get(k) for k in ("max_context_size", "max_output_size", "error")}))
+
+    # (c) the relay meter re-sends a request that never left (a connect-phase URLError)
+    up_hits = []
+
+    class _Up(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            up_hits.append(1)
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            out = _js.dumps({"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                             "usage": {"prompt_tokens": 10, "completion_tokens": 2}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *args):
+            pass
+
+    srv2 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Up)
+    threading.Thread(target=srv2.serve_forever, daemon=True).start()
+    up_url = "http://127.0.0.1:%d/v1/chat/completions" % srv2.server_address[1]
+    real_open, fails, st = urllib.request.urlopen, [], None
+
+    def flaky(req, *a, **k):
+        if getattr(req, "full_url", req) == up_url and not fails:
+            fails.append(1)
+            raise urllib.error.URLError(ConnectionResetError(10054, "selftest: reset before the request was sent"))
+        return real_open(req, *a, **k)
+    m = o._relay_meter()
+    route = m.add(channel="r196", model="up-model", prov={"url": up_url, "streaming": False}, key="REALKEY-R196",
+                  price={"in": 1.0, "out": 1.0}, ceiling=5.0, scrub=False, secret_values=None, req_timeout=20)
+    try:
+        urllib.request.urlopen = flaky
+        rq = urllib.request.Request(m.base(route) + "/chat/completions",
+                                    data=_js.dumps({"model": "x", "messages": [{"role": "user", "content": "hi"}]}).encode(),
+                                    headers={"Authorization": "Bearer " + route["token"],
+                                             "Content-Type": "application/json"})
+        try:
+            with real_open(rq, timeout=30) as rs:
+                st = rs.status
+        except urllib.error.HTTPError as e:
+            st = e.code
+    finally:
+        urllib.request.urlopen = real_open
+        m.close(route)
+        srv2.shutdown()
+    w_last = (route.get("wire") or [{}])[-1]
+    check(st == 200 and len(fails) == 1 and len(up_hits) == 1 and str(w_last.get("resent", "")).startswith("URLError"),
+          "[fix] (c) the relay meter re-sends once after a connect-phase URLError (the request never left: no bill)",
+          "status=%r fails=%d upstream=%d resent=%r" % (st, len(fails), len(up_hits), w_last.get("resent")))
+
+    # (d) Kimi Code CLI 2.7's session log: the compaction step failed, no llm.request events
+    t0 = _tm.time()
+    home = _tf.mkdtemp(prefix="r196-kimi-home-")
+
+    def ms(s):
+        return int((t0 + s) * 1000)
+
+    def prompt(tag):
+        return "You are an independent reviewer.\n" + "".join("%s brief line %d\n" % (tag, i) for i in range(60))
+
+    def session(name, p, cause, top_msg):
+        dd = os.path.join(home, "sessions", "wd_test", "session_" + name, "agents", "main")
+        os.makedirs(dd, exist_ok=True)
+        recs = [{"type": "turn.prompt", "time": ms(0), "input": [{"type": "text", "text": p}]},
+                {"type": "usage.record", "time": ms(5), "usageScope": "turn",
+                 "usage": {"inputOther": 37086, "inputCacheRead": 0, "output": 900}},
+                {"type": "usage.record", "time": ms(9), "usageScope": "turn",
+                 "usage": {"inputOther": 14257, "inputCacheRead": 37086, "output": 700}},
+                {"type": "full_compaction.begin", "source": "auto", "time": ms(10)},
+                {"type": "full_compaction.cancel", "time": ms(30)},
+                {"type": "turn.ended", "reason": "failed", "time": ms(30),
+                 "error": {"code": "compaction.failed", "message": top_msg, "name": "Error2", "retryable": False,
+                           "cause": cause}}]
+        with io.open(os.path.join(dd, "wire.jsonl"), "w", encoding="utf-8") as f:
+            for r_ in recs:
+                f.write(_js.dumps(r_) + "\n")
+    msg_t = ("The API returned a response containing only thinking content without any text or tool calls. Provider "
+             "stop details: finishReason=truncated, rawFinishReason=length. Provider: openai, model: kimi-k3")
+    p1, p2 = prompt("think"), prompt("relay")
+    session("think", p1, {"code": "provider.api_error", "name": "APIEmptyResponseError", "message": msg_t,
+                          "details": {"finishReason": "truncated"}, "retryable": True}, "APIEmptyResponseError: " + msg_t)
+    session("relay", p2, {"code": "provider.api_error", "name": "APIStatusError", "message": "relay unreachable: URLError",
+                          "details": {"statusCode": 502}, "retryable": True}, "APIStatusError: relay unreachable: URLError")
+    env = {"KIMI_CODE_HOME": home}
+    pm1 = o._kimi_wire_postmortem(t0, p1, env) or {}
+    pm2 = o._kimi_wire_postmortem(t0, p2, env) or {}
+    c1, c2 = str(pm1.get("cause") or ""), str(pm2.get("cause") or "")
+    check("compaction" in c1 and "APIEmptyResponseError" in c1 and "thinking content" in c1
+          and "Error2" not in str(pm1.get("line")) and "2 model steps" in str(pm1.get("line")),
+          "[fix] (d) the postmortem names the CLI's failed compaction, its cause and the 2 model steps",
+          "cause=%r | line=%r" % (c1[:200], str(pm1.get("line"))[:200]))
+    check("compaction" in c2 and "relay unreachable" in c2 and pm2.get("status") == 502,
+          "[fix] (d) a compaction killed by the relay's 502 says so, with the status",
+          "cause=%r status=%r" % (c2[:200], pm2.get("status")))
+
+    # (e) MiMo v2.5 Pro is gone from the registry and from routing
+    def strs(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if str(k).startswith("_") or k == "notes":
+                    continue
+                yield str(k)
+                yield from strs(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from strs(v)
+        elif isinstance(x, str):
+            yield x
+    live = sorted({s for c in reg0["channels"].values() if isinstance(c, dict) for s in strs(c)
+                   if "mimo-v2.5-pro" in s or s in ("mimo25pro", "ormimo25pro", "mimo 2.5 pro", "мимо 2.5 про")})
+    groups = [g for g, v in reg0["groups"].items() if isinstance(v, dict) and "mimo25pro" in (v.get("channels") or [])]
+    check("mimo25pro" not in reg0["channels"] and not live and not groups,
+          "[fix] (e) MiMo v2.5 Pro: no channel, group, alias or --set model left (retired by Xiaomi)",
+          "live=%r groups=%r" % (live, groups))
+    try:
+        plan = rt.resolve(copy.deepcopy(reg0), route="only mimo 2.5 pro", tier="max")
+        ran = sorted(c for c, v in (plan or {}).items() if v.get("enabled"))
+    except rt.RouteError:
+        ran = []
+    check(not ran, "[fix] (e) «only mimo 2.5 pro» runs nothing (the plan stops with the MiMo spellings)", str(ran))
+
+
+def suite_r193_i2_truth():
+    """R193 И-2 (2026-11-23): the harness tells the truth before the round and about the files it leaves. The 2026-11-19
+    audit: a voice the registry knew was dead was planned as a normal [RUN]; a session grepped the Nemotron answer the
+    operator never wants read («никогда не читать ответ от Nemotron»); the plan called a fallback that serves GPT-6.1 Sol
+    «the same model» as codex on GPT-5.6 Sol.
+      (a) [fix] orchestrate._agy_model_problem: a model `agy models` does not list -> routing.NotOffered (and the cascade's
+          `ready` returns it); a listed one, a non-agy channel and an unreadable listing -> None; preflight names a rung
+          the listing lacks;
+      (b) [fix] routing: a NotOffered channel is not started even when named (nothing else left -> RouteError, nothing
+          spent); in the standard panel only that voice drops out and format_plan says «NOT started»;
+      (c) [fix] its registry fallback takes the seat where it can run (else «Nothing runs in its place»);
+      (d) [fix] the fallback line says ANOTHER model when the copy serves another one, «the same model» when it does not
+          (vendor spellings `:free` / `-free` / provider paths are one model);
+      (e) [fix] _hide_never_read: every `<channel>.` file of a never_read channel -> `.never-read/` gzip, hidden, in
+          `.ignore` / `.rgignore`, HANDOFF told; no plain file keeps a word of it; other answers stay; reversible;
+      (f) [fix] a live round (calls stubbed) ends with the Nemotron answer hidden and the other answer in place.
+    """
+    import gzip as _gz
+    section("R193 И-2: a voice that cannot run is not planned as one; the never-read answer is hidden; the fallback line")
+    import orchestrate as o
+    import routing
+    NO = getattr(routing, "NotOffered", None)
+    NOc = NO or type("NotOffered", (str,), {})
+
+    # (a)
+    f_prob = getattr(o, "_agy_model_problem", None)
+    keep = (o._agy_listed_models if hasattr(o, "_agy_listed_models") else None, o.agy_bin, o.CLI_RESOLVERS.get("agy"))
+    res_a = {}
+    try:
+        o.agy_bin = lambda: PY
+        o.CLI_RESOLVERS["agy"] = lambda: PY
+        o._agy_listed_models = lambda b: {"gemini-4-neon-high", "gemini-4-neon-xhigh", "gemini-3.8-flash-high"}
+        if f_prob:
+            res_a["carbon"] = f_prob({"kind": "agy", "model": "gemini-4-carbon"})
+            res_a["neon"] = f_prob({"kind": "agy", "model": "gemini-4-neon"})
+            res_a["other"] = f_prob({"kind": "codex", "model": "gemini-4-carbon"})
+        res_a["ready"] = o._cascade_ready({"channels": {"agy4carbon": {"kind": "agy", "model": "gemini-4-carbon"}}})(
+            "agy4carbon")
+        res_a["pre"] = [x for x in o.channel_preflight(["agy4neon"], tempfile.gettempdir(), kinds={"agy4neon": "agy"},
+                                                       plan={"agy4neon": {"model": "gemini-4-neon", "effort": "max"}})
+                        if x.startswith("agy4neon:")]
+        o._agy_listed_models = lambda b: "`agy models` exited 1 here"
+        if f_prob:
+            res_a["unknown"] = f_prob({"kind": "agy", "model": "gemini-4-carbon"})
+    finally:
+        o.agy_bin, o.CLI_RESOLVERS["agy"] = keep[1], keep[2]
+        if keep[0] is not None:
+            o._agy_listed_models = keep[0]
+    check(bool(f_prob) and NO is not None and isinstance(res_a.get("carbon"), NO)
+          and "gemini-4-carbon" in str(res_a.get("carbon")) and res_a.get("neon") is None
+          and res_a.get("other") is None and res_a.get("unknown") is None and isinstance(res_a.get("ready"), NO)
+          and any("high/xhigh only" in x and "effort max" in x for x in res_a.get("pre") or []),
+          "R193 И-2 (a) [fix] a model `agy models` does not list is NotOffered (also through the cascade's ready); a "
+          "listed one, a non-agy channel and an unreadable listing are not; preflight names the missing rung",
+          repr({k: (type(v).__name__, str(v)[:80]) for k, v in res_a.items()})[:500])
+
+    def r_not(*names):
+        return lambda c: NOc("selftest: %s is not offered here" % c) if c in names else True
+
+    # (b)
+    try:
+        routing.resolve(routing.load_registry(), only=["agy4carbon"], ready=r_not("agy4carbon"))
+        b1, b1d = False, "planned, no RouteError"
+    except routing.RouteError as e:
+        b1, b1d = "agy4carbon" in str(e) and "not offered" in str(e), str(e)[:200]
+    reg0, reg2 = routing.load_registry(), routing.load_registry()
+    p0 = routing.resolve(reg0, panel="standard", ready=r_not())
+    p2 = routing.resolve(reg2, panel="standard", ready=r_not("agy4neon"))
+    on0 = {c for c, p in p0.items() if p["enabled"]}
+    on2 = {c for c, p in p2.items() if p["enabled"]}
+    t2 = routing.format_plan(p2, reg2)
+    check(b1 and "agy4neon" in on0 and "agy4neon" not in on2 and (on0 - {"agy4neon"}) <= on2
+          and "🔴 agy4neon was NOT started" in t2,
+          "R193 И-2 (b) [fix] a voice its CLI does not offer is not started even when named (alone -> RouteError, "
+          "nothing spent); in the standard panel only it drops out and the plan says «NOT started»",
+          repr({"named": b1d, "neon_before": "agy4neon" in on0, "neon_after": "agy4neon" in on2,
+                "lost": sorted(on0 - {"agy4neon"} - on2)})[:400])
+
+    # (c)
+    reg3 = routing.load_registry()
+    fb = (reg3["channels"].get("agy4argon") or {}).get("fallback")
+    p3 = routing.resolve(reg3, only=["agy4argon"], ready=r_not("agy4argon"))
+    t3 = routing.format_plan(p3, reg3)
+    seated = bool(fb and fb in p3 and p3[fb].get("enabled") and p3[fb].get("_seat_for") == "agy4argon")
+    check(not p3["agy4argon"]["enabled"] and (
+        (seated and "%s runs in its place" % fb in t3) if fb in reg3["channels"]
+        else "Nothing runs in its place" in t3),
+          "R193 И-2 (c) [fix] the NOT-started voice's registry fallback (%s) takes its seat where it can run" % fb,
+          repr({"argon_on": p3["agy4argon"]["enabled"], "fb": fb, "seated": seated})[:300])
+
+    # (d)
+    import copy as _copy
+    reg4 = _copy.deepcopy(routing.load_registry())       # the channel dicts may be shared: never edit them in place
+    reg4["channels"]["codex"]["model"] = "gpt-5.6-sol"
+    reg5 = _copy.deepcopy(routing.load_registry())       # the world stated, not inherited (an overlay may move codex)
+    _fb5 = reg5["channels"]["codex"].get("fallback")
+    reg5["channels"]["codex"]["model"] = (reg5["channels"].get(_fb5) or {}).get("model") or "gpt-6.1-sol"
+    t4 = routing.format_plan(routing.resolve(reg4, only=["codex"]), reg4)
+    t5 = routing.format_plan(routing.resolve(reg5, only=["codex"]), reg5)
+    sm = getattr(routing, "_same_model", None)
+    pairs = [("nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3-ultra-550b-a55b:free", True),
+             ("opencode-go/mimo-v2.6-flash", "opencode/mimo-v2.6-flash-free", True),
+             ("opencode-go/muse-spark-1.2-contributor", "meta/muse-spark-1.2-contributor", True),
+             ("gpt-5.6-sol", "gpt-6.1-sol", False)]
+    bad = [x for x in pairs if not sm or sm(x[0], x[1]) is not x[2]]
+    check("ANOTHER model than this channel's gpt-5.6-sol" in t4 and "the same model as this channel" not in t4
+          and "the same model as this channel" in t5 and not bad,
+          "R193 И-2 (d) [fix] the fallback line says ANOTHER model when the cascade copy serves another (codex on "
+          "GPT-5.6 Sol -> asgpt61sol), «the same model» when it is one; vendor spellings count as one model",
+          repr({"t4_another": "ANOTHER model" in t4, "t4_same": "the same model as this channel" in t4,
+                "t5_same": "the same model as this channel" in t5, "bad_pairs": bad})[:400])
+
+    # (e)
+    hide = getattr(o, "_hide_never_read", None)
+    d = tempfile.mkdtemp(prefix="r193i2-hide-")
+    word = "NEMO-NEVER-READ-WORD"
+    files = {"NVNEMOTRON3ULTRA.md": word * 50, "NVNEMOTRON3ULTRA.quote-verify.md": "> " + word,
+             "nvnemotron3ultra.fetches": "https://example.com/" + word, "QWEN38MAXCLI.md": "qwen answer",
+             "HANDOFF.md": "# handoff\n"}
+    for n, body in files.items():
+        Path(d, n).write_text(body, encoding="utf-8")
+    moved = hide(d, {"nvnemotron3ultra": {"never_read": True}, "qwen38maxcli": {}}) if hide else []
+    if hide:
+        hide(d, {"nvnemotron3ultra": {"never_read": True}, "qwen38maxcli": {}})     # a second call changes nothing
+    top = sorted(os.listdir(d))
+    hd = os.path.join(d, ".never-read")
+    gzs = sorted(os.listdir(hd)) if os.path.isdir(hd) else []
+    back = {g[:-3]: _gz.open(os.path.join(hd, g)).read().decode("utf-8") for g in gzs}
+    plain_hits = []
+    for root, _dirs, fs in os.walk(d):
+        for fn in fs:
+            if word.encode() in Path(root, fn).read_bytes():
+                plain_hits.append(fn)
+    ign = [Path(d, x).read_text(encoding="utf-8") if Path(d, x).is_file() else "" for x in (".ignore", ".rgignore")]
+    hidden_attr = True
+    if os.name == "nt" and os.path.isdir(hd):
+        import ctypes
+        hidden_attr = bool(ctypes.windll.kernel32.GetFileAttributesW(hd) & 0x2)
+    ho = Path(d, "HANDOFF.md").read_text(encoding="utf-8")
+    check(len(moved) == 3 and not [x for x in top if x.lower().startswith("nvnemotron3ultra.")]
+          and "QWEN38MAXCLI.md" in top and back == {k: v for k, v in files.items() if "nemotron" in k.lower()}
+          and not plain_hits and all(x.split().count("/.never-read/") == 1 for x in ign) and hidden_attr
+          and ".never-read" in ho and ho.count("🙈") == 1,
+          "R193 И-2 (e) [fix] a never_read channel's files move to .never-read/ (gzip, hidden, in .ignore / .rgignore), "
+          "no plain file keeps a word of them, the other answer stays, HANDOFF says so once, the move is reversible",
+          repr({"moved": moved, "top": top, "gz": gzs, "plain_hits": plain_hits, "hidden": hidden_attr,
+                "ignore_ok": [x.split().count("/.never-read/") for x in ign]})[:500])
+    shutil.rmtree(d, ignore_errors=True)
+
+    # (f)
+    probe = (
+        "import gzip, json, os, sys, tempfile\n"
+        f"sys.path.insert(0, r'{HERE}')\n"
+        "import orchestrate as o\n"
+        "t = tempfile.mkdtemp(prefix='r193i2-live-')\n"
+        "out = os.path.join(t, 'out')\n"
+        "W = 'NEMO-NEVER-READ-WORD'\n"
+        "def md_path(a, k):\n"
+        "    for v in list(a) + list(k.values()):\n"
+        "        if isinstance(v, str) and v.lower().endswith('.md') and os.path.isabs(v):\n"
+        "            return v\n"
+        "    return None\n"
+        "def fast(*a, **k):\n"
+        "    who = str(k.get('model')) + str(k.get('name')) + (os.path.basename(a[2]) if len(a) > 2 and isinstance(a[2], str) else '')\n"
+        "    nemo = 'nemotron' in who.lower()\n"
+        "    body = ((W + ' ') if nemo else 'plain answer. ') * 300 + '\\nREVIEW-COMPLETE\\n'\n"
+        "    if nemo and os.path.isdir(out):\n"
+        "        open(os.path.join(out, 'nvnemotron3ultra.fetches'), 'w', encoding='utf-8').write(W)\n"
+        "    p = md_path(a, k)\n"
+        "    if p:\n"
+        "        open(p, 'w', encoding='utf-8').write(body)\n"
+        "    return {'ok': True, 'text': body, 'seconds': 0.1}\n"
+        "NAMES = ('call_http_reviewer', 'call_codex', 'call_oai_reviewer', 'call_xai_responses', 'call_gemini_direct',\n"
+        "         'call_hermes', 'call_grokcli', 'call_opencode', 'call_claudecli', 'call_mimocli', 'call_qwencli',\n"
+        "         'call_kimicli', 'call_musecode', 'call_relay_agent', 'call_agy')\n"
+        "for _n in NAMES:\n"
+        "    setattr(o, _n, fast)\n"
+        "os.environ.setdefault(o.OAI_PROVIDERS['nvidia']['key_env'], 'x')\n"
+        "b = os.path.join(t, 'b.md')\n"
+        "open(b, 'w', encoding='utf-8').write('hi\\nREVIEW-COMPLETE\\n')\n"
+        "sys.argv = ['o', '--brief', b, '--out', out, '--no-citecheck', '--no-fallback', '--no-panel-retry',\n"
+        "            '--only', 'nvnemotron3ultra', 'nvdeepseekv41flash']\n"
+        "rc = o.main()\n"
+        "top = sorted(os.listdir(out))\n"
+        "hd = os.path.join(out, '.never-read')\n"
+        "gz = sorted(os.listdir(hd)) if os.path.isdir(hd) else []\n"
+        "inside = any(W in gzip.open(os.path.join(hd, g)).read().decode('utf-8', 'replace') for g in gz)\n"
+        "plain = [f for r, _d, fs in os.walk(out) for f in fs if not f.endswith('.gz')\n"
+        "         and W.encode() in open(os.path.join(r, f), 'rb').read()]\n"
+        "ho = open(os.path.join(out, 'HANDOFF.md'), encoding='utf-8').read() if os.path.isfile(os.path.join(out, 'HANDOFF.md')) else ''\n"
+        "print('RESULT193I2=' + json.dumps({'rc': rc, 'top': top, 'gz': gz, 'inside': inside, 'plain': plain,\n"
+        "    'handoff_hidden': '.never-read' in ho}))\n"
+    )
+    pf = Path(tempfile.gettempdir()) / "orch_selftest_r193i2_live.py"
+    pf.write_text(probe, encoding="utf-8")
+    res, tail = {}, ""
+    try:
+        q = subprocess.run([PY, str(pf)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=300)
+        bq = blob_of(q)
+        line = next((ln for ln in bq.splitlines() if ln.startswith("RESULT193I2=")), None)
+        res = json.loads(line[len("RESULT193I2="):]) if line else {}
+        tail = "" if line else bq[-300:]
+    finally:
+        try:
+            pf.unlink()
+        except OSError:
+            pass
+    top = res.get("top") or []
+    check(bool(res) and not [x for x in top if x.lower().startswith("nvnemotron3ultra.")]
+          and any(x.lower().startswith("nvdeepseekv41flash.") and x.lower().endswith(".md") for x in top)
+          and any(g.lower().startswith("nvnemotron3ultra.") for g in res.get("gz") or []) and res.get("inside")
+          and not res.get("plain") and res.get("handoff_hidden"),
+          "R193 И-2 (f) [fix] a live round (calls stubbed) ends with the Nemotron answer and its sidecars hidden in "
+          ".never-read/ and the DeepSeek answer in place; no plain file of the run folder holds a word of Nemotron's",
+          (repr(res) + tail)[:500])
+
+
+def suite_r193_read_while_running():
+    """R193 (2026-11-22). The operator's idea (2026-11-20, after a Business_Idei panel whose 13 voices had answered by 23:30
+    while one slow MiMo session held the round open until 00:59): «ИИ агент, который запускает второе мнение, знает, что
+    можно читать ответы уже тех моделей, которые ответили, и что бы помнил, что надо прочитать и другие когда закончат. А
+    если прошло к примеру 2 часа и какая-то модель не давала ответ, значит ее пропускает или читает что есть.» The same
+    audit: Kimi died in 22 s with no file, and its reader said «still working» for two hours.
+      (a) [fix] a live round (every call stubbed, the default panel): while the slow agy voice still runs, progress.json /
+          PROGRESS.md already show the fast voices ANSWERED, the first one FAILED with its error, the slow one RUNNING;
+          (a2) at the end the file says ended, no row runs;
+      (b) [fix] HANDOFF.md does not count READING.md (the reader's notes, written during the round) as an answer;
+      (c) [fix] `--progress RUN_DIR` offers the unread answers (READ NOW); rc 2 and a plain message without progress.json;
+      (d) [fix] `--wait`: READY at once while an answer is unread, ROUND ENDED once READING.md names them all, HARNESS NOT
+          RUNNING for a running round whose pid is gone, TIMEOUT otherwise;
+      (e) [fix] render_progress: a never_read row is neither named nor offered nor counted as readable, ★ first, a round
+          past 2 h flags its running voice.
+    """
+    import time as _t
+    section("R193: read the answers that are ready while the round runs (PROGRESS.md, --progress, --wait)")
+    import orchestrate as o
+    probe = (
+        "import json, os, sys, tempfile, time, threading\n"
+        f"sys.path.insert(0, r'{HERE}')\n"
+        "import orchestrate as o\n"
+        "t = tempfile.mkdtemp(prefix='r193-live-')\n"
+        "out = os.path.join(t, 'out')\n"
+        "stub = os.path.join(t, 'agy-stub.exe'); open(stub, 'w').close()\n"
+        "o.CLI_RESOLVERS['agy'] = lambda: stub\n"
+        "LOCK = threading.Lock(); FIRST = []\n"
+        "def md_path(a, k):\n"
+        "    for v in list(a) + list(k.values()):\n"
+        "        if isinstance(v, str) and v.lower().endswith('.md') and os.path.isabs(v):\n"
+        "            return v\n"
+        "    return None\n"
+        "def answer(a, k, word):\n"
+        "    body = (word + ' answer. ') * 400 + '\\nREVIEW-COMPLETE\\n'\n"
+        "    p = md_path(a, k)\n"
+        "    if p:\n"
+        "        open(p, 'w', encoding='utf-8').write(body)\n"
+        "    return {'ok': True, 'text': body, 'seconds': 0.1}\n"
+        "def fast(*a, **k):\n"
+        "    with LOCK:\n"
+        "        first = not FIRST\n"
+        "        FIRST.append(1)\n"
+        "    if first:\n"
+        "        return {'ok': False, 'error': 'R193 stub: HTTP 410 - model retired', 'seconds': 0.1}\n"
+        "    return answer(a, k, 'fast')\n"
+        "SEEN = {}\n"
+        "def slow(*a, **k):\n"
+        "    t0 = time.time()\n"
+        "    while time.time() - t0 < 25 and 'snap' not in SEEN:\n"
+        "        try:\n"
+        "            s = json.load(open(os.path.join(out, 'progress.json'), encoding='utf-8'))\n"
+        "            st = [r.get('state') for r in s.get('rows') or []]\n"
+        "            if 'failed' in st and 'answered' in st:\n"
+        "                SEEN['snap'] = s\n"
+        "                SEEN['md'] = open(os.path.join(out, 'PROGRESS.md'), encoding='utf-8').read()\n"
+        "        except Exception:\n"
+        "            pass\n"
+        "        time.sleep(0.2)\n"
+        "    open(os.path.join(out, 'READING.md'), 'w', encoding='utf-8').write('# notes\\n')\n"
+        "    return answer(a, k, 'slow')\n"
+        "NAMES = ('call_http_reviewer', 'call_codex', 'call_oai_reviewer', 'call_xai_responses', 'call_gemini_direct',\n"
+        "         'call_hermes', 'call_grokcli', 'call_opencode', 'call_claudecli', 'call_mimocli', 'call_qwencli',\n"
+        "         'call_kimicli', 'call_musecode', 'call_relay_agent')\n"
+        "for _n in NAMES:\n"
+        "    assert callable(getattr(o, _n, None)), 'stub target missing: ' + _n\n"
+        "    setattr(o, _n, fast)\n"
+        "o.call_agy = slow\n"
+        "b = os.path.join(t, 'b.md')\n"
+        "open(b, 'w', encoding='utf-8').write('hi\\nREVIEW-COMPLETE\\n')\n"
+        "sys.argv = ['o', '--brief', b, '--out', out, '--no-citecheck', '--no-fallback', '--no-panel-retry']\n"
+        "rc = o.main()\n"
+        "fin = {}\n"
+        "try:\n"
+        "    fin = json.load(open(os.path.join(out, 'progress.json'), encoding='utf-8'))\n"
+        "except Exception:\n"
+        "    pass\n"
+        "s = SEEN.get('snap') or {}\n"
+        "rows = s.get('rows') or []\n"
+        "ho = ''\n"
+        "try:\n"
+        "    ho = open(os.path.join(out, 'HANDOFF.md'), encoding='utf-8').read()\n"
+        "except Exception:\n"
+        "    pass\n"
+        "frows = fin.get('rows') or []\n"
+        "print('RESULT193=' + json.dumps({'rc': rc, 'out': out, 'seen': bool(s),\n"
+        "    'answered': sum(r.get('state') == 'answered' for r in rows),\n"
+        "    'failed': [r.get('reason') for r in rows if r.get('state') == 'failed'],\n"
+        "    'running': sum(r.get('state') == 'running' for r in rows),\n"
+        "    'md_ok': all(x in SEEN.get('md', '') for x in ('READ NOW', 'FAILED', 'RUNNING since')),\n"
+        "    'final_state': fin.get('state'), 'final_running': sum(r.get('state') == 'running' for r in frows),\n"
+        "    'final_answered': [r.get('file') for r in frows if r.get('state') == 'answered'],\n"
+        "    'handoff': bool(ho), 'handoff_reading': 'READING.md' in ho}))\n"
+    )
+    pf = Path(tempfile.gettempdir()) / "orch_selftest_r193_live.py"
+    pf.write_text(probe, encoding="utf-8")
+    res, tail = {}, ""
+    try:
+        p = subprocess.run([PY, str(pf)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=300)
+        b = blob_of(p)
+        line = next((ln for ln in b.splitlines() if ln.startswith("RESULT193=")), None)
+        res = json.loads(line[len("RESULT193="):]) if line else {}
+        tail = "" if line else b[-300:]
+    finally:
+        try:
+            pf.unlink()
+        except OSError:
+            pass
+    check(bool(res.get("seen")) and res.get("answered", 0) >= 1 and res.get("running", 0) >= 1
+          and any("R193 stub: HTTP 410" in str(x) for x in (res.get("failed") or [])) and bool(res.get("md_ok")),
+          "R193 (a) [fix] while the slow voice still runs, PROGRESS.md / progress.json already show the ANSWERED voices, "
+          "the failed one FAILED with its error, the slow one RUNNING",
+          (repr({k: res.get(k) for k in ("rc", "seen", "answered", "failed", "running", "md_ok")}) + tail)[:400])
+    check(res.get("final_state") == "ended" and res.get("final_running") == 0
+          and len(res.get("final_answered") or []) >= 2,
+          "R193 (a2) [fix] at the end of the round progress.json says ended, no row is RUNNING, the answers are listed",
+          repr({k: res.get(k) for k in ("final_state", "final_running", "final_answered")})[:300])
+    check(bool(res.get("handoff")) and not res.get("handoff_reading"),
+          "R193 (b) [fix] HANDOFF.md does not count READING.md (the reader's notes, written during the round) as an "
+          "answer", repr({k: res.get(k) for k in ("handoff", "handoff_reading")}))
+
+    def _cli(*args, timeout=90):
+        q = subprocess.run([PY, os.path.join(HERE, "orchestrate.py")] + list(args), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout)
+        return q.returncode, (q.stdout or "") + (q.stderr or "")
+
+    out = res.get("out") or tempfile.mkdtemp(prefix="r193-none-")
+    rc_p, txt_p = _cli("--progress", out)
+    check(rc_p == 0 and "# Round progress - ENDED" in txt_p and "READ NOW" in txt_p,
+          "R193 (c) [fix] --progress RUN_DIR prints the round's state and offers the unread answers (READ NOW)",
+          "rc=%r %s" % (rc_p, txt_p[:200].replace("\n", " | ")))
+    rc_m, txt_m = _cli("--progress", os.path.join(out, "no-such-run"))
+    check(rc_m == 2 and "NO LIVE PROGRESS" in txt_m,
+          "R193 (c2) [fix] --progress on a folder without progress.json: rc 2 and a plain message, no traceback",
+          "rc=%r %s" % (rc_m, txt_m[:160].replace("\n", " | ")))
+    rc_w1, txt_w1 = _cli("--wait", out, "--wait-timeout", "30")
+    try:
+        with open(os.path.join(out, "READING.md"), "a", encoding="utf-8") as f:
+            for fn in res.get("final_answered") or []:
+                f.write("\n## %s\n- read by the selftest\n" % fn)
+    except OSError:
+        pass
+    rc_w2, txt_w2 = _cli("--wait", out, "--wait-timeout", "30")
+    d2 = tempfile.mkdtemp(prefix="r193-wait-")
+    gone = subprocess.run([PY, "-c", "import os; print(os.getpid())"], capture_output=True, text=True)
+    snap = {"version": 1, "seq": 1, "pid": int((gone.stdout or "0").strip() or 0), "state": "running",
+            "started": _t.time() - 60, "updated": _t.time(),
+            "rows": [{"name": "slowvoice", "file": "SLOWVOICE.md", "state": "running", "start": _t.time() - 60}]}
+    with open(os.path.join(d2, "progress.json"), "w", encoding="utf-8") as f:
+        json.dump(snap, f)
+    rc_w3, txt_w3 = _cli("--wait", d2, "--wait-timeout", "20")
+    snap["pid"] = os.getpid()
+    with open(os.path.join(d2, "progress.json"), "w", encoding="utf-8") as f:
+        json.dump(snap, f)
+    rc_w4, txt_w4 = _cli("--wait", d2, "--wait-timeout", "1")
+    check(txt_w1.startswith("WAIT: READY") and txt_w2.startswith("WAIT: ROUND ENDED")
+          and txt_w3.startswith("WAIT: HARNESS NOT RUNNING") and txt_w4.startswith("WAIT: TIMEOUT"),
+          "R193 (d) [fix] --wait: READY while an answer is unread, ROUND ENDED once READING.md names them all, HARNESS "
+          "NOT RUNNING for a running round whose pid is gone, TIMEOUT otherwise",
+          " / ".join(x.splitlines()[0][:60] if x else "-" for x in (txt_w1, txt_w2, txt_w3, txt_w4)))
+    shutil.rmtree(d2, ignore_errors=True)
+    shutil.rmtree(os.path.dirname(out), ignore_errors=True)
+    rp = getattr(o, "render_progress", None)
+    now = _t.time()
+    snap_e = {"seq": 3, "pid": 1, "state": "running", "started": now - 3 * 3600, "updated": now,
+              "rows": [{"name": "nvx", "file": "NVX.md", "state": "answered", "never_read": True, "start": now - 100,
+                        "end": now - 50, "bytes": 9000},
+                       {"name": "smart", "file": "SMART.md", "state": "answered", "read_order": 1, "start": now - 900,
+                        "end": now - 600, "bytes": 8000},
+                       {"name": "star", "file": "STAR.md", "state": "answered", "must_read": True, "read_order": 2,
+                        "start": now - 900, "end": now - 300, "bytes": 8000},
+                       {"name": "slowx", "file": "SLOWX.md", "state": "running", "start": now - 3 * 3600,
+                        "limit_s": 6000}]}
+    txt_e = rp(snap_e, read=set(), now=now) if callable(rp) else ""
+    rn = next((ln for ln in txt_e.splitlines() if ln.startswith("READ NOW")), "")
+    check(callable(rp) and "NVX.md" not in txt_e and "never read 1" in txt_e and "Answered 2 of 3" in txt_e
+          and 0 <= rn.find("★ STAR.md") < rn.find("SMART.md") and "Over 2 h" in txt_e
+          and "slowx" in txt_e.split("Over 2 h", 1)[-1][:120],
+          "R193 (e) [fix] render_progress: a never_read answer is neither named nor offered nor counted, the ★ row is "
+          "offered first, a round past 2 h flags its running voice",
+          txt_e[:300].replace("\n", " | "))
+
+
+def suite_r195_i3_one_gemini4():
+    """R195 И-3 (2026-11-22). Igor, after his first standard panel with both Gemini 4 voices (Argon 825 s, Neon 739 s):
+    «В панели Standart надо было оставить только одну модель gemini 4, Наверное Neon оставить, а Argon убрать, что бы по
+    дефолту только одна запускалась.» The Argon voice - agy4argon AND its paid relay copies wkgemini4argon /
+    asgemini4argon (one cascade, the `argon` group) - is by name only: making agy4argon alone explicit_only would have
+    seated the PAID wokey copy in every standard panel through the voice's cascade.
+      (a) [fix] --panel standard (and --only cli / agy --panel standard) runs exactly one Gemini 4 voice, agy4neon, and
+          no member of the Argon voice; all three members are explicit_only;
+      (b) [guard] the Argon words still start it alone on the subscription with its paid fallback: «только аргон»,
+          «только gemini 4 cli», «только gemini 4 аргон», --only agy4argon -> [agy4argon], fallback wkgemini4argon;
+          «стандартная панель, включая аргон» = the standard panel + agy4argon.
+    """
+    import copy
+    import routing as rt
+    section("R195 И-3: one Gemini 4 in the standard panel (Neon); the Argon voice by name only")
+    reg = rt.load_registry(overlay=False)
+    ch = reg.get("channels") or {}
+    voice = ["agy4argon", "wkgemini4argon", "asgemini4argon"]
+    g4 = {"agy4neon", "agy4argon", "agy4hydrogen", "agy4carbon", "wkgemini4argon", "asgemini4argon"}
+
+    def plan(**kw):
+        try:
+            res = rt.resolve(copy.deepcopy(reg), tier="max", ready=lambda _n: True, **kw)
+            return res[0] if isinstance(res, tuple) else res
+        except Exception as exc:  # noqa: BLE001
+            return "RAISED %s" % str(exc)[:160]
+
+    def on(**kw):
+        p = plan(**kw)
+        return sorted(n for n, v in p.items() if v.get("enabled")) if isinstance(p, dict) else p
+
+    def alone_fb(p):
+        if not isinstance(p, dict):
+            return p
+        fb = (p.get("agy4argon") or {}).get("fallback")
+        return (sorted(n for n, v in p.items() if v.get("enabled")), fb.get("channel") if isinstance(fb, dict) else fb)
+
+    runs = {"standard": on(panel="standard"), "cli": on(only=["cli"], panel="standard"),
+            "agy": on(only=["agy"], panel="standard")}
+    gem = {k: (sorted(g4 & set(v)) if isinstance(v, list) else v) for k, v in runs.items()}
+    eo = {n: bool((ch.get(n) or {}).get("explicit_only")) for n in voice}
+    check(all(v == ["agy4neon"] for v in gem.values()) and all(eo.values()),
+          "R195 И-3 (a) [fix] the standard panel (also --only cli / agy --panel standard) runs ONE Gemini 4 voice - "
+          "agy4neon - and no member of the Argon voice; agy4argon / wkgemini4argon / asgemini4argon explicit_only",
+          repr((gem, eo)))
+    named = {w: alone_fb(plan(route=w)) for w in ("только аргон", "только gemini 4 cli", "только gemini 4 аргон")}
+    named["--only agy4argon"] = alone_fb(plan(only=["agy4argon"]))
+    std = runs["standard"]
+    plus = on(route="стандартная панель, включая аргон")
+    ok_b = (all(v == (["agy4argon"], "wkgemini4argon") for v in named.values()) and isinstance(std, list)
+            and isinstance(plus, list) and set(plus) == set(std) | {"agy4argon"})
+    check(ok_b, "R195 И-3 (b) [guard] its words still start Argon alone on the subscription with its paid fallback "
+          "(wkgemini4argon); «стандартная панель, включая аргон» = the standard panel + agy4argon",
+          repr((named, sorted(set(plus) ^ (set(std) | {"agy4argon"})) if isinstance(plus, list)
+                and isinstance(std, list) else (plus, std))))
 
 
 def suite_r171_nvidia_deepseek():
