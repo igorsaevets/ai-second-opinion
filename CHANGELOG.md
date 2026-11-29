@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.127.0 — 2026-11-29
+
+Antigravity reviewers are fenced per run, a round can no longer start a round inside itself, and the plugin installs natively in Antigravity.
+
+- **Each Antigravity (agy) review run gets its own permission file** (`agy --settings`): the shell is denied (unless you opted into bypass) and every configured MCP server that is not a search or page-reading one is closed for that run. Before, the machine-wide `mcp(*)` allow let a reviewer reach any MCP server you had added - measured: one ran a PowerShell command through a Windows-automation server past `deny command(*)`. The log names the servers closed for each run.
+- **No round inside a round**: a process started by a round (the reviewers see this skill too) that runs the harness again stops with exit code 3 before it plans or spends anything; `--guard`, `--dry-run` and `--help` still work.
+- **A native Antigravity plugin**: `agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration` installs it for the Antigravity App, IDE and `agy` CLI (INSTALL, Method 1b). `agy plugin validate` passes with one warning: Antigravity does not read the Claude Code hooks file.
+- **Your interactive agy keeps its shell**: where agy has `--settings`, `patch_agy_permissions.py` no longer adds `deny command(*)` to `~/.gemini/antigravity-cli/settings.json`, `doctor.py` no longer asks for it, and `patch_agy_permissions.py --free-shell` takes back the one an older version added (backup first).
+- The README in Simplified Chinese (`README.zh-CN.md`) ships with this release.
+
 ## 1.126.0 — 2026-11-28
 
 A model's name now starts that model on the best route you have, you can read the answers that are ready while slow voices still run, and a round stopped from outside cleans up after itself.

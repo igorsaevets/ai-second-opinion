@@ -450,10 +450,25 @@ def check_agy_permissions(r, mod):
     except Exception:                                                         # noqa: BLE001
         summary = "rule set current (could not read the patch script to describe it)"
 
-    if shell_denied is False:
+    # R199 И-2 (2026-11-29): an agy that takes --settings gets the shell deny inside every review run's own fence
+    # (orchestrate._agy_run_fence), so the global file need not hold it - and without it the interactive agy
+    # keeps its shell, which our skill needs to run there at all.
+    try:
+        fenced = bool(mod.agy_settings_flag_ready())
+    except Exception:                                                         # noqa: BLE001
+        fenced = False
+    if shell_denied is False and fenced:
+        r.ok("agy permissions",
+             "%s. Shell not denied in the global file: this agy takes --settings, so every review run denies "
+             "it in its own fence and the interactive agy keeps its shell" % summary)
+    elif shell_denied is False:
         r.ok("agy permissions",
              "%s. Shell NOT denied (--keep-shell): the interactive TUI keeps its shell, and a "
              "headless run that reaches for one still loses the whole review" % summary)
+    elif shell_denied and fenced:
+        r.ok("agy permissions",
+             "%s, plus the shell. This agy takes --settings, so reviews deny the shell per run anyway: "
+             "`python patch_agy_permissions.py --free-shell` gives the interactive agy its shell back" % summary)
     else:
         r.ok("agy permissions",
              "%s, plus the shell. A denial is survivable - only an UNLISTED tool is fatal"

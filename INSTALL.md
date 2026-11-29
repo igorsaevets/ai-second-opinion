@@ -83,6 +83,34 @@ plugin automatically:
 
 ---
 
+## Method 1b — Antigravity plugin (App, IDE, `agy` CLI) — since 1.127.0
+
+The same plugin folder carries a native Antigravity manifest (`.antigravity-plugin/plugin.json`). One command:
+
+```
+agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration
+```
+
+The Antigravity App, the Antigravity IDE and the `agy` CLI read the same plugins folder
+(`~/.gemini/config/plugins/`), so one install serves all three. To update, run the same command again: it
+replaces the installed copy. `agy plugin validate <the same URL>` checks the folder without installing it. The
+plugin's Claude Code hooks (the session-start update notice, the duplicate-key guard) do not run in Antigravity;
+`doctor.py` and every real round still say when a newer release exists.
+
+To RUN the skill from the interactive `agy` CLI, its shell must not be denied machine-wide. Older versions of this
+kit denied it: `patch_agy_permissions.py` added `deny command(*)` to `~/.gemini/antigravity-cli/settings.json`.
+Since 1.127.0 every review run carries its own deny list through `agy --settings`, so where your agy has that
+flag you can take the machine-wide shell deny back:
+
+```
+python <skill folder>/patch_agy_permissions.py --free-shell
+```
+
+It removes that one rule only, backs the file up first (`--revert` restores it), and refuses on an agy without
+`--settings`.
+
+---
+
 ## Method 2 — Installer script
 
 Download the repository (green **Code** button → **Download ZIP**, or `git clone`), unpack it, and
@@ -127,6 +155,7 @@ plugins/model-orchestration/skills/model-orchestration/
 | Claude Code (Windows) | `%USERPROFILE%\.claude\skills\model-orchestration\` |
 | Claude Code (macOS/Linux) | `~/.claude/skills/model-orchestration/` |
 | Any `agentskills.io` agent (Cursor, Codex, Gemini CLI, Kimi, Qwen, etc.) | `~/.agents/skills/model-orchestration/` |
+| Antigravity (App, IDE, `agy` CLI) | `~/.gemini/config/skills/model-orchestration/` - or the plugin, Method 1b |
 | **opencode** (Windows) | `%USERPROFILE%\.config\opencode\skills\model-orchestration\` |
 | **opencode** (macOS/Linux) | `~/.config/opencode/skills/model-orchestration/` |
 
@@ -891,6 +920,12 @@ why, for this CLI, the answer to a permissions problem is never `--dangerously-s
 costs.)
 
 `doctor.py` re-checks this on every run and tells you if it has been reverted.
+
+**Since 1.127.0 the shell rule travels with each run where agy has `--settings`.** Every review run passes its own
+permission file (`agy --settings`) that denies the shell (unless the channel runs with bypass) and closes every
+MCP server that is not a search or page-reading one, so a server that can run commands or act on your accounts is
+out of a reviewer's reach. On such an agy the patch no longer adds `deny command(*)` to the machine-wide file,
+`doctor.py` no longer asks for it, and `--free-shell` takes back the one an older version added (Method 1b).
 
 The plain `gemini` CLI is **not** a substitute — on a personal-tier account it fails with an
 ineligible-tier error.

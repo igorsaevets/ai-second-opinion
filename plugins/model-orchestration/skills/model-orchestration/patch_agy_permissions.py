@@ -6,6 +6,7 @@ patch_agy_permissions.py - make headless `agy` runs survivable.
     python patch_agy_permissions.py --dry-run     # show the diff, change nothing
     python patch_agy_permissions.py               # apply
     python patch_agy_permissions.py --keep-shell  # apply, but leave the shell rule alone
+    python patch_agy_permissions.py --free-shell  # take back ONLY deny command(*) (agy with --settings, R199)
     python patch_agy_permissions.py --revert      # restore the newest backup
     python patch_agy_permissions.py --check       # exit 1 if the config is stale (for doctor/CI)
 
@@ -178,6 +179,22 @@ DENY = [
 SHELL_DENY = "command(*)"
 
 
+def fence_carries_shell():
+    """True when the agy here takes `--settings` (orchestrate.agy_settings_flag_ready, R199 И-2): every review run
+    then denies the shell in its own per-run file, so this machine-wide file need not - and the interactive agy
+    keeps its shell. False whenever that cannot be shown (no orchestrate.py beside this script, no agy, an old
+    agy): the safe answer is the old one."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "_agy_orch_fence", os.path.join(os.path.dirname(os.path.abspath(__file__)), "orchestrate.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return bool(mod.agy_settings_flag_ready())
+    except Exception:                                                         # noqa: BLE001
+        return False
+
+
 def load(path=SETTINGS):
     if not os.path.exists(path):
         return {}
@@ -193,6 +210,31 @@ def missing(cfg, keep_shell=False):
     want_deny = [d for d in DENY if not (keep_shell and d == SHELL_DENY)]
     return ([r for r in ALLOW if r not in allow],
             [r for r in want_deny if r not in deny])
+
+
+def free_shell(cfg):
+    """--free-shell: take back ONLY `deny command(*)` - the rule this script once added - with a backup first."""
+    perms = cfg.get("permissions") or {}
+    deny = perms.get("deny") or []
+    if SHELL_DENY not in deny:
+        print("agy shell: not denied in %s - nothing to take back" % SETTINGS)
+        return 0
+    if not fence_carries_shell():
+        print("agy shell: NOT taken back. The agy here does not take --settings (or could not be asked), so a "
+              "review run has no fence of its own and would lose its whole answer on its first shell call. "
+              "Update agy, then re-run this command. Nothing was changed.")
+        return 1
+    bak = SETTINGS + ".bak." + time.strftime("%Y%m%d-%H%M%S")
+    shutil.copy2(SETTINGS, bak)
+    perms["deny"] = [r for r in deny if r != SHELL_DENY]
+    tmp = SETTINGS + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, SETTINGS)   # atomic: a half-written settings.json locks the CLI out
+    print("agy shell: `deny %s` taken back from %s (the other %d deny rule(s) unchanged); backup -> %s\n"
+          "  every review run still denies the shell in its own --settings fence; undo: --revert"
+          % (SHELL_DENY, SETTINGS, len(perms["deny"]), bak))
+    return 0
 
 
 def newest_backup():
@@ -212,6 +254,9 @@ def main():
     ap.add_argument("--keep-shell", action="store_true",
                     help="do not add deny command(*) - keeps the interactive TUI's shell, and "
                          "keeps the headless failure it causes")
+    ap.add_argument("--free-shell", action="store_true",
+                    help="take back ONLY deny command(*) (backup first) - for an agy that takes --settings, "
+                         "where every review run denies the shell in its own fence (R199)")
     a = ap.parse_args()
 
     if a.revert:
@@ -238,8 +283,16 @@ def main():
               % SETTINGS)
         return 0
 
-    cfg = load()
-    add_a, add_d = missing(cfg, a.keep_shell)
+    cfg = load(SETTINGS)   # R199 И-2: the module global, not load()'s default bound at import
+    if a.free_shell:
+        return free_shell(cfg)
+    # R199 И-2: an agy that takes --settings carries the shell deny in every review run's own fence, so this
+    # machine-wide file need not hold it (and the interactive agy keeps its shell); --check and apply follow that.
+    fenced = (not a.keep_shell) and fence_carries_shell()
+    add_a, add_d = missing(cfg, a.keep_shell or fenced)
+    if fenced and not a.check:
+        print("this agy takes --settings: every review run denies the shell in its own fence, so the shell "
+              "rule is not added here (the interactive agy keeps its shell)")
 
     if a.check:
         if not add_a and not add_d:

@@ -119,6 +119,18 @@ CLI bills that key instead of the claude.ai login, and this channel is subscript
 
 `cclopus47` (Claude Opus 4.7, since 1.126.0) launches the CLI the same way. It ships **on but named-only**: no panel or group word starts it, only its own name or «only opus 4.7» / «только опус 4.7» - naming it is the decision, and the plan prints the bypass line first. Before it runs, the harness asks `claude auth status`; where the CLI is not signed in with a claude.ai subscription (an API key or a cloud provider), the run stops before anything is sent. The same check now guards `cclopus46`.
 
+## Antigravity reviewers: one fence per run (1.127.0)
+
+Since 1.127.0 every `agy` review run passes its own permission file (`agy --settings`, written into the run's
+workspace). It denies the shell unless that channel runs with bypass, and closes every MCP server `agy mcp list`
+names that is not a known search or page-reading server - a server it cannot classify is closed, and when the list
+cannot be read a fixed list of action servers is. A session file REPLACES the machine-wide list of the same name,
+so the run's list also carries the machine-wide deny rules. Why: measured on agy 1.5.20, the machine-wide
+`mcp(*)` allow let a reviewer run PowerShell through a Windows-automation MCP server past `deny command(*)`, and
+reach GitHub, GitLab, an ads account and a browser holding the user's logins. Under bypass agy ignores a
+`command()` deny but honours an `mcp()` one, so the MCP fence holds there too. A process started by a round that
+runs the harness again exits 3 before it plans (no round inside a round).
+
 ## Bypass opt-in for the other CLI channels (R88, v1.63.0)
 
 Since v1.63.0 the other CLI channels — `codex`, `grokbuild`, `agy38flash`, since 1.115.0 `agy4argon`,

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "model-orchestration",
+  "displayName": "AI Second Opinion",
+  "version": "1.127.0",
+  "description": "Ask several AI models (Codex, Gemini, Grok, Kimi, Qwen and more) the same question in parallel and get a checked second opinion on code, plans or documents.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Get a second opinion on this plan",
+    "Ask the cheap panel to review this file and list where the models disagree",
+    "Check that my second-opinion setup is ready"
+  ],
+  "author": {
+    "name": "igorsaevets",
+    "url": "https://github.com/igorsaevets"
+  },
+  "homepage": "https://secondai.net",
+  "repository": "https://github.com/igorsaevets/ai-second-opinion",
+  "license": "MIT",
+  "keywords": [
+    "review",
+    "second-opinion",
+    "codex",
+    "gemini",
+    "verification",
+    "fact-checking",
+    "citations"
+  ]
+}

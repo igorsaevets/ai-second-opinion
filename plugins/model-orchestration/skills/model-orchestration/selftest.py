@@ -8262,6 +8262,8 @@ def main():
                   suite_r197_i2_kimi_direct_opus_cc,
                   suite_r193_i3_stop_from_outside,
                   suite_r190_i9_voice_words,
+                  suite_r199_agy_reviewer_fence,
+                  suite_r199_i2_antigravity_release,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
                   suite_r169_agy_argon,
@@ -25112,6 +25114,245 @@ def suite_r195_meter_order():
           "R195 (g) [fix] the relay meter records each request's usage and cost before the client has its answer (a "
           "slow cost step: the spend is on the meter when the answer arrives; the record has both requests' tokens)",
           "seen_usd=%s input_tokens=%s err=%s" % (seen, rec.get("input_tokens"), rec.get("error")))
+
+
+def suite_r199_agy_reviewer_fence():
+    """R199 (2026-11-29). Igor: «В Gemini тоже теперь можно добавлять MCP и Skills ... давай добавим и наш.» On the
+    way, measured on agy 1.5.20: agy shows our own skill to every reviewer run (it reads ~/.agents/skills since
+    1.5.16), and the `mcp(*)` allow let a reviewer run PowerShell through the windows-mcp server (probe P4a) past
+    the `deny command(*)` rule. The fence now travels with each run in a --settings file:
+      (a) [fix] the run's deny list closes every configured MCP server that is not a search / page-reading one,
+          denies the shell unless bypass, and carries the global deny rules (a --settings list REPLACES the
+          global list of the same name - P2 / P3);
+      (b) [fix] `agy mcp list` is read from its table; when it cannot be read, the fallback action servers close;
+      (c) [fix] _agy_run_fence writes the file only when agy has --settings, and _agy_once passes it;
+      (d) [guard] no server that patch_agy_permissions.DENY narrows tool by tool (it is meant to stay open,
+          or a per-tool deny would be pointless) is ever closed wholesale.
+    """
+    import inspect
+    import json as _json
+    import tempfile as _tf
+    import orchestrate as o
+    import patch_agy_permissions as pap
+    section("R199: the agy reviewer fence travels with the run")
+    table = ("NAME                  TYPE   STATUS   COMMAND/URL\n"
+             "jina-mcp-server       stdio  enabled  npx mcp-remote https://x\n"
+             "windows-mcp           stdio  enabled  C:\\x\\windows-mcp.exe\n"
+             "github                stdio  disabled C:\\y\\github.exe\n"
+             "exa                   http   enabled  https://mcp.exa.ai/mcp\n"
+             "brand-new-server      http   enabled  https://z.example/mcp\n")
+    names = o._agy_parse_mcp_list(table)
+    check(names == ["jina-mcp-server", "windows-mcp", "github", "exa", "brand-new-server"],
+          "(b) the `agy mcp list` table gives the server names", repr(names))
+    deny, closed = o._agy_run_deny(names, False, ["mcp(firecrawl/firecrawl_search)", "command(*del *)"])
+    check("command(*)" in deny, "(a) the shell is denied for a normal run")
+    check(all(r in deny for r in ("mcp(windows-mcp/*)", "mcp(github/*)", "mcp(brand-new-server/*)")),
+          "(a) an action server, a disabled one and an unknown new one are closed", repr(closed))
+    check("mcp(jina-mcp-server/*)" not in deny and "mcp(exa/*)" not in deny,
+          "(a) the search / page-reading servers stay open")
+    check("mcp(firecrawl/firecrawl_search)" in deny and "command(*del *)" in deny,
+          "(a) the global deny rules travel with the run (a session list replaces the global one)")
+    check(closed == ["brand-new-server", "github", "windows-mcp"], "(a) the closed list is named", repr(closed))
+    deny_b, _ = o._agy_run_deny(names, True, [])
+    check("command(*)" not in deny_b and "mcp(windows-mcp/*)" in deny_b,
+          "(a) bypass keeps its shell, the MCP servers stay closed (an mcp() deny holds under bypass, R57)")
+    deny_f, closed_f = o._agy_run_deny(None, False, [])
+    check(set(closed_f) == set(o.AGY_ACTION_MCP_FALLBACK) - set(o.AGY_REVIEW_MCP_SERVERS)
+          and "mcp(windows-mcp/*)" in deny_f, "(b) `agy mcp list` unreadable -> the fallback action servers close")
+    saved = o._agy_cached_run
+    try:
+        o._agy_cached_run = lambda b, a, t: ("usage ... --settings  Settings for this session only"
+                                             if a == ["--help"] else table)
+        with _tf.TemporaryDirectory() as td:
+            fence = o._agy_run_fence(td, "agy", False)
+            data = _json.load(open(fence["path"], encoding="utf-8")) if fence else {}
+        got = (data.get("permissions") or {}).get("deny") or []
+        check(bool(fence) and "mcp(windows-mcp/*)" in got and "command(*)" in got and fence["shell"],
+              "(c) the run's --settings file holds the fence", repr(fence and fence.get("closed")))
+        o._agy_cached_run = lambda b, a, t: "usage ... --sandbox only" if a == ["--help"] else table
+        with _tf.TemporaryDirectory() as td:
+            check(o._agy_run_fence(td, "agy", False) is None, "(c) an agy without --settings gets no file")
+    finally:
+        o._agy_cached_run = saved
+    src = inspect.getsource(o._agy_once)
+    i_f, i_s = src.find("_agy_run_fence(workdir, binary, bypass)"), src.find("_agy_stagger()")
+    check(0 <= i_f < i_s and '"--settings", fence["path"]' in src,
+          "(c) _agy_once builds the fence and passes --settings before the start stagger")
+    named = sorted({r[4:].split("/")[0] for r in pap.DENY if r.startswith("mcp(") and not r.endswith("/*)")})
+    check(bool(named) and all(s in o.AGY_REVIEW_MCP_SERVERS for s in named),
+          "(d) every server the shipped deny list narrows tool by tool stays open", repr(named))
+    # (e) no round inside a round: a child of a round that runs the harness is refused before anything starts.
+    env_on = {o.NESTED_ENV: "4242"}
+    check(o._nested_refusal(["--brief", "b.md"], {}) is None, "(e) a person's own run is not refused")
+    check("refused" in (o._nested_refusal(["--brief", "b.md"], env_on) or ""),
+          "(e) a run started inside a round is refused")
+    check(all(o._nested_refusal([f, "x"], env_on) is None for f in ("--guard", "--guard-launch", "--dry-run")),
+          "(e) the harness's own --guard children and a --dry-run still run inside a round")
+    entry = open(HERE / "orchestrate.py", encoding="utf-8").read().split('if __name__ == "__main__":')[-1]
+    i_r, i_e, i_c = entry.find("_nested_refusal("), entry.find("os.environ[NESTED_ENV]"), entry.find("_crash_handler()")
+    check(0 <= i_r < i_e < i_c, "(e) the entry refuses first, then marks every child, then runs")
+    p = run_cli(["--only", "agy38flash"], env_on, timeout=120)
+    check(p.returncode == 3 and "Nothing was started" in (p.stderr or ""),
+          "(e) live: the harness started with the round's variable exits 3 and starts nothing",
+          "rc=%s %s" % (p.returncode, (p.stderr or "")[-160:]))
+    p = run_cli(["--only", "agy38flash", "--dry-run"], env_on, timeout=180)
+    check(p.returncode == 0 and "refused" not in (p.stderr or ""), "(e) live control: a --dry-run inside a round plans",
+          "rc=%s" % p.returncode)
+
+
+def suite_r199_i2_antigravity_release():
+    """R199 И-2 (2026-11-29): the kit release that carries R199's agy fence.
+      (a) [fix] agy_settings_flag_ready is the one home for «does this agy take --settings» (help with / without the
+          flag, an agy that cannot be asked);
+      (b) [fix] the permission preflight no longer demands the global `deny command(*)` where agy takes --settings
+          (the fence carries it per run) and still does where it does not;
+      (c) [fix] patch_agy_permissions --free-shell takes back ONLY the shell deny, with a backup, and refuses (file
+          unchanged) on an agy without --settings; --check is current without the shell deny only where it may be;
+      (d) [fix] the plugin folder carries a native Antigravity manifest: the schema's keys only, a kebab-case name,
+          <= 3 prompts, a 120-160 char description, a logo file that exists, a README beside the manifest.
+    """
+    import contextlib as _cl
+    import io as _io
+    import json as _json
+    import os as _os
+    import re as _re
+    import shutil as _sh
+    import tempfile as _tf
+    import importlib.util as _ilu
+    import orchestrate as o
+    import patch_agy_permissions as pap
+    section("R199 И-2: --settings carries the shell deny; patch --free-shell; the Antigravity manifest")
+    saved = o._agy_cached_run
+    try:
+        o._agy_cached_run = lambda b, a, t: "Flags:\n  --settings string   settings for this session"
+        check(o.agy_settings_flag_ready("agy-x") is True, "(a) help with --settings -> ready")
+        o._agy_cached_run = lambda b, a, t: "Flags:\n  --sandbox"
+        check(o.agy_settings_flag_ready("agy-x") is False, "(a) help without --settings -> not ready")
+        o._agy_cached_run = lambda b, a, t: None
+        check(o.agy_settings_flag_ready("agy-x") is False, "(a) an agy that cannot be asked -> not ready")
+    finally:
+        o._agy_cached_run = saved
+
+    tmp = _tf.mkdtemp(prefix="r199i2-")
+    keep = {k: _os.environ.get(k) for k in ("USERPROFILE", "HOME")}
+    saved_ready = o.agy_settings_flag_ready
+    try:
+        _os.environ["USERPROFILE"] = tmp
+        _os.environ["HOME"] = tmp
+        d = _os.path.join(tmp, ".gemini", "antigravity-cli")
+        _os.makedirs(d)
+        noshell = {"permissions": {"allow": list(pap.ALLOW),
+                                   "deny": [r for r in pap.DENY if r != pap.SHELL_DENY]}}
+        with open(_os.path.join(d, "settings.json"), "w", encoding="utf-8") as f:
+            _json.dump(noshell, f)
+        o.agy_settings_flag_ready = lambda binary=None: True
+        p_on = o.agy_permission_preflight()
+        o.agy_settings_flag_ready = lambda binary=None: False
+        p_off = o.agy_permission_preflight()
+        check(pap.SHELL_DENY in pap.DENY, "(b) the patcher still ships the shell rule for an agy without --settings")
+        check(p_on is None, "(b) agy with --settings: no global shell deny demanded", repr(p_on)[:200])
+        check(bool(p_off) and pap.SHELL_DENY in (p_off or ""),
+              "(b) agy without --settings: the global shell deny is still demanded", repr(p_off)[:200])
+    finally:
+        o.agy_settings_flag_ready = saved_ready
+        for k, v in keep.items():
+            if v is None:
+                _os.environ.pop(k, None)
+            else:
+                _os.environ[k] = v
+
+    pdir = _os.path.join(tmp, "patch")
+    _os.makedirs(pdir)
+    sp = _os.path.join(pdir, "settings.json")
+    full = {"permissions": {"allow": ["mcp(*)"], "deny": ["command(*)", "mcp(firecrawl/firecrawl_crawl)"]},
+            "other": 1}
+    with open(sp, "w", encoding="utf-8") as f:
+        _json.dump(full, f)
+    s_settings, s_fence, s_argv = pap.SETTINGS, pap.fence_carries_shell, sys.argv
+    try:
+        pap.SETTINGS = sp
+        pap.fence_carries_shell = lambda: False
+        sys.argv = ["patch_agy_permissions.py", "--free-shell"]
+        with _cl.redirect_stdout(_io.StringIO()) as buf:
+            rc_no = pap.main()
+        with open(sp, encoding="utf-8") as f:
+            after_no = _json.load(f)
+        check(rc_no == 1 and after_no == full and "NOT taken back" in buf.getvalue(),
+              "(c) --free-shell refused on an agy without --settings, file unchanged", "rc=%r" % rc_no)
+        pap.fence_carries_shell = lambda: True
+        with _cl.redirect_stdout(_io.StringIO()) as buf:
+            rc_yes = pap.main()
+        with open(sp, encoding="utf-8") as f:
+            after = _json.load(f)
+        baks = sorted(x for x in _os.listdir(pdir) if x.startswith("settings.json.bak."))
+        check(rc_yes == 0 and after["permissions"]["deny"] == ["mcp(firecrawl/firecrawl_crawl)"]
+              and after["permissions"]["allow"] == ["mcp(*)"] and after.get("other") == 1,
+              "(c) --free-shell takes back ONLY `deny command(*)`", repr(after)[:200])
+        bak_ok = False
+        if len(baks) == 1:
+            with open(_os.path.join(pdir, baks[0]), encoding="utf-8") as f:
+                bak_ok = _json.load(f) == full
+        check(bak_ok, "(c) ... and a backup holds the file as it was", repr(baks))
+        with open(sp, "w", encoding="utf-8") as f:
+            _json.dump(noshell, f)
+        sys.argv = ["patch_agy_permissions.py", "--check"]
+        with _cl.redirect_stdout(_io.StringIO()):
+            rc_c_on = pap.main()
+        pap.fence_carries_shell = lambda: False
+        with _cl.redirect_stdout(_io.StringIO()) as buf:
+            rc_c_off = pap.main()
+        check(rc_c_on == 0, "(c) --check: current without the shell deny where agy takes --settings", "rc=%r" % rc_c_on)
+        check(rc_c_off == 1 and pap.SHELL_DENY in buf.getvalue(),
+              "(c) --check: the shell deny still missing where agy does not", "rc=%r" % rc_c_off)
+    finally:
+        pap.SETTINGS, pap.fence_carries_shell, sys.argv = s_settings, s_fence, s_argv
+        _sh.rmtree(tmp, ignore_errors=True)
+
+    keys = {"$schema", "name", "displayName", "description", "version", "disabled", "logo", "suggestedPrompts",
+            "skills", "author", "homepage", "repository", "license", "keywords", "extensions"}
+    here = _os.path.dirname(_os.path.abspath(o.__file__))
+    pkg_py = _os.path.join(here, "package.py")
+    plugin_root = _os.path.dirname(_os.path.dirname(here))
+    built = _os.path.join(plugin_root, ".antigravity-plugin", "plugin.json")
+    m = None
+    logo_file = readme = None
+    if _os.path.isfile(pkg_py):
+        spec = _ilu.spec_from_file_location("_pkg_r199i2", pkg_py)
+        pk = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(pk)
+        m = pk.antigravity_plugin_json("someone", "some-repo")
+        logo_dst = pk.KIT_RENAME.get("antigravity-logo.svg", "")
+        check(logo_dst.replace(_os.sep, "/").endswith("/" + m["logo"]),
+              "(d) the kit logo lands where the manifest's logo points", logo_dst)
+        logo_file = _os.path.join(here, pk.KIT_DIR, "antigravity-logo.svg")
+        readme = _os.path.join(here, pk.KIT_DIR, "antigravity-readme.md")
+        check(m["version"] == pk.VERSION, "(d) the manifest carries the release version")
+    elif _os.path.isfile(built):
+        with open(built, encoding="utf-8") as f:
+            m = _json.load(f)
+        logo_file = _os.path.join(plugin_root, *m.get("logo", "-").split("/"))
+        readme = _os.path.join(plugin_root, ".antigravity-plugin", "README.md")
+        vf = _os.path.join(here, "VERSION")
+        if _os.path.isfile(vf):
+            with open(vf, encoding="utf-8") as f:
+                check(m.get("version") == f.read().strip(), "(d) the built manifest carries this tree's VERSION")
+    else:
+        print("  (d) skipped - neither package.py nor a built plugin folder here (a copied install)")
+    if m is not None:
+        check(set(m) <= keys, "(d) only the schema's keys (additionalProperties false)", repr(sorted(set(m) - keys)))
+        check(bool(_re.match(r"^[a-z0-9]+(-[a-z0-9]+)*$", m.get("name", ""))), "(d) a kebab-case name")
+        pr = m.get("suggestedPrompts") or []
+        check(1 <= len(pr) <= 3 and all(p.strip() for p in pr), "(d) 1-3 suggested prompts", repr(len(pr)))
+        check(120 <= len(m.get("description", "")) <= 160, "(d) a 120-160 char description",
+              repr(len(m.get("description", ""))))
+        dn = m.get("displayName", "")
+        check(bool(dn) and not _re.match(r"(?i)(antigravity|gemini|claude|cursor)\b", dn)
+              and not _re.search(r"(?i)\b(plugin|mcp)$", dn), "(d) a displayName the field table allows", dn)
+        au = m.get("author")
+        check(isinstance(au, dict) and str(au.get("url", "")).startswith("https://"), "(d) an author with an https url")
+        check(str(m.get("logo", "")).lower().endswith((".svg", ".png", ".jpg", ".jpeg", ".webp"))
+              and bool(logo_file) and _os.path.isfile(logo_file), "(d) the logo file exists", repr(logo_file))
+        check(bool(readme) and _os.path.isfile(readme), "(d) the README beside the manifest exists", repr(readme))
 
 
 def suite_r195_i2_neon_standard():

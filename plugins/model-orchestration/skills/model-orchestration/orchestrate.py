@@ -12772,7 +12772,10 @@ def agy_permission_preflight():
         spec = importlib.util.spec_from_file_location("_agy_patch", patch_py)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        add_a, add_d = mod.missing(cfg)
+        # R199 И-2 (2026-11-29): an agy that takes --settings gets the shell deny in every review run's own fence
+        # (_agy_run_fence), so the global file need not hold it - and without it the interactive agy keeps its
+        # shell, which our skill needs to run there at all.
+        add_a, add_d = mod.missing(cfg, keep_shell=agy_settings_flag_ready())
     except Exception:                                                         # noqa: BLE001
         # The script is optional in a copied install. Fall back to the weakest useful question -
         # "is ANY mcp rule present" - and say plainly that this is the degraded check, so a
@@ -14235,6 +14238,116 @@ def _write_agy_agent(workdir):
     return d
 
 
+# 🔴🔴 R199 (2026-11-29): THE REVIEWER'S FENCE TRAVELS WITH THE RUN (`--settings`), NOT IN THE GLOBAL FILE.
+# Measured on agy 1.5.20 (probes and outputs: D:\Claude Code\runs\r199-gemini-skill-mcp\FINDINGS.md):
+#  - `mcp(*)` was allowed for every reviewer run, so the PowerShell tool of the windows-mcp server ran
+#    `echo R199PROBE` (P4a) - a shell the `deny command(*)` rule never covered. The same allow left github,
+#    gitlab, google-ads, playwright-extension (the real Chrome with its logins) and windows-uia-mcp in reach,
+#    and any server added later joined them without a word.
+#  - an UNLISTED tool still throws the whole answer away (P5: soft-denied, response ""), an explicitly
+#    DENIED one does not (P3: a tool error, the run finished) - so the fence is deny rules, never a
+#    narrower allow list.
+#  - `--settings` REPLACES a permissions list of the same name instead of merging it (P2: a session allow
+#    list left the global deny in force; P3: a session deny list removed the global `command(*)` deny), so
+#    the session deny list carries every global deny rule as well.
+# A server named here stays open to the reviewer (search and page reading); every other configured server
+# is denied wholesale for the run - a new server stays closed until someone names it here.
+AGY_REVIEW_MCP_SERVERS = frozenset({
+    "jina-mcp-server", "crawl4ai", "scrapling", "scrapling-05", "firecrawl", "cloakbrowser", "playwright",
+    "exa", "tavily", "parallel-search", "nimble", "brave-search", "perplexity", "context7", "page2ai",
+})
+# Closed only when `agy mcp list` cannot be read: the action-capable servers seen on a real machine.
+AGY_ACTION_MCP_FALLBACK = ("windows-mcp", "windows-uia-mcp", "github", "gitlab", "google-ads",
+                           "playwright-extension", "desktop-commander", "filesystem", "ironmemo-staging",
+                           "parallel-task")
+_AGY_FENCE_CACHE = {}
+_AGY_FENCE_LOCK = threading.Lock()
+
+
+def _agy_cached_run(binary, args, timeout):
+    """stdout of `agy <args>` once per process (None on failure); panels start agy channels in threads."""
+    key = (binary, tuple(args))
+    with _AGY_FENCE_LOCK:
+        if key not in _AGY_FENCE_CACHE:
+            out = None
+            try:
+                r = subprocess.run([binary] + list(args), capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=timeout)
+                if r.returncode == 0:
+                    out = (r.stdout or "") + (r.stderr or "")
+            except Exception:                                                 # noqa: BLE001
+                out = None
+            _AGY_FENCE_CACHE[key] = out
+        return _AGY_FENCE_CACHE[key]
+
+
+def agy_settings_flag_ready(binary=None):
+    """True when this agy takes `--settings`: every review run then carries its own fence, shell deny included.
+
+    R199 И-2 (2026-11-29): one home for the question - the fence (_agy_run_fence), the permission preflight
+    (doctor) and patch_agy_permissions.py (`--check`, apply, `--free-shell`) all ask here."""
+    b = binary or agy_bin()
+    if not b:
+        return False
+    helptext = _agy_cached_run(b, ["--help"], 30)
+    return bool(helptext) and "--settings" in helptext
+
+
+def _agy_parse_mcp_list(text):
+    """Server names from `agy mcp list` - a `NAME TYPE STATUS COMMAND/URL` table (agy 1.5.20)."""
+    names = []
+    for line in (text or "").splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] != "NAME" and parts[2] in ("enabled", "disabled"):
+            names.append(parts[0])
+    return names
+
+
+def _agy_global_deny():
+    """The deny rules the global file holds plus the ones patch_agy_permissions.py ships."""
+    rules = []
+    path = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli", "settings.json")
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            rules = list(((json.load(f).get("permissions") or {}).get("deny")) or [])
+    except Exception:                                                         # noqa: BLE001
+        rules = []
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "_agy_patch_fence", os.path.join(SKILL_DIR, "patch_agy_permissions.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        rules += list(getattr(mod, "DENY", None) or [])
+    except Exception:                                                         # noqa: BLE001
+        pass
+    return [r for r in rules if isinstance(r, str)]
+
+
+def _agy_run_deny(servers, bypass, global_deny):
+    """(deny list, closed servers) for one reviewer run; servers=None means `agy mcp list` failed."""
+    deny = set(global_deny or [])
+    if not bypass:
+        deny.add("command(*)")
+    names = AGY_ACTION_MCP_FALLBACK if servers is None else servers
+    closed = sorted({s for s in names if s and s not in AGY_REVIEW_MCP_SERVERS})
+    deny.update("mcp(%s/*)" % s for s in closed)
+    return sorted(deny), closed
+
+
+def _agy_run_fence(workdir, binary, bypass):
+    """Write this run's `--settings` file and return what it closes; None when agy has no --settings."""
+    if not agy_settings_flag_ready(binary):
+        return None
+    servers_text = _agy_cached_run(binary, ["mcp", "list"], 60)
+    servers = _agy_parse_mcp_list(servers_text) if servers_text is not None else None
+    deny, closed = _agy_run_deny(servers, bypass, _agy_global_deny())
+    path = os.path.join(workdir, "agy-run-settings.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"permissions": {"deny": deny}}, f, indent=1)
+    return {"path": path, "closed": closed, "listed": servers is not None, "shell": not bypass}
+
+
 # `]` is excluded so a markdown link `[label](url)` does not swallow the closing bracket. 🔴 That
 # same exclusion TRUNCATES a bracketed IPv6 URL: `http://[::1]/` matches as `http://[::1`, whose
 # netloc has an opening bracket and no closing one - which is precisely what urlsplit rejects. So
@@ -15120,6 +15233,16 @@ def _agy_once(brief, marker, workdir, outfile, model=None, effort="high", timeou
     # --sandbox and the permission allowlist, so no write surface is opened by this.
     for d in (add_dirs or []):
         cmd += ["--add-dir", d]
+    fence = _agy_run_fence(workdir, binary, bypass)      # R199: the reviewer's fence travels with the run
+    if fence:
+        cmd += ["--settings", fence["path"]]
+        log("  [agy] reviewer fence for this run: %s%d MCP server(s) closed%s%s" % (
+            "shell denied, " if fence["shell"] else "", len(fence["closed"]),
+            (" (" + ", ".join(fence["closed"]) + ")") if fence["closed"] else "",
+            "" if fence["listed"] else " - `agy mcp list` failed, the fallback list was closed"))
+    else:
+        log("  [agy] this agy has no --settings flag: the run relies on the global permission file alone, "
+            "where an MCP server with a shell or write tools stays reachable (update agy)")
     waited = _agy_stagger()   # see _AGY_START_LOCK: concurrent starts corrupt a shared tool cache
     if waited > 0.5:
         log("  [agy] held %.0fs so this launch does not overlap another agy start - "
@@ -19114,5 +19237,32 @@ def _crash_handler():
         return 1
 
 
+NESTED_ENV = "AI_SECOND_OPINION_PARENT"
+# Flags a child of a round may still run: the harness starts itself with --guard / --guard-launch
+# (R193 И-3), and a plan or a help text spends nothing.
+NESTED_OK_FLAGS = frozenset({"--guard", "--guard-launch", "--dry-run", "--help", "-h"})
+
+
+def _nested_refusal(argv, environ):
+    """The refusal text when this process is a reviewer of a running round, else None (R199)."""
+    parent = environ.get(NESTED_ENV)
+    if not parent or NESTED_OK_FLAGS.intersection(argv):
+        return None
+    return ("orchestrate.py: refused - this process was started by a running AI Second Opinion round "
+            "(%s=%s), so it is one of that round's reviewers, and a round inside a round would spend a "
+            "second panel on the first one's brief. Nothing was started. If a person really ran this from "
+            "a terminal that a round opened, unset %s and run it again.\n" % (NESTED_ENV, parent, NESTED_ENV))
+
+
 if __name__ == "__main__":
+    # 🔴🔴 R199 (2026-11-29): NO ROUND INSIDE A ROUND. agy reads ~/.agents/skills since 1.5.16, so every
+    # agy reviewer lists THIS skill (probe P1), and on Igor's machine agy38flash runs with bypass, i.e. with
+    # a shell; other CLI voices read the shared skill folders too. Every child of a round inherits the
+    # variable below (the child environments are copies of os.environ), and a child that runs the harness
+    # is refused before anything is planned or spent.
+    _refusal = _nested_refusal(sys.argv[1:], os.environ)
+    if _refusal:
+        sys.stderr.write(_refusal)
+        sys.exit(3)
+    os.environ[NESTED_ENV] = str(os.getpid())
     sys.exit(_crash_handler())
