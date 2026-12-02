@@ -2319,7 +2319,7 @@ def apply_route(plan, reg, text):
         refused = p.pop("_needs_replacement", None)
         if not refused:
             continue
-        alts = [m for m in (reg["channels"][cname].get("models") or {}) if m != refused]
+        alts = served_alternatives(reg, cname, refused)   # R190 И-11: never a model the registry marks retired
         if not alts:
             p["enabled"] = False
             p["_route_off"] = True
@@ -2328,7 +2328,7 @@ def apply_route(plan, reg, text):
         else:
             p["model"] = alts[0]
             p["why"].append("NOTE: %s refused, no replacement named - fell back to %s "
-                            "(first alternative in channels.json)" % (refused, alts[0]))
+                            "(the first listed model that is not retired)" % (refused, alts[0]))
 
     # R153 И-11: the independent check, after every mode has run and before anything else reads the plan.
     # R195 И-2 (2026-11-22): moved BELOW the refused-model step. It ran before it, so «не используй неон» (a single-
@@ -2785,7 +2785,10 @@ def family_absent_from_panel(plan, reg, route=None, only=None, named=None, ready
                 "%r names a family, and this run excludes or leaves off every voice of it that could start in "
                 "the %r round: %s. Nothing of %r would run - drop the word, or name a member that can run here."
                 % (gname, chosen, "; ".join(_idle_why(c) for c in members), gname))
-        paid_all = [c for c in picked if (chans.get(c) or {}).get("cost") not in _NON_PAID_COSTS]
+        # R200: a plan channel (agy, codex, ... - is_subscription_channel) is not spend per call; its «mid» cost used
+        # to make kit «только неон» stop once Neon's voice gained a seat that is off there
+        paid_all = [c for c in picked if (chans.get(c) or {}).get("cost") not in _NON_PAID_COSTS
+                    and not is_subscription_channel(chans.get(c))]
         paid = [c for c in can if c in paid_all]
         idle = [c for c in members if c not in can and (chans.get(c) or {}).get("cost") in _NON_PAID_COSTS]
         # R197 И-2: a voice whose group says so (opus47voice - the operator 2026-11-27: «если есть подписка, то пусть
@@ -3697,8 +3700,10 @@ def resolve(reg, route=None, only=None, skip=None, sets=None, tier=None, panel=N
                 # R141: this line said «clamped to this model's ceiling» for EVERY codex run, so
                 # gpt-6-astra at xhigh (its ladder tops at max) read as running at its top - the
                 # one line that answers «is it at max?» answered yes when it was not.
-                p["_tier_note"] = ("timeout %s only - effort %s (%s)"
-                                   % (p["timeout"], p.get("effort"),
+                # R190 И-11 (2026-12-01): the service tier + the refused-model fallback, in the same line - BEFORE the
+                # effort, so the line still ends with the ceiling phrase (suite_r141_codex_sol (f) reads the end).
+                p["_tier_note"] = ("timeout %s only - %s - effort %s (%s)"
+                                   % (p["timeout"], _codex_tier_and_fallback(reg, cname, p), p.get("effort"),
                                       _ceiling_phrase(reg, cname, p["model"], p.get("effort"))))
             elif p.get("kind") == "opencode":
                 p["timeout"] = t.get("opencode_timeout", p.get("timeout") or 120)
@@ -3741,6 +3746,11 @@ def resolve(reg, route=None, only=None, skip=None, sets=None, tier=None, panel=N
                                    % (p.get("effort"),
                                       _ceiling_phrase(reg, cname, p["model"], p.get("effort")),
                                       p["timeout"]))
+            elif p.get("kind") in ("chatseat", "uiaseat"):
+                # R200: a chat seat in a panel (geminiseat): its effort is a label the seat's own UI offers, picked and
+                # read back by the driver - the tier changes nothing here
+                p["_tier_note"] = ("effort %s (the seat's own picker, read back by the driver), timeout %s - the "
+                                   "tier changes nothing" % (p.get("effort") or "-", p.get("timeout") or "-"))
             elif p.get("kind") == "qwencli":
                 # qwen CLI has NO --effort flag. The vendor-side defaultEffort in
                 # ~/.qwen/settings.json governs (xhigh for qwen3.8-max). Advisory here only.
@@ -3968,6 +3978,58 @@ def _ceiling_phrase(reg, cname, model, effort):
         return "no effort ladder listed for this model"
     top = max(ranked, key=EFFORT_ORDER.index)
     return "this model's ceiling" if effort == top else "this model's ceiling is %s" % top
+
+
+def served_alternatives(reg, cname, model):
+    """R190 И-11 (2026-12-01): the listed models a fallback may pick instead of `model`, in registry order - every one
+    but `model` and those the registry marks `retired`. Until R190 И-11 the route's refused-model step took the FIRST
+    listed model, which for codex was gpt-5.5: retired from Codex 2026-10-14, and on a ChatGPT sign-in Codex answers
+    «The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account» (measured 2026-12-01,
+    runs/r190-asale-wokey-models/i11/live_gpt55.out)."""
+    models = reg["channels"][cname].get("models") or {}
+    return [m for m, v in models.items() if m != model and not (v or {}).get("retired")]
+
+
+def codex_refusal_fallback(reg, cname, model, effort):
+    """R190 И-11: what a codex call runs when Codex refuses `model` at the start (orchestrate.call_codex keys on the
+    measured refusal): the channel's default model when that is another model the registry does not mark retired, else
+    the first served alternative; the effort clamped to that model's ladder. [model, effort], or None."""
+    alts = served_alternatives(reg, cname, model)
+    if not alts:
+        return None
+    dflt = reg["channels"][cname].get("model")
+    pick = dflt if dflt in alts else alts[0]
+    return [pick, _clamp_effort(reg, cname, pick, effort or reg["channels"][cname].get("effort"), {"why": []})]
+
+
+def _codex_tier_and_fallback(reg, cname, p):
+    """R190 И-11 (2026-12-01): the codex plan's service tier, a retired model's NOTE and the refused-model fallback -
+    each said in the plan, never silent. Returns the text for the channel's plan line.
+    - service tier: the registry's `service_tier` goes to the CLI as -c service_tier="<value>" (call_codex); the
+      reasons and the measurement are the registry's `_service_tier` note. None = the CLI's own setting, which on the
+      operator's machine asked for Fast (2x the included usage) on 2026-12-01.
+    - retired: a model the registry marks retired is planned as named (an API-key login may still serve it), with a
+      NOTE; Codex on a ChatGPT sign-in refuses it at the start and call_codex then runs the fallback.
+    - fallback: codex_refusal_fallback, stored in the plan as `refusal_fallback` for the dispatcher."""
+    ch = reg["channels"][cname]
+    mv = (ch.get("models") or {}).get(p.get("model")) or {}
+    if mv.get("retired"):
+        p["why"].append("NOTE: %s was retired from Codex on %s - on a ChatGPT sign-in Codex refuses it at the start "
+                        "(gpt-5.5 measured 2026-12-01), and this voice then runs the fallback named in its line"
+                        % (p.get("model"), mv.get("retired")))
+    tier = ch.get("service_tier")
+    p["service_tier"] = tier
+    fb = codex_refusal_fallback(reg, cname, p.get("model"), p.get("effort"))
+    p["refusal_fallback"] = fb
+    if not tier:
+        txt = "service tier: the CLI's own setting (none set here - it may be Fast, 2x the included usage)"
+    elif tier == "default":
+        txt = 'service tier Standard (-c service_tier="default": not Fast, whatever the CLI\'s own setting or the model\'s catalog default)'
+    else:
+        txt = 'service tier %s (-c service_tier="%s") - Fast counts 2x the included usage' % (tier.upper(), tier)
+    if fb:
+        txt += "; if Codex refuses %s at the start: %s at %s" % (p.get("model"), fb[0], fb[1])
+    return txt
 
 
 def _clamp_effort(reg, cname, model, want, slot):

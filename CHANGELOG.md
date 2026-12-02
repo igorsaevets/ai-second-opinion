@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.128.0 — 2026-12-02
+
+Codex runs GPT-6.2 Sol and GPT-6.2 Astra by name, every Codex call asks for the Standard service tier, and a model Codex refuses at the start falls back to one it serves.
+
+- **GPT-6.2 Sol and GPT-6.2 Astra by name**: "only codex 6.2 sol", "only gpt 6.2 astra", «только гпт 6.2 астра» (also «6.2 сол», «6.2 астра») run that model on your Codex CLI, efforts low to max (Ultra is left out). The kit's default Codex model stays GPT-6.1 Sol at xhigh.
+- **The bare word "astra" no longer names a model**: there are two Astras (GPT-6 and GPT-6.2), and before this release "only gpt 6.2 astra" ran GPT-6 Astra without saying so. "only astra" and "only codex astra" now stop and say why; say "6.2 astra" or "gpt-6 astra".
+- **Every Codex call asks for the Standard service tier** (`-c service_tier="default"`, Codex's own value for explicit Standard routing), and the plan says so. Without it a call took the tier from your Codex settings, which can be Fast (`priority`) - Codex's model list describes Fast as «increased usage».
+- **A model Codex refuses at the start falls back to one it serves**: the plan names the fallback («if Codex refuses <model> at the start: <fallback> at <effort>»), and the harness retries once on it, keeping the refused log as `CODEX.progress.refused.log`. GPT-5.5 and GPT-5.4 are marked retired: on a ChatGPT sign-in Codex refuses them («not supported when using Codex with a ChatGPT account»), so naming one prints a NOTE and plans the fallback.
+- The selftest probes that run a whole round stub the chat-panel seats too, so a selftest never sends its test brief to a web chat where a seat is enabled. The chat-panel seats themselves are not part of this kit.
+- New selftest suites: `suite_r190_i11_codex62`, `suite_r200_gemini_web_seat`, `suite_r202_i2_chat_attach`.
+
 ## 1.127.0 — 2026-11-29
 
 Antigravity reviewers are fenced per run, a round can no longer start a round inside itself, and the plugin installs natively in Antigravity.

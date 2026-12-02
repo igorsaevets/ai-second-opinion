@@ -91,6 +91,7 @@
 | "second opinion, CLI only" | 只运行经济档里的 CLI 智能体 |
 | "standard panel" 或 "all models"（参数 `--panel standard`） | **标准档评审团**：14 个模型 = 经济档 + GPT-6.1 Sol、Gemini 4 Neon、Kimi K3、Qwen 3.8 Max、GLM 5.3 |
 | "only codex"、"only qwen"、"only gpt 6.1 sol"（参数 `--only codex`） | 只运行点名的那一个 |
+| "only codex 6.2 sol"、"only gpt 6.2 astra" | 用你的 Codex CLI 运行 GPT-6.2 Sol 或 GPT-6.2 Astra（effort 从 low 到 max，不含 Ultra），和每次 Codex 调用一样使用 Standard 服务等级，计划里会写明。从 1.128.0 起，单独的 "astra" 不再指代任何模型（GPT-6 和 GPT-6.2 都有 Astra）：请写 "6.2 astra" 或 "gpt-6 astra" |
 | "only gemini 4 argon"、"only opus 4.7"、"add deepseek v4 pro" | 只在点名时才运行的模型：单独运行（only）或加入经济档（add） |
 | "don't use openrouter"（参数 `--skip openrouter`） | 除 OpenRouter 通道外的所有通道 |
 

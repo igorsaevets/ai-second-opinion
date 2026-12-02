@@ -5028,8 +5028,26 @@ def codex_quota_snapshot(timeout=12):
             pass
 
 
+# R190 И-11 (2026-12-01): a service tier is a word of letters (default / fast / flex); anything else is not passed.
+_SERVICE_TIER_RX = re.compile(r"[a-z]{3,12}")
+# The measured refusal of a model at the start (gpt-5.5 on a ChatGPT sign-in, 2026-12-01): «The 'gpt-5.5' model is
+# not supported when using Codex with a ChatGPT account.» - exit 1 in ~4 s, no answer.
+_CODEX_MODEL_REFUSED = "model is not supported when using Codex"
+
+
+def _codex_refused_model(path, model):
+    """R190 И-11: did Codex refuse `model` at the start? Keyed on the measured wording and the model's quoted id only -
+    a used-up limit («Your workspace is out of credits») or any other failure is not a model refusal."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            s = f.read(200000)
+    except OSError:
+        return False
+    return _CODEX_MODEL_REFUSED in s and ("'%s'" % model) in s
+
+
 def call_codex(brief, marker, workdir, outfile, model=None, effort=None, system=None,
-               timeout=None, bypass=False):
+               timeout=None, bypass=False, service_tier=None, fallback=None):
     """
     Prompt goes on STDIN and argv ends with "-". A positional prompt while something else pipes
     stdin makes it hang on 'Reading additional input from stdin...'.
@@ -5070,6 +5088,9 @@ def call_codex(brief, marker, workdir, outfile, model=None, effort=None, system=
            "--color", "never",
            "-m", model,
            "-c", 'model_reasoning_effort="%s"' % effort,
+           # R190 И-11: the plan's service tier (routing._codex_tier_and_fallback); none = the CLI's own setting.
+           *(["-c", 'service_tier="%s"' % service_tier]
+             if _SERVICE_TIER_RX.fullmatch(str(service_tier or "")) else []),
            "-c", "tools.web_search=true",    # NOT --search: that flag does not exist and kills the launch
            "-c", deny,                       # Firecrawl credit policy; see FIRECRAWL_DENY above
            # 🔴 2026-08-07: THE "NO TELEMETRY" CLAIM WAS HALF FALSE, and the half that was false
@@ -5115,6 +5136,23 @@ def call_codex(brief, marker, workdir, outfile, model=None, effort=None, system=
     if os.path.exists(outfile):
         with open(outfile, encoding="utf-8", errors="replace") as f:
             text = f.read()
+    # R190 И-11 (2026-12-01): Codex refused the model at the start - the measured shape (gpt-5.5 on a ChatGPT sign-in:
+    # exit 1 in ~4 s, no answer, the refusal in the event stream; runs/r190-asale-wokey-models/i11/live_gpt55.out). The
+    # plan named the model this voice runs then (routing.codex_refusal_fallback): ONE retry, and the refused call
+    # answered nothing. Any other failure - a used-up limit («Your workspace is out of credits») too - is not retried.
+    if (fallback and p.returncode != 0 and not text.strip() and fallback[0] != model
+            and _codex_refused_model(progress, model)):
+        try:
+            shutil.copyfile(progress, progress[:-4] + ".refused.log")
+        except OSError:
+            pass
+        res = call_codex(brief, marker, workdir, outfile, model=fallback[0], effort=fallback[1], system=system,
+                         timeout=timeout, bypass=bypass, service_tier=service_tier, fallback=None)
+        res.setdefault("notes", []).append(
+            "Codex refused %s at the start (%.0f s, «model is not supported when using Codex»), so this voice ran %s "
+            "at %s instead - the fallback the plan named" % (model, secs, fallback[0], fallback[1]))
+        res["refused_model"] = model
+        return res
     warn = []
     # Codex emits partial output and keeps thinking. Exit code 0 does not mean finished.
     if marker and not _marker_on_last_line(text, marker):
@@ -13019,6 +13057,7 @@ _SEAT_NAME_TO_DRIVER_ARG = {
     "cgptseat": "chatgpt",
     "cldesktopseat": "claude-desktop",
     "cgptdeskseat": "chatgpt-daily",
+    "geminiseat": "gemini",   # R200 (2026-11-29): gemini.google.com, Gemini 4 Neon at High, a cheap-panel voice
 }
 
 
@@ -13049,7 +13088,22 @@ def _resolve_seat_driver(driver_rel, kind, name):
     return full
 
 
-def _run_seat(kind, name, driver_rel, brief_text, outfile, model, effort, timeout):
+def _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, model=None, effort=None, marker=None):
+    """R202 И-2: the seat driver's argv. A chat seat (kind chatseat) also gets the run's end MARKER: the driver types it
+    in the one line next to the attached brief file and grades the answer by it (a one-line refusal is no answer).
+    desktop_seats.py has no --marker: never for kind uiaseat."""
+    argv = [sys.executable, "-X", "utf8", driver_path, "ask", seat_arg, brief_path,
+            "--out", out_dir, "--timeout", str(timeout_i)]
+    if model:
+        argv.extend(["--model", str(model)])
+    if effort:
+        argv.extend(["--effort", str(effort)])
+    if marker and kind == "chatseat":
+        argv.extend(["--marker", str(marker)])
+    return argv
+
+
+def _run_seat(kind, name, driver_rel, brief_text, outfile, model, effort, timeout, marker=None):
     """R173 И-3: launch seats/chat_seats.py or seats/desktop_seats.py through subprocess.
 
     The BRIEF is written to a `brief.md` file inside the channel's workspace (the parent of
@@ -13116,12 +13170,7 @@ def _run_seat(kind, name, driver_rel, brief_text, outfile, model, effort, timeou
                 "warnings": ["R173_SEAT_BRIEF_WRITE"],
                 "notes": [], "chat_slot_spent": False}
     timeout_i = max(60, int(timeout or 1200))
-    argv = [sys.executable, "-X", "utf8", driver_path, "ask", seat_arg, brief_path,
-            "--out", out_dir, "--timeout", str(timeout_i)]
-    if model:
-        argv.extend(["--model", str(model)])
-    if effort:
-        argv.extend(["--effort", str(effort)])
+    argv = _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, model, effort, marker)
     env = {k: v for k, v in os.environ.items()
            if not any(bad in k.upper()
                       for bad in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "SESSION"))}
@@ -13205,7 +13254,8 @@ def call_chatseat(brief, marker, outfile, model=None, effort=None, system=None,
     """R173 И-3 WIRED (2026-11-02; D1-D6 approved).
 
     CDP transport for the chat panel: a dedicated Chrome profile logged into claude.ai /
-    chatgpt.com. The driver (seats/chat_seats.py) opens one new tab, pastes the brief, waits
+    chatgpt.com. The driver (seats/chat_seats.py) opens one new tab, ATTACHES the brief as a file
+    + types one line with the end marker (R202 И-2; a brief under 1 500 chars is typed), waits
     for the completion signal, saves the answer. One call = one chat in the operator's live
     history. Never auto-retries (billed_failure flags the kind), so a transient failure costs
     one slot, never two.
@@ -13214,8 +13264,8 @@ def call_chatseat(brief, marker, outfile, model=None, effort=None, system=None,
     launch - a brief on argv breaks on backticks and 32-KiB Windows limits.
     `driver` is the SKILL_DIR-relative "seats/chat_seats.py" (resolved by _resolve_seat_driver).
     """
-    _ = (marker, system)       # not used by the driver's `ask` command - the brief carries the ask
-    return _run_seat("chatseat", name, driver, brief, outfile, model, effort, timeout)
+    _ = system                 # not used by the driver's `ask` command - the brief carries the ask
+    return _run_seat("chatseat", name, driver, brief, outfile, model, effort, timeout, marker=marker)
 
 
 def call_uiaseat(brief, marker, outfile, model=None, effort=None, system=None,
@@ -17787,7 +17837,8 @@ def main():
                 call_codex, cbrief, a.marker, workdir, outfile,
                 model=p.get("model"), effort=p.get("effort"),
                 timeout=p.get("timeout"), system=_system_for(system, p),
-                bypass=bool(cli_bypass_active(cname, a, reg)))
+                bypass=bool(cli_bypass_active(cname, a, reg)),
+                service_tier=p.get("service_tier"), fallback=p.get("refusal_fallback"))   # R190 И-11
         elif kind == "agy":
             return _rex.submit(
                 call_agy, cbrief, a.marker, workdir, outfile,
@@ -17989,7 +18040,9 @@ def main():
                                         model=p.get("model"), effort=p.get("effort"),
                                         timeout=p.get("timeout"),
                                         system=_system_for(system, p),
-                                        bypass=bool(cli_bypass_active(cname, a, reg)))
+                                        bypass=bool(cli_bypass_active(cname, a, reg)),
+                                        service_tier=p.get("service_tier"),   # R190 И-11
+                                        fallback=p.get("refusal_fallback"))
             elif kind == "agy":
                 jobs[cname] = ex.submit(call_agy, cbrief, a.marker, workdir, outfile,
                                         model=p.get("model"),

@@ -116,6 +116,7 @@
         "agy4neon",
         "agy4hydrogen",
         "agy4carbon",
+        "geminiseat",
         "orgemini36flash",
         "orgemini38flash",
         "goog36flash",
@@ -570,6 +571,14 @@
         "асале",
         "asale.ai"
       ]
+    },
+    "gemini4neon": {
+      "label": "Gemini 4 Neon - one voice, every transport (agy first; the gemini.google.com seat on the owner's machine)",
+      "channels": [
+        "agy4neon",
+        "geminiseat"
+      ],
+      "_why_r200": "R200 (2026-11-29): Neon got a second transport (the browser seat in the cheap panel). Its words stay MODEL aliases of agy4neon (R195 pins, --set) and names_voice turns them into this group's token (R190 И-9): «только неон» runs the first ready transport, «не используй неон» drops both."
     }
   },
   "channels": {
@@ -2331,28 +2340,70 @@
       "cost": "expensive",
       "model": "gpt-6.1-sol",
       "effort": "xhigh",
+      "service_tier": "default",
+      "_service_tier": "R190 И-11 (2026-12-01): passed as `-c service_tier=\"<value>\"` on every codex call and printed in the plan. «default» is Codex's own sentinel for explicit Standard routing: «the user intentionally selected no service tier, so model catalog defaults should not apply» (codex-rs/protocol/src/config_types.rs, the same text at rust-v0.150.0 .. 0.172.0). Measured 2026-12-01 through the CLI's rollout files: WITHOUT it gpt-6.2-astra (catalog default Fast) AND gpt-5.5 went out as `priority` - the CLI's own setting on this machine now asks for Fast, 2x the included usage for every model; WITH it both went out as `default` (i11/live_*.out). Fast is the value `fast` (= request `priority`); the plan then says «2x the included usage».",
       "fetch_fallback_hint_ref": "mcp_fallback",
       "_model_changed_r141": "2026-10-04, оператор (R141): «Давай заменим 5.5 на 6.1 Sol Max» - default gpt-5.5 -> gpt-6.1-sol. OpenAI (openai.com/index/introducing-gpt-6-1-sol, read 2026-10-04): available to all Plus, Pro, Business, Enterprise and Edu users in Codex. Max is the operator's local.json; the shipped effort stays xhigh (a tier lower for older CLIs). gpt-5.5 stays listed («codex 5.5»).",
       "_model_changed": "2026-08-31, оператор (R77): «Второе мнение запусти только Codex 5.5 Xhigh…» — возврат на gpt-5.5; слаг проверен дешёвой пробой перед панелью. История: 2026-08-02 «поменяй модель 5.5 на 5.4» (временно — мало недельного лимита, подтверждено 2026-08-06); до 2026-08-02 запись здесь была ДЕКОРАТИВНОЙ — действовал литерал в коде (_registry_default появился 2026-08-02).",
       "_reports_its_model": "2026-08-06, the operator: «Codex пусть отображает модель, если я в другом чате попрошу аналитику по тому, как сработала оркестрация». It does now - but the real defect that request uncovered was worse and was in the REPORTING layer, not here: main() printed per-channel telemetry behind `if name == \"http\"` / `== \"agy\"` / `== \"kimi\"` literals, so after the round-22 rename the HTTPS channel's token and tool-call line silently stopped printing. Measured in a real run log: [agy] and [kimi] printed their lines, [spark] printed none. Now keyed on `kind`, and every channel prints its resolved model.",
       "_subscription": "Runs on the operator's ChatGPT SUBSCRIPTION through the CLI, not on a metered API key. Never offer an API-key path to route around an exhausted weekly limit - switch channel instead.",
       "models": {
-        "gpt-5.5": {
-          "label": "GPT-5.5",
+        "gpt-6.2-sol": {
+          "label": "GPT-6.2 Sol",
+          "_added": "R190 И-11 (2026-12-01). Codex's own catalog (~/.codex/models_cache.json, codex-cli 0.172.0, fetched 2026-12-01, unchanged since 2026-11-28; runs/r190-asale-wokey-models/i11/codex_models_i11.out): priority 1 - Codex's default model since CLI 0.171.0 - «Fast, go-to model for coding and everyday work.», context 500K, reasoning low / medium (default) / high / xhigh / max / ultra, catalog service tier: none (Standard). Released 2026-11-17 to Plus / Pro / Business / Enterprise / Edu in ChatGPT and Codex (help.openai.com/en/articles/20001275; Enterprise / Edu admins enable it). Live on the operator's ChatGPT login 2026-11-28: «OK» in 17.4 s (i10/codex_live_sol.out). A LISTED model: the channel default does not change (the operator's call); a route word («только codex 6.2 sol», «only gpt 6.2 sol», «гпт 6.2 сол») or --set codex=gpt-6.2-sol.",
           "aliases": [
-            "gpt-5.5",
-            "5.5",
-            "гпт-5.5"
+            "gpt-6.2-sol",
+            "gpt-6.2 sol",
+            "6.2 sol",
+            "6.2-sol",
+            "6.2 сол",
+            "6.2-сол"
           ],
           "efforts": [
-            "none",
             "low",
             "medium",
             "high",
-            "xhigh"
+            "xhigh",
+            "max"
           ],
-          "_efforts_source": "R113 error: 400 'max' not supported with 'gpt-5.5', supported: none, low, medium, high, xhigh",
-          "_not_in_codex_catalog_r178": "R178 (2026-11-13): absent from Codex's own model list (~/.codex/models_cache.json, codex-cli 0.167.2) - the picker no longer offers it. Whether a pin still reaches this model is not measured; the ladder stays as R113 measured it."
+          "_efforts_source": "Codex's catalog: low..max + ultra. ultra is left out on purpose (the operator 2026-11-28: «Ultra не включать»; the catalog: «Maximum reasoning with automatic task delegation») - «ultra» in a route runs max with the clamp's NOTE (R190 И-9)."
+        },
+        "gpt-6.1-sol": {
+          "label": "GPT-6.1 Sol",
+          "names_voice": "gpt",
+          "_added": "2026-10-04 (R141), same request as gpt-6-sol. OpenAI's model page (developers.openai.com/api/docs/models/gpt-6.1-sol, read 2026-10-04): reasoning.effort low, medium (default), high, xhigh, max - `none` and `minimal` are NOT supported, unlike gpt-6-sol; 1,050,000 context, 128,000 max output. Live through codex-cli 0.160.0: effort `none` -> 400 «Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'». A LISTED model: the channel default does not change; `--set codex=gpt-6.1-sol` or a route word («только codex 6.1 sol»).",
+          "aliases": [
+            "gpt-6.1-sol",
+            "gpt-6.1 sol",
+            "6.1 sol",
+            "6.1-sol"
+          ],
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "_efforts_source": "R141: OpenAI's model page AND the server's own list in the 400 for `none` (2026-10-04); a `none` request is clamped UP to `low`"
+        },
+        "gpt-6-sol": {
+          "label": "GPT-6 Sol",
+          "_added": "2026-10-04 (R141), the operator: «Добавь в codex 6 sol и 6.1 sol с effort max». OpenAI's model page (developers.openai.com/api/docs/models/gpt-6-sol, read 2026-10-04): reasoning.effort none, low, medium (default), high, xhigh, max; 1,050,000 context, 128,000 max output. The API said the same through codex-cli 0.160.0 on the operator's ChatGPT account: effort `minimal` -> 400 «Supported values are: 'none', 'low', 'medium', 'high', 'xhigh', and 'max'». A LISTED model: the channel default does not change; `--set codex=gpt-6-sol` or a route word («только codex 6 sol»).",
+          "aliases": [
+            "gpt-6-sol",
+            "gpt-6 sol",
+            "6 sol",
+            "6-sol"
+          ],
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "_efforts_source": "R141: OpenAI's model page AND the server's own list in the 400 for `minimal` (2026-10-04) gave none..max. R178 (2026-11-13): Codex's own catalog (~/.codex/models_cache.json, codex-cli 0.167.2) lists low..max (+ ultra, see gpt-5.6-sol `_ultra_r178`) and no none - the ladder follows what Codex offers."
         },
         "gpt-5.6-sol": {
           "label": "GPT-5.6 Sol",
@@ -2375,14 +2426,16 @@
           "_efforts_source": "R178 (2026-11-13): Codex's own catalog - supported_reasoning_levels in ~/.codex/models_cache.json (codex-cli 0.167.2, fetched 2026-11-13T13:34:40Z): low, medium, high, xhigh, max, ultra. Until R178 this ladder said none..xhigh («same generation as gpt-5.5, assumed, not probed»), so a run asked for max was CLAMPED to xhigh (dry run, runs/r178-route-residuals/dry_codex_before.out); the operator saw Max in the Codex CLI and Codex Desktop on 2026-11-09.",
           "_ultra_r178": "Codex also lists `ultra` for gpt-6.1-sol, gpt-6-astra, gpt-6-sol and gpt-5.6-sol, in its own words «Maximum reasoning with automatic task delegation» - the depth of max plus sub-agents Codex starts by itself. It is not in any `efforts` list, so the harness never sends it: whether a panel voice should delegate is the operator's decision (R178). Settled 2026-11-13 by the owner: «Ultra не включать.» (do not switch Ultra on) - no ladder carries it. No run here has measured it."
         },
-        "gpt-6-sol": {
-          "label": "GPT-6 Sol",
-          "_added": "2026-10-04 (R141), the operator: «Добавь в codex 6 sol и 6.1 sol с effort max». OpenAI's model page (developers.openai.com/api/docs/models/gpt-6-sol, read 2026-10-04): reasoning.effort none, low, medium (default), high, xhigh, max; 1,050,000 context, 128,000 max output. The API said the same through codex-cli 0.160.0 on the operator's ChatGPT account: effort `minimal` -> 400 «Supported values are: 'none', 'low', 'medium', 'high', 'xhigh', and 'max'». A LISTED model: the channel default does not change; `--set codex=gpt-6-sol` or a route word («только codex 6 sol»).",
+        "gpt-6.2-astra": {
+          "label": "GPT-6.2 Astra",
+          "_added": "R190 И-11 (2026-12-01). Codex's own catalog (as gpt-6.2-sol): priority 2, «Our most capable model for complex coding and professional work.», context 272K, reasoning low (default) .. max + ultra, `default_service_tier: priority` = Fast («2x speed, increased usage»; Fast counts 2x the included usage, learn.chatgpt.com/docs/pricing). Measured: without `-c service_tier` the CLI sent it as `priority` (the rollout of 2026-12-01, i11/live_astra_noverride.out); with `-c service_tier=\"default\"` as `default` - the channel's service_tier below - and it answered «OK» in 9.0 s on 2026-11-28 (i10/codex_live_astra.out). A LISTED model: the channel default does not change.",
           "aliases": [
-            "gpt-6-sol",
-            "gpt-6 sol",
-            "6 sol",
-            "6-sol"
+            "gpt-6.2-astra",
+            "gpt-6.2 astra",
+            "6.2 astra",
+            "6.2-astra",
+            "6.2 астра",
+            "6.2-астра"
           ],
           "efforts": [
             "low",
@@ -2391,36 +2444,18 @@
             "xhigh",
             "max"
           ],
-          "_efforts_source": "R141: OpenAI's model page AND the server's own list in the 400 for `minimal` (2026-10-04) gave none..max. R178 (2026-11-13): Codex's own catalog (~/.codex/models_cache.json, codex-cli 0.167.2) lists low..max (+ ultra, see gpt-5.6-sol `_ultra_r178`) and no none - the ladder follows what Codex offers."
-        },
-        "gpt-6.1-sol": {
-          "label": "GPT-6.1 Sol",
-          "names_voice": "gpt",
-          "_added": "2026-10-04 (R141), same request as gpt-6-sol. OpenAI's model page (developers.openai.com/api/docs/models/gpt-6.1-sol, read 2026-10-04): reasoning.effort low, medium (default), high, xhigh, max - `none` and `minimal` are NOT supported, unlike gpt-6-sol; 1,050,000 context, 128,000 max output. Live through codex-cli 0.160.0: effort `none` -> 400 «Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'». A LISTED model: the channel default does not change; `--set codex=gpt-6.1-sol` or a route word («только codex 6.1 sol»).",
-          "aliases": [
-            "gpt-6.1-sol",
-            "gpt-6.1 sol",
-            "6.1 sol",
-            "6.1-sol"
-          ],
-          "efforts": [
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-            "max"
-          ],
-          "_efforts_source": "R141: OpenAI's model page AND the server's own list in the 400 for `none` (2026-10-04); a `none` request is clamped UP to `low`"
+          "_efforts_source": "As gpt-6.2-sol: Codex's catalog low..max + ultra, ultra left out (the operator «Ultra не включать»)."
         },
         "gpt-6-astra": {
           "label": "GPT-6 Astra",
           "_added": "2026-09-13, the operator (Plugins ironmemo, I4 round): «Codex 6 Astra Max». PROBED the same day on codex-cli 0.154.0: `codex exec -m gpt-6-astra -c model_reasoning_effort=max` answered, self-identifying as GPT-6 (session 01a0996e-d6bb-7f80-956c-b8cf4e3ae512). Effort `max` is ACCEPTED for this model (probe exit 0, marker present). Added as a LISTED model only - the channel default stays gpt-5.5 until the operator rotates it; use `--set codex=gpt-6-astra`.",
           "aliases": [
             "gpt-6-astra",
+            "gpt-6 astra",
             "6 astra",
             "6-astra",
-            "astra",
-            "астра"
+            "6 астра",
+            "6-астра"
           ],
           "efforts": [
             "low",
@@ -2429,7 +2464,27 @@
             "xhigh",
             "max"
           ],
-          "_efforts_source": "R141 (2026-10-04): OpenAI's model page AND the server's own 400 for `minimal` («Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'») - NO `none`. The 09-13 entry listed `none` by assumption: that probe tested max only."
+          "_efforts_source": "R141 (2026-10-04): OpenAI's model page AND the server's own 400 for `minimal` («Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'») - NO `none`. The 09-13 entry listed `none` by assumption: that probe tested max only.",
+          "_lost_the_bare_astra_alias_r190_i11": "R190 И-11 (2026-12-01): the bare «astra» / «астра» named THIS model until a second Astra arrived. They had already misrouted before it was listed: «only gpt 6.2 astra» ran GPT-6 Astra in silence - «6.2» dropped, «astra» matched here (i11/phrases_before.out). Same class as the bare `5.6` (round 38) and `openai`: a name is unambiguous only until the thing it names gets a sibling. Now «codex astra» stops on a word not in the registry; say «6 astra» or «6.2 astra»."
+        },
+        "gpt-5.5": {
+          "label": "GPT-5.5",
+          "aliases": [
+            "gpt-5.5",
+            "5.5",
+            "гпт-5.5"
+          ],
+          "efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "_efforts_source": "R113 error: 400 'max' not supported with 'gpt-5.5', supported: none, low, medium, high, xhigh",
+          "_not_in_codex_catalog_r178": "R178 (2026-11-13): absent from Codex's own model list (~/.codex/models_cache.json, codex-cli 0.167.2) - the picker no longer offers it. Whether a pin still reaches this model is not measured; the ladder stays as R113 measured it.",
+          "retired": "2026-10-14",
+          "_retired_r190_i11": "R190 И-11 (2026-12-01): retired from Codex 2026-10-14 (learn.chatgpt.com/docs/models). Measured 2026-12-01 on the operator's ChatGPT login: exit 1 in 3.9 s, «The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.» (i11/live_gpt55.out). Until R190 И-11 it was FIRST in this table, so the route's refused-model step fell back to it. A pin still plans (an API-key login may serve it), with a NOTE; on a refusal at the start call_codex runs the plan's fallback (routing.codex_refusal_fallback)."
         },
         "gpt-5.4": {
           "label": "GPT-5.4",
@@ -2445,9 +2500,12 @@
             "xhigh"
           ],
           "_efforts_source": "Same generation as gpt-5.5, assumed same ladder (not probed)",
-          "_not_in_codex_catalog_r178": "R178 (2026-11-13): absent from Codex's own model list (~/.codex/models_cache.json, codex-cli 0.167.2) - the picker no longer offers it. Whether a pin still reaches this model is not measured."
+          "_not_in_codex_catalog_r178": "R178 (2026-11-13): absent from Codex's own model list (~/.codex/models_cache.json, codex-cli 0.167.2) - the picker no longer offers it. Whether a pin still reaches this model is not measured.",
+          "retired": "2026-08-31",
+          "_retired_r190_i11": "R190 И-11 (2026-12-01): retired from Codex 2026-08-31 (learn.chatgpt.com/docs/models); not probed live - planned like gpt-5.5."
         }
       },
+      "_models_order_r190_i11": "R190 И-11 (2026-12-01): the order IS the fallback order - the route's refused-model step and call_codex's refused-at-the-start retry take the first listed model that is not `retired` (routing.served_alternatives): the Sol models newest first, then the Astras (GPT-6.2 Astra's catalog default is the Fast tier), the retired ones last.",
       "aliases": [
         "codex",
         "кодекс",
@@ -2876,13 +2934,19 @@
             "medium",
             "high",
             "xhigh"
-          ]
+          ],
+          "names_voice": "gemini4neon"
         }
       },
       "aliases": [
-        "agy4neon"
+        "agy4neon",
+        "gemini 4 neon cli",
+        "neon cli",
+        "неон cli",
+        "неон в agy"
       ],
-      "notes": "Gemini 4 Neon through the Antigravity subscription CLI (R195) - a standard-panel voice since R195 И-2, beside Gemini 4 Argon. xhigh is its ceiling in agy (no max). It shares the «Gemini Models» weekly + 5-hour quota with Gemini 4 Hydrogen and Gemini 3.8 Flash (agy38flash, the cheap panel's Gemini voice): a long Neon review spends what agy38flash would use. No paid fallback (none is set up for this model)."
+      "notes": "Gemini 4 Neon through the Antigravity subscription CLI (R195) - a standard-panel voice since R195 И-2, beside Gemini 4 Argon. xhigh is its ceiling in agy (no max). It shares the «Gemini Models» weekly + 5-hour quota with Gemini 4 Hydrogen and Gemini 3.8 Flash (agy38flash, the cheap panel's Gemini voice): a long Neon review spends what agy38flash would use. No paid fallback (none is set up for this model).",
+      "_aliases_r200": "R200 (2026-11-29): the Neon words name the VOICE now (group gemini4neon), so in a cheap room «только неон» runs the browser seat; these words name the agy transport itself."
     },
     "agy4hydrogen": {
       "read_order": 2,
@@ -4353,7 +4417,8 @@
       "distribution": "local",
       "cost": "subscription",
       "label": "ChatGPT.com seat (CDP, dedicated profile)",
-      "model": "GPT-6\\.1 Sol",
+      "model": "^GPT-6\\.2$",
+      "_model_r190_i11": "R190 И-11 (2026-12-01): was «GPT-6\\.1 Sol», which the chatgpt.com picker no longer offers (29.11, runs/r200-gemini-web-seat/cgpt_models.out) - the seat stopped before the send. Measured 2026-12-01 by a dry ask (nothing sent; runs/r190-asale-wokey-models/i11/cgpt_dry_62.log): models Latest / GPT-6.2 / GPT-6 / GPT-5.6 Sol / Pro, efforts Instant / Medium / High / Extra High; GPT-6.2 at Extra High read back as «6.2 Extra High» (slider «Extra High, 4 из 4»). Pro is a MODEL item here, so Extra High stays one step below Pro (the operator 2026-10-17). The picker has ONE GPT-6.2 - no Sol / Astra split - so the Codex words «6.2 sol» / «6.2 astra» name Codex's two models and this seat's GPT-6.2 is neither word's; anchored so a later «GPT-6.2 Pro»-like item cannot match. The desktop seat cgptdeskseat (off) is not measured.",
       "_model": "A REGEX. the operator's observation 2026-11-02 after R147's compact had carried stale GPT-5.5: «у нас уже устарела модель, 5.5 уже нет, вместо нее 6.1 Sol». The driver reads the live picker (R147 И-4: composer button data-composer-navigation-target=reasoning) - the model name NEVER lives here as a canonical string.",
       "effort": "Extra High",
       "_effort": "feedback-chatgpt-seat-effort-xhigh (the operator 2026-10-17): one step below Pro. R147 И-4 slider: Instant/Medium/High/Extra High/Pro.",
@@ -4400,6 +4465,37 @@
         "гпт десктоп сеат"
       ],
       "notes": "voice=chatgpt's UIA primary (future state, task #106). Shares the OpenAI subscription with Codex and with cgptseat; refusal cascades, transport failures fall back to cgptseat (same account, R142 same_voice path)."
+    },
+    "geminiseat": {
+      "read_order": 2,
+      "kind": "chatseat",
+      "panel": "cheap",
+      "vendor": "google",
+      "enabled": false,
+      "distribution": "local",
+      "cost": "subscription",
+      "label": "Gemini 4 Neon - gemini.google.com seat (CDP, dedicated profile)",
+      "model": "Neon",
+      "_model": "A REGEX matched against the mode picker by the driver (R200, measured 2026-11-29): the radio «Deeper analysis / 4 Neon», read back from the picker label «Open mode picker, currently Neon High». The owner 2026-11-29: «Давай добавим Gemini 4 Neon, effort High через браузер https://gemini.google.com/app в панель Cheap. Gemini Neon доступна тем, у кого пописка минимум Pro.» - Google AI Pro or higher; the Carbon radio is an upsell on Pro.",
+      "effort": "^High",
+      "_effort": "The «Thinking level» submenu of the mode picker: Low / Medium / High (R200, measured). High is the app's top rung and the label shows it; the label OMITS Low («currently Hydrogen»), so a Low run stops unconfirmed and sends nothing.",
+      "timeout": "20m",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "driver": "seats/chat_seats.py",
+      "_driver": "R200: SKILL_DIR-relative; orchestrate._SEAT_NAME_TO_DRIVER_ARG passes `gemini` as the driver's seat arg and reads GEMINI.md back. The driver's ask() starts the dedicated Chrome profile itself when CDP 9341 is down (a cheap-panel voice runs unattended), turns «Search Google» on in «Upload & tools» and reads it back, picks Neon + High and reads the label back - nothing is sent unless all hold.",
+      "_tos_risk": "Drives the owner's own Google account through its web app (the chat seats' rule, feedback-chat-panel-tos-accepted: the owner accepted the terms risk of scripted chat seats 2026-10-11). Google's terms for automated use of the Gemini app were not re-read in R200.",
+      "_cost": "Each round costs ONE chat in the owner's Gemini history and one Neon prompt of the Gemini app's own limits - not agy's «Gemini Models» quota. --dry-run prints the line.",
+      "aliases": [
+        "geminiseat",
+        "gemini web",
+        "gemini в браузере",
+        "джемини в браузере",
+        "гемини в браузере",
+        "gemini.google.com",
+        "неон в браузере",
+        "neon web"
+      ],
+      "notes": "Gemini 4 Neon at Thinking level High through gemini.google.com in the dedicated Chrome profile (R200). A cheap-panel voice on the owner's machine; the kit ships it OFF with no seats/ driver. One Neon voice with agy4neon (group gemini4neon, cascade agy4neon first): a standard panel keeps agy's Neon at xhigh and skips this seat; the cheap panel runs this seat."
     }
   },
   "_models_removed_from_agy": "claude-sonnet-4-6, claude-opus-4-6-thinking and gemini-3.1-pro-low are deliberately absent from both agy channels (the operator, 2026-07-31): routing a Claude model through agy spends the Gemini weekly subscription on a model already reachable directly, and Pro Low is the shallow variant this channel exists to avoid. 🔴 This note lives at TOP LEVEL and not inside `channels`, and that is not cosmetic: every other object in this file takes `_`-prefixed prose keys, so putting one inside `channels` is the natural habit - and there it would be iterated AS A CHANNEL. Written there first, in this very edit. routing.py now skips `_`-prefixed keys inside `channels` (the declared convention) and refuses any other non-object entry by name, so the trap costs a clear error instead of a confusing one.",
@@ -4513,6 +4609,10 @@
     [
       "cclopus47",
       "wkopus47"
+    ],
+    [
+      "agy4neon",
+      "geminiseat"
     ]
   ],
   "_cascade_groups_r189": "R189 (2026-11-17), the operator for the kit's standard panel: «Qwen 3.8 Max по подписке, если нет то ключ wokey.ai если нет то openrouter ... glm53 wokey.ai если нет то openrouter» and «Kimi K3 тоже в начале wokey.ai». Three cascades now start with the cheaper transport the user may have: [qwen38maxcli, wkqwen38max, qwen38max] (subscription CLI, wokey.ai, OpenRouter), [nvkimik3, kimik3free, wkkimik3, kimik3] (free first - both free members are off today), [wkglm53, orglm53]. A wokey member is ready only where the user's opencode lists its model (a provider named `wokey`); the CLI only where the qwen CLI declares qwen3.8-max. Nemotron 3 Ultra stays ONE voice: ornemotron3ultra (standard) is the same cascade as the cheap panel's nvnemotron3ultra and its run-time fallback, never a second Nemotron.",

@@ -781,6 +781,7 @@ def suite_dispatch():
         "o.call_qwencli = stub('qwencli')\n"
         "o.call_kimicli = stub('kimicli')\n"
         "o.call_musecode = stub('musecode')\n"
+        "o.call_chatseat = stub('chatseat')\n"
         # 🔴 THE STUBS MUST REPLACE SOMETHING THAT EXISTS. Found while renaming
         # call_openrouter_reviewer -> call_oai_reviewer on 2026-08-08: `o.old_name = stub(...)`
         # does not fail on a name the module no longer has, it CREATES it. The dispatcher then
@@ -790,7 +791,7 @@ def suite_dispatch():
         # still fires on the next rename, which is what matters.
         "for _n in ('call_http_reviewer','call_codex','call_agy','call_oai_reviewer',\n"
         "           'call_xai_responses','call_gemini_direct','call_hermes','call_opencode',\n"
-        "           'call_claudecli','call_mimocli','call_qwencli','call_kimicli','call_musecode'):\n"
+        "           'call_claudecli','call_mimocli','call_qwencli','call_kimicli','call_musecode','call_chatseat'):\n"
         "    assert callable(getattr(o, _n, None)), 'stub target missing: ' + _n\n"
         "t = tempfile.mkdtemp(prefix='orchdisp-')\n"
         "b = os.path.join(t, 'b.md')\n"
@@ -1015,7 +1016,7 @@ def suite_dispatch():
         "o.call_hermes = ok; o.call_gemini_direct = ok; o.call_xai_responses = ok\n"
         "o.call_grokcli = ok; o.call_opencode = ok\n"
         "o.call_claudecli = ok; o.call_mimocli = ok; o.call_qwencli = ok\n"
-        "o.call_kimicli = ok; o.call_musecode = ok\n"
+        "o.call_kimicli = ok; o.call_musecode = ok; o.call_chatseat = ok\n"
         "o.call_agy = boom\n"
         "b = os.path.join(t, 'b.md')\n"
         "open(b, 'w', encoding='utf-8').write('hi\\nREVIEW-COMPLETE\\n')\n"
@@ -3090,6 +3091,9 @@ def suite_panels():
     # history the tidiest-looking edit.
     PANEL_EVENTS = [
         # (when, ADD|REMOVE, channel, why - who decided and on what evidence)
+        ("R200 2026-11-29", "ADD", "geminiseat",
+         "Igor: «Давай добавим Gemini 4 Neon, effort High через браузер https://gemini.google.com/app в панель Cheap» - "
+         "the gemini.google.com chat seat (Thinking level High) on his machine; distribution local, OFF in the kit"),
         ("R44 2026-08-16", "ADD", "grokbuild",
          "Igor, in the same message that asked for the model: subscription CLI, free at the "
          "margin exactly like the agy seats. NOTE it carries `enabled: false` - panel membership "
@@ -8264,6 +8268,9 @@ def main():
                   suite_r190_i9_voice_words,
                   suite_r199_agy_reviewer_fence,
                   suite_r199_i2_antigravity_release,
+                  suite_r200_gemini_web_seat,
+                  suite_r202_i2_chat_attach,
+                  suite_r190_i11_codex62,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
                   suite_r169_agy_argon,
@@ -12947,7 +12954,7 @@ def suite_r141_codex_sol():
         "    return f\n"
         "for _n in ('call_http_reviewer','call_codex','call_agy','call_oai_reviewer',\n"
         "           'call_xai_responses','call_gemini_direct','call_hermes','call_opencode',\n"
-        "           'call_claudecli','call_mimocli','call_qwencli','call_kimicli','call_musecode'):\n"
+        "           'call_claudecli','call_mimocli','call_qwencli','call_kimicli','call_musecode','call_chatseat'):\n"
         "    assert callable(getattr(o, _n, None)), 'stub target missing: ' + _n\n"
         "    setattr(o, _n, stub(_n))\n"
         "t = tempfile.mkdtemp(prefix='r141-')\n"
@@ -14691,7 +14698,7 @@ def suite_r146_i4_tokens():
     tmp = tempfile.mkdtemp(prefix="r146i4-")
     stubs = ("call_http_reviewer", "call_codex", "call_agy", "call_oai_reviewer", "call_xai_responses",
              "call_gemini_direct", "call_hermes", "call_grokcli", "call_opencode", "call_claudecli",
-             "call_mimocli", "call_qwencli", "call_kimicli", "call_musecode")
+             "call_mimocli", "call_qwencli", "call_kimicli", "call_musecode", "call_chatseat")
     brief = "Проверь этот код и назови ошибки.\n" * 40
     answer = "Ответ: ошибок нет, всё проверено.\n" * 30 + "R146-END"
     probe = "\n".join([
@@ -14900,7 +14907,7 @@ def suite_r146_corrupted_output():
     tmp = tempfile.mkdtemp(prefix="r146-")
     stubs = ("call_http_reviewer", "call_codex", "call_agy", "call_oai_reviewer", "call_xai_responses",
              "call_gemini_direct", "call_hermes", "call_grokcli", "call_opencode", "call_claudecli",
-             "call_mimocli", "call_qwencli", "call_kimicli", "call_musecode")
+             "call_mimocli", "call_qwencli", "call_kimicli", "call_musecode", "call_chatseat")
     probe = "\n".join([
         "import json, os, sys",
         "sys.path.insert(0, %r)" % str(HERE),
@@ -15314,7 +15321,7 @@ def suite_r148_i2_out_guard():
              "call_oai_reviewer": "oai", "call_xai_responses": "xai", "call_gemini_direct": "gemini",
              "call_hermes": "hermes", "call_grokcli": "grokcli", "call_opencode": "opencode",
              "call_claudecli": "claudecli", "call_mimocli": "mimocli", "call_qwencli": "qwencli",
-             "call_kimicli": "kimicli", "call_musecode": "musecode"}
+             "call_kimicli": "kimicli", "call_musecode": "musecode", "call_chatseat": "chatseat"}
     probe = "\n".join([
         "import json, os, sys, tempfile",
         "sys.path.insert(0, %r)" % str(HERE),
@@ -17772,7 +17779,11 @@ def suite_r154_refs_kinds():
         "              ('call_oai_reviewer', 'openrouter'), ('call_xai_responses', 'xai'),",
         "              ('call_gemini_direct', 'gemini'), ('call_hermes', 'hermes'), ('call_grokcli', 'grokcli'),",
         "              ('call_opencode', 'opencode'), ('call_claudecli', 'claudecli'), ('call_mimocli', 'mimocli'),",
-        "              ('call_qwencli', 'qwencli'), ('call_kimicli', 'kimicli'), ('call_musecode', 'musecode')):",
+        "              ('call_qwencli', 'qwencli'), ('call_kimicli', 'kimicli'), ('call_musecode', 'musecode'),",
+        # R190 И-11 (2026-12-01): the chat seats too. geminiseat joined the cheap panel on 29.11 (R200), and with the
+        # dedicated Chrome open this probe SENT its brief to gemini.google.com and then timed out at 240 s (the
+        # seat's trace: sent_at_s 16.7, send_readback true - four runs on 01.12).
+        "              ('call_chatseat', 'chatseat'), ('call_uiaseat', 'uiaseat')):",
         "    assert callable(getattr(o, n, None)), 'stub target missing: ' + n",
         "    setattr(o, n, stub(kd))",
         "o.log = lambda *a, **k: LOG.append(' '.join(str(x) for x in a))",
@@ -17903,7 +17914,8 @@ def suite_r155_i3_wonder_by_name():
           # RESTATED 2026-11-28 (R190 И-9): gpt / qwen / grok46 - the GPT-6.1 Sol, Qwen 3.8 Max and Grok 4.6 voices
           # (a model's words name its voice), with no explicit_only member, so none opens a gated channel (guard below).
           and set(ov) <= {"wonder", "kimi", "mimoflash", "glmflash", "deepseekflash", "grok420voice", "argon", "glm53",
-                          "opus47voice", "gpt", "qwen", "grok46"}   # R197 И-2: opus47voice
+                          "opus47voice", "gpt", "qwen", "grok46", "gemini4neon"}   # R197 И-2: opus47voice; R200: Neon
+          and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("gemini4neon") or [])
           and not any((chs.get(c) or {}).get("explicit_only") for g in ("gpt", "qwen", "grok46") for c in ov.get(g) or [])
           and all((chs.get(c) or {}).get("explicit_only") for c in ov.get("argon") or [])  # R195 И-3: by name only
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("glm53") or [])
@@ -25014,11 +25026,17 @@ def suite_r195_agy_gemini4():
                               "hydrogen", "гидроген"),
              "agy4carbon": ("gemini 4 carbon", "gemini-4-carbon", "gemini 4 карбон", "джемини 4 карбон", "carbon",
                             "карбон")}
+    neon_voice = {"agy4neon", "geminiseat"}  # R200: the Neon words name the voice (one transport of the two)
+
+    def alone(n, got):
+        return got == [n] or (n == "agy4neon" and isinstance(got, list) and len(got) == 1 and got[0] in neon_voice)
+
     bad = [(n, w, o, r) for n, ws in words.items() for w in ws
-           for o, r in [(on(only=[w]), on(route="только " + w))] if not (o == [n] and r == [n])]
+           for o, r in [(on(only=[w]), on(route="только " + w))] if not (alone(n, o) and alone(n, r))]
     check(not bad,
           "R195 (c) [fix] the spoken words start each alone through --only and «только ...» (18 words; before R195 the "
-          "Cyrillic ones ran agy38flash in silence and the Latin ones were refused)", repr(bad[:4]))
+          "Cyrillic ones ran agy38flash in silence and the Latin ones were refused; R200: a Neon word starts ONE Neon "
+          "transport - the voice)", repr(bad[:4]))
     three = set(want) - {"agy4neon"}  # R195 И-2: Neon joined the standard panel (suite_r195_i2_neon_standard)
     runs = {"cheap": on(panel="cheap"), "standard": on(panel="standard")}
     runs.update({g: on(only=[g]) for g in ("agy", "gemini", "cli")})
@@ -25355,6 +25373,360 @@ def suite_r199_i2_antigravity_release():
         check(bool(readme) and _os.path.isfile(readme), "(d) the README beside the manifest exists", repr(readme))
 
 
+def suite_r200_gemini_web_seat():
+    """R200 (2026-11-29). The owner: «Давай добавим Gemini 4 Neon, effort High через браузер
+    https://gemini.google.com/app в панель Cheap. Gemini Neon доступна тем, у кого пописка минимум Pro.» geminiseat =
+    a chatseat on the dedicated Chrome profile (driver seats/chat_seats.py, seat `gemini`), panel cheap, distribution
+    local (OFF in the kit, no seats/ there); one Neon VOICE with agy4neon (group gemini4neon + names_voice, cascade
+    agy4neon first): the standard panel keeps agy's Neon, the cheap panel runs the seat.
+      (a) [fix] the registry entry, the voice group, names_voice, the cascade and the dispatch name;
+      (b) [fix] plans: cheap runs geminiseat (not agy4neon), standard runs agy4neon (not geminiseat); «не используй
+          неон» drops both; «только gemini в браузере» / «только неон в браузере» = the seat; «только неон cli» = agy;
+          «только неон» = exactly one Neon transport (kit: agy4neon, the seat is off there);
+      (c) [fix] the driver (source tree only): SEATS["gemini"] (mode picker, two-line radios, model-response turns),
+          «Thinking level» is an effort submenu, ask() starts the profile when CDP is down;
+      (d) [guard] with R173_SEAT_FORBID_LIVE=1 a geminiseat call spends nothing (no Chrome, chat_slot_spent False).
+    """
+    import copy
+    import re as _re
+    import orchestrate as o
+    import routing as rt
+    section("R200: Gemini 4 Neon through gemini.google.com (chat seat) in the cheap panel")
+    reg = rt.load_registry(overlay=False)
+    is_kit = "_kit_excluded_channels" in reg
+    ch = reg.get("channels") or {}
+    s = ch.get("geminiseat") or {}
+    grp = ((reg.get("groups") or {}).get("gemini4neon") or {}).get("channels")
+    nv = (((ch.get("agy4neon") or {}).get("models") or {}).get("gemini-4-neon") or {}).get("names_voice")
+    casc = [g for g in (reg.get("_cascade_groups") or []) if "geminiseat" in g]
+    ok_a = (s.get("kind") == "chatseat" and s.get("panel") == "cheap" and s.get("distribution") == "local"
+            and s.get("driver") == "seats/chat_seats.py" and s.get("model") == "Neon" and s.get("effort") == "^High"
+            and bool(s.get("enabled")) is (not is_kit) and grp == ["agy4neon", "geminiseat"] and nv == "gemini4neon"
+            and casc == [["agy4neon", "geminiseat"]] and o._SEAT_NAME_TO_DRIVER_ARG.get("geminiseat") == "gemini")
+    check(ok_a, "R200 (a) [fix] geminiseat: chatseat, panel cheap, local (%s), driver seats/chat_seats.py, Neon / ^High; "
+          "group gemini4neon = [agy4neon, geminiseat], names_voice, cascade agy4neon first, dispatch arg gemini"
+          % ("OFF in the kit" if is_kit else "ON here"),
+          repr(({k: s.get(k) for k in ("kind", "panel", "distribution", "enabled", "model", "effort")}, grp, nv, casc,
+                o._SEAT_NAME_TO_DRIVER_ARG.get("geminiseat"))))
+
+    def on(**kw):
+        try:
+            res = rt.resolve(copy.deepcopy(reg), tier="max", ready=lambda _n: True, **kw)
+            p = res[0] if isinstance(res, tuple) else res
+            return sorted(n for n, v in p.items() if v.get("enabled"))
+        except Exception as exc:  # noqa: BLE001
+            return "RAISED %s" % str(exc)[:160]
+
+    neon = {"agy4neon", "geminiseat"}
+    cheap, std = on(panel="cheap"), on(panel="standard")
+    got = {ph: on(route=ph) for ph in ("стандартная панель, не используй неон", "дешёвая панель, не используй неон",
+                                        "только gemini в браузере", "только неон в браузере", "только неон cli",
+                                        "только неон")}
+    lists = [cheap, std] + list(got.values())
+    if is_kit:
+        ok_b = (all(isinstance(x, list) for x in lists) and not (neon & set(cheap)) and "agy4neon" in std
+                and "geminiseat" not in std and got["только неон"] == ["agy4neon"]
+                and got["только неон cli"] == ["agy4neon"])
+    else:
+        ok_b = (all(isinstance(x, list) for x in lists) and "geminiseat" in cheap and "agy4neon" not in cheap
+                and "agy4neon" in std and "geminiseat" not in std
+                and not (neon & set(got["стандартная панель, не используй неон"]))
+                and not (neon & set(got["дешёвая панель, не используй неон"]))
+                and got["только gemini в браузере"] == ["geminiseat"] and got["только неон в браузере"] == ["geminiseat"]
+                and got["только неон cli"] == ["agy4neon"] and len(neon & set(got["только неон"])) == 1)
+    check(ok_b, "R200 (b) [fix] cheap runs the seat, standard runs agy's Neon only; «не используй неон» drops both; the "
+          "browser words name the seat, «неон cli» names agy, «только неон» = one Neon transport",
+          repr(({"cheap": sorted(neon & set(cheap)) if isinstance(cheap, list) else cheap,
+                 "standard": sorted(neon & set(std)) if isinstance(std, list) else std},
+                {k: (sorted(neon & set(v)) if isinstance(v, list) else v) for k, v in got.items()})))
+    drv = os.path.join(o.SKILL_DIR, "seats", "chat_seats.py")
+    if is_kit or not os.path.isfile(drv):
+        check(is_kit, "R200 (c) [fix] the driver's gemini seat - skipped: no seats/ in this tree (the kit ships none)",
+              repr((is_kit, drv)))
+    else:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("chat_seats_r200", drv)
+        cs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cs)
+        g = cs.SEATS.get("gemini") or {}
+        src = open(drv, encoding="utf-8").read()
+        ok_c = (g.get("new_url") == "https://gemini.google.com/app" and g.get("model_lines") == 2
+                and g.get("assistant_turn") == "model-response" and g.get("user_turn") == "user-query"
+                and g.get("model_label") == ['[data-test-id="bard-mode-menu-button"]'] and g.get("search_pill") == ""
+                and bool(_re.search(cs.EFFORT_MENU_RX, "Thinking level", _re.I))
+                and "trace[\"launched_chrome\"] = launch() == EXIT_OK" in src and chr(8) not in src)
+        check(ok_c, "R200 (c) [fix] the driver: SEATS[gemini] (mode picker, two-line radios, model-response turns, no "
+              "search pill), «Thinking level» is an effort submenu, ask() launches the profile when CDP is down",
+              repr({k: g.get(k) for k in ("new_url", "model_lines", "assistant_turn", "search_pill")}))
+    prev = os.environ.get("R173_SEAT_FORBID_LIVE")
+    os.environ["R173_SEAT_FORBID_LIVE"] = "1"
+    try:
+        tmp = tempfile.mkdtemp(prefix="r200-")
+        r = o.call_chatseat("brief", "M", os.path.join(tmp, "geminiseat.md"), model="Neon", effort="^High",
+                            name="geminiseat", driver="seats/chat_seats.py")
+        shutil.rmtree(tmp, ignore_errors=True)
+    finally:
+        if prev is None:
+            os.environ.pop("R173_SEAT_FORBID_LIVE", None)
+        else:
+            os.environ["R173_SEAT_FORBID_LIVE"] = prev
+    check("R173_SEAT_LIVE_FORBIDDEN" in (r.get("warnings") or []) and r.get("chat_slot_spent") is False
+          and not r.get("ok"),
+          "R200 (d) [guard] with the kill switch a geminiseat call spends nothing (no Chrome, no chat)",
+          repr({k: r.get(k) for k in ("ok", "warnings", "chat_slot_spent")}))
+
+
+def suite_r190_i11_codex62():
+    """R190 И-11 (2026-12-01): Codex GPT-6.2 Sol / GPT-6.2 Astra by name, the refused-model fallback off the retired
+    GPT-5.5, the service tier in the plan and on the argv. Worlds: KIT (the shipped registry, local channels off, all
+    ready) and HIS (Codex at GPT-5.6 Sol / max, the operator's setting). Measurements: runs/r190-asale-wokey-models/i11/.
+      (a) [fix] the registry: both 6.2 models with the ladder low..max (no ultra - Igor «Ultra не включать») and their
+          English / Russian words; gpt-5.5 / gpt-5.4 marked retired; the bare «astra» / «астра» name no model
+      (b) [fix] «only codex 6.2 sol», «only gpt 6.2 sol», «only кодекс 6.2 сол», «only гпт 6.2 сол», «только codex
+          6.2 sol» -> Codex at GPT-6.2 Sol; «only gpt 6.2 astra», «only codex 6.2 astra», «только гпт 6.2 астра»,
+          «only codex gpt-6.2-astra» -> GPT-6.2 Astra (before: 6.2 Sol stopped, «6.2 astra» ran GPT-6 Astra in
+          silence); at the channel's default effort (KIT xhigh, HIS max)
+      (c) [fix] effort words: «... 6.2 sol ultra» runs max with the clamp's NOTE; «... 6.2 astra xhigh» runs xhigh
+      (d) [fix] «only codex astra» no longer runs GPT-6 Astra in silence; [guard] «only codex 6 astra» does
+      (e) [fix] --set codex=6.2 astra resolves the alias; [guard] --set codex=gpt-6.2-sol
+      (f) [fix] the plan: codex service_tier "default" + «service tier Standard» in its line; a retired pin («only
+          codex 5.5») plans with a NOTE and a refusal fallback that is not retired
+      (g) [fix] the codex argv carries -c service_tier="default"
+      (h) [fix] the refused-model fallback skips retired models (first served: gpt-6.2-sol)
+      (i) [fix] call_codex: Codex refuses the model at the start (the measured gpt-5.5 wording) -> ONE retry on the
+          plan's fallback, which answers, with a note; «out of credits» is not a model refusal - one call, no retry
+      (j) [guard] defaults unchanged: KIT GPT-6.1 Sol / xhigh, HIS GPT-5.6 Sol / max («only codex»)
+    """
+    section("R190 И-11: Codex GPT-6.2 Sol / Astra by name, the fallback off GPT-5.5, the service tier")
+    import copy as _copy
+    import json as _js
+    import shutil as _sh
+    import tempfile as _tf
+    import routing as rt
+    import orchestrate as o
+    kit = rt.load_registry(overlay=False)
+    for c in kit["channels"].values():
+        if isinstance(c, dict) and c.get("distribution") == "local":
+            c["enabled"] = False
+    his = _copy.deepcopy(kit)                         # the operator's Codex (R190 И-3): GPT-5.6 Sol at max
+    his["channels"]["codex"]["model"], his["channels"]["codex"]["effort"] = "gpt-5.6-sol", "max"
+    models = kit["channels"]["codex"].get("models") or {}
+
+    def run(ph=None, reg=None, sets=None):
+        try:
+            return rt.resolve(_copy.deepcopy(reg or kit), route=ph, sets=sets, ready=lambda n: True, tier="max"), None
+        except Exception as e:                        # noqa: BLE001 - a stop, or anything the old tree raises
+            return None, "%s: %s" % (type(e).__name__, " ".join(str(e).split())[:90])
+
+    def says(p, words):
+        return bool(p) and words in (" ".join(str(w) for w in p["codex"]["why"]) + " "
+                                     + str(p["codex"].get("_tier_note")))
+
+    lad = ["low", "medium", "high", "xhigh", "max"]
+    got = {m: (models.get(m) or {}).get("efforts") for m in ("gpt-6.2-sol", "gpt-6.2-astra")}
+    check(all(v == lad for v in got.values()), "[fix] (a) gpt-6.2-sol / gpt-6.2-astra listed with low..max, no ultra",
+          str(got))
+    words = {"gpt-6.2-sol": ("gpt-6.2-sol", "6.2 sol", "6.2 сол"), "gpt-6.2-astra": ("gpt-6.2-astra", "6.2 astra",
+                                                                                    "6.2 астра")}
+    miss = [w for m, ws in words.items() for w in ws if w not in ((models.get(m) or {}).get("aliases") or [])]
+    check(not miss, "[fix] (a) the 6.2 words, English and Russian", str(miss))
+    check(all((models.get(m) or {}).get("retired") for m in ("gpt-5.5", "gpt-5.4")),
+          "[fix] (a) gpt-5.5 / gpt-5.4 are marked retired", "")
+    bare = [m for m, v in models.items() if {"astra", "астра"} & set((v or {}).get("aliases") or [])]
+    check(not bare, "[fix] (a) the bare «astra» / «астра» name no model (two Astras now)", str(bare))
+    for reg, eff, wname in ((kit, "xhigh", "KIT"), (his, "max", "HIS")):
+        for ph, m in (("only codex 6.2 sol", "gpt-6.2-sol"), ("only gpt 6.2 sol", "gpt-6.2-sol"),
+                      ("only кодекс 6.2 сол", "gpt-6.2-sol"), ("only гпт 6.2 сол", "gpt-6.2-sol"),
+                      ("только codex 6.2 sol", "gpt-6.2-sol"), ("only gpt 6.2 astra", "gpt-6.2-astra"),
+                      ("only codex 6.2 astra", "gpt-6.2-astra"), ("только гпт 6.2 астра", "gpt-6.2-astra"),
+                      ("only codex gpt-6.2-astra", "gpt-6.2-astra")):
+            p, err = run(ph, reg)
+            got = (p["codex"]["enabled"], p["codex"]["model"], p["codex"]["effort"]) if p else err
+            check(got == (True, m, eff), "[fix] (b) %s %r runs Codex at %s / %s" % (wname, ph, m, eff), str(got))
+    p, err = run("only codex 6.2 sol ultra")
+    check(bool(p) and p["codex"]["effort"] == "max" and says(p, "'ultra'"),
+          "[fix] (c) «only codex 6.2 sol ultra» runs max with the clamp's NOTE (no ultra rung)", err or "")
+    p, err = run("only codex 6.2 astra xhigh", his)
+    got = (p["codex"]["model"], p["codex"]["effort"]) if p else err
+    check(got == ("gpt-6.2-astra", "xhigh"), "[fix] (c) «only codex 6.2 astra xhigh» (HIS, default max) runs xhigh",
+          str(got))
+    p, err = run("only codex astra")
+    check(not (p and p["codex"]["enabled"] and p["codex"]["model"] == "gpt-6-astra"),
+          "[fix] (d) «only codex astra» does not run GPT-6 Astra in silence (a stop: two Astras)", err or "")
+    p, err = run("only codex 6 astra")
+    check(bool(p) and p["codex"]["model"] == "gpt-6-astra", "[guard] (d) «only codex 6 astra» runs GPT-6 Astra",
+          err or "")
+    for ph in ("только GPT-6 Astra", "только гпт 6 астра"):
+        p, err = run(ph)
+        check(bool(p) and p["codex"]["model"] == "gpt-6-astra",
+              "[guard] (d) %r runs GPT-6 Astra (the spelled forms the bare word used to cover)" % ph, err or "")
+    p, err = run(None, his, ["codex=6.2 astra"])
+    got = (p["codex"]["model"], p["codex"]["effort"]) if p else err
+    check(got == ("gpt-6.2-astra", "max"), "[fix] (e) --set codex=6.2 astra (HIS) -> gpt-6.2-astra / max", str(got))
+    p, err = run(None, his, ["codex=gpt-6.2-sol"])
+    got = (p["codex"]["model"], p["codex"]["effort"]) if p else err
+    check(got == ("gpt-6.2-sol", "max"), "[guard] (e) --set codex=gpt-6.2-sol (HIS) -> gpt-6.2-sol / max", str(got))
+    p, err = run("only codex")
+    check(bool(p) and p["codex"].get("service_tier") == "default" and says(p, "service tier Standard"),
+          "[fix] (f) the plan: codex runs service tier Standard (default) and says so",
+          err or str(p and p["codex"].get("_tier_note"))[-160:])
+    p, err = run("only codex 5.5")
+    fb = (p["codex"].get("refusal_fallback") if p else None) or ["-", "-"]
+    check(bool(p) and says(p, "retired from Codex") and fb[0] in models and not models[fb[0]].get("retired"),
+          "[fix] (f) a retired pin («only codex 5.5») plans with a NOTE and a fallback Codex still serves",
+          err or str(fb))
+    alts = rt.served_alternatives(kit, "codex", "gpt-5.6-sol") if hasattr(rt, "served_alternatives") else []
+    check(bool(alts) and alts[0] == "gpt-6.2-sol" and not any((models.get(m) or {}).get("retired") for m in alts),
+          "[fix] (h) the refused-model fallback skips retired models (first served: gpt-6.2-sol)", str(alts[:3]))
+    refusal = _js.dumps({"type": "error", "message": "The 'gpt-5.5' model is not supported when using Codex with a "
+                                                     "ChatGPT account."})
+    credits = _js.dumps({"type": "error", "message": "Your workspace is out of credits. Add credits to continue."})
+
+    class _P:
+        def __init__(self, rc):
+            self.returncode, self.stderr, self.stdout = rc, "", ""
+
+    seen = []
+
+    def fake(mode):
+        def _r(cmd, *a, **k):
+            seen.append([str(x) for x in cmd])
+            m = cmd[cmd.index("-m") + 1]
+            if mode == "refuse" and m == "gpt-5.5":
+                body, rc = refusal, 1
+            elif mode == "credits":
+                body, rc = credits, 1
+            else:
+                body, rc = "", 0
+                with open(cmd[cmd.index("-o") + 1], "w", encoding="utf-8") as f:
+                    f.write("the answer\nR190I11-MARK\n")
+            with open(k.get("stdout_path"), "w", encoding="utf-8") as f:
+                f.write(body + "\n")
+            return _P(rc), 0.4
+        return _r
+
+    real_run, real_bin = o._run, o.codex_bin
+    tmpd = _tf.mkdtemp(prefix="r190i11-")
+    res_a = res_b = None
+    err_a = err_b = ""
+    try:
+        o.codex_bin = lambda: "codex"
+        o._run = fake("refuse")
+        try:
+            res_a = o.call_codex("brief", "R190I11-MARK", tmpd, os.path.join(tmpd, "a.md"), model="gpt-5.5",
+                                 effort="xhigh", service_tier="default", fallback=["gpt-6.2-sol", "xhigh"])
+        except Exception as e:                        # noqa: BLE001 - the old tree has no such keywords
+            err_a = "%s: %s" % (type(e).__name__, e)
+        n_a = len(seen)
+        o._run = fake("credits")
+        try:
+            res_b = o.call_codex("brief", "R190I11-MARK", tmpd, os.path.join(tmpd, "b.md"), model="gpt-6.2-astra",
+                                 effort="xhigh", service_tier="default", fallback=["gpt-6.1-sol", "xhigh"])
+        except Exception as e:                        # noqa: BLE001
+            err_b = "%s: %s" % (type(e).__name__, e)
+        n_b = len(seen) - n_a
+    finally:
+        o._run, o.codex_bin = real_run, real_bin
+        _sh.rmtree(tmpd, ignore_errors=True)
+    first = " ".join(seen[0]) if seen else ""
+    check('service_tier="default"' in first, "[fix] (g) the codex argv carries -c service_tier=\"default\"",
+          err_a or first[-140:])
+    ok = (bool(res_a) and n_a == 2 and res_a.get("ok") and res_a.get("model") == "gpt-6.2-sol"
+          and res_a.get("refused_model") == "gpt-5.5" and any("refused gpt-5.5" in str(x) for x in res_a.get("notes") or []))
+    check(ok, "[fix] (i) Codex refuses gpt-5.5 at the start -> ONE retry on the plan's fallback, which answers, noted",
+          err_a or str({k: (res_a or {}).get(k) for k in ("ok", "model", "refused_model", "notes")})[:200])
+    check(bool(res_b) and n_b == 1 and not res_b.get("ok") and not res_b.get("refused_model"),
+          "[fix] (i) «out of credits» is not a model refusal: one call, no retry", err_b or "calls=%d" % n_b)
+    for reg, want, wname in ((kit, ("gpt-6.1-sol", "xhigh"), "KIT"), (his, ("gpt-5.6-sol", "max"), "HIS")):
+        p, err = run("only codex", reg)
+        got = (p["codex"]["model"], p["codex"]["effort"]) if p else err
+        check(got == want, "[guard] (j) %s defaults unchanged: «only codex» runs %s / %s" % ((wname,) + want), str(got))
+
+
+def suite_r202_i2_chat_attach():
+    """R202 И-2 (2026-11-30). The owner: «Давай в панели чата научишься и объясним ИИ агентам, как прикреплять файлы к
+    чатам, а не писать длинные тексты в самом чате.» On 29-30.11 claude.ai turned an 11 735-char paste into a chip (the
+    driver refused, the session TYPED it) and Gemini answered a 143 444-char paste with one refusal line that the seat
+    graded OK (Cowork sq030). Now a long brief is ATTACHED as a file + one typed line carrying the end marker:
+      (a) [fix] the driver's default input is auto (a file over SHORT_BRIEF chars, .txt); every seat has its attach
+          recipe (chatgpt: the accept="" input; claude.ai: file-upload; gemini: «Upload & tools» first, the .txt input,
+          the «close <stem>» chip); an attach failure never falls back to typing the brief;
+      (b) [fix] non_answer: the sq030 line (straight or curly apostrophe) and a short marker-less answer to a long brief
+          are no answer; the end marker wins over length; a long review QUOTING the refusal line is an answer;
+      (c) [fix] brief_marker keeps a suffix after -DONE (REVIEW-DONE-SQ030) and takes the FIRST end-instruction line;
+          typed_line names the file, its size and the marker;
+      (d) [fix] orchestrate gives a chat seat the run's end marker (--marker), never a desktop seat.
+    """
+    import importlib.util
+    import inspect
+    import re as _re
+    import orchestrate as o
+    import routing as rt
+    section("R202 И-2: the chat seat attaches a long brief as a file; a one-line refusal is no answer")
+    a1 = o._seat_argv("chatseat", "drv.py", "gemini", "b.md", "out", 900, "Neon", "^High", "REVIEW-DONE-X")
+    a2 = o._seat_argv("uiaseat", "drv.py", "claude-desktop", "b.md", "out", 900, None, None, "REVIEW-DONE-X")
+    a3 = o._seat_argv("chatseat", "drv.py", "claude", "b.md", "out", 900)
+    src_cs = inspect.getsource(o.call_chatseat)
+    ok_d = (a1[-2:] == ["--marker", "REVIEW-DONE-X"] and "--model" in a1 and "--effort" in a1
+            and "--marker" not in a2 and "--marker" not in a3 and "marker=marker" in src_cs)
+    check(ok_d, "R202 И-2 (d) [fix] a chat seat gets the run's end marker (--marker), a desktop seat never; "
+          "call_chatseat passes it", repr((a1[-4:], a2[-4:], "marker=marker" in src_cs)))
+    drv = os.path.join(o.SKILL_DIR, "seats", "chat_seats.py")
+    is_kit = "_kit_excluded_channels" in rt.load_registry(overlay=False)
+    if is_kit or not os.path.isfile(drv):
+        check(is_kit, "R202 И-2 (a)-(c) [fix] the driver - skipped: no seats/ in this tree (the kit ships none)",
+              repr((is_kit, drv)))
+        return
+    spec = importlib.util.spec_from_file_location("chat_seats_r202", drv)
+    cs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cs)
+    text = open(drv, encoding="utf-8").read()
+    sig = inspect.signature(cs.ask).parameters
+    att = {k: (v.get("attach") or {}) for k, v in cs.SEATS.items()}
+    g_rx = att.get("gemini", {}).get("accept_rx") or "^never$"
+    ok_a = (sig["input_mode"].default == "auto" and "want_marker" in sig
+            and 'choices=["auto", "file", "paste", "type"], default="auto"' in text
+            and cs.SHORT_BRIEF == 1500 and cs.ATTACH_NAME.endswith(".txt")
+            and att.get("chatgpt", {}).get("accept_rx") == "^$"
+            and "file-upload" in (att.get("claude", {}).get("input") or "")
+            and att.get("gemini", {}).get("open_menu") is True
+            and bool(_re.search(g_rx, ".pdf,.txt,.md")) and not _re.search(g_rx, "image/*,.txtx")
+            and cs.SEATS["gemini"].get("chip_close_prefix") == "close "
+            and "a long brief is never typed instead" in text and chr(8) not in text)
+    check(ok_a, "R202 И-2 (a) [fix] the driver: --input auto by default (file over %s chars, %s), an attach recipe per "
+          "seat (chatgpt accept=\"\", claude.ai file-upload, gemini «Upload & tools» + the .txt input + «close <stem>»), "
+          "no typing fallback" % (getattr(cs, "SHORT_BRIEF", "?"), getattr(cs, "ATTACH_NAME", "?")),
+          repr((sig["input_mode"].default, att)))
+    ref = "I'm having a hard time fulfilling your request. Can I help you with something else instead?"
+    mk = "REVIEW-DONE-SQ030"
+    cases = [(ref, mk, 143444, True), (ref.replace("'", "\u2019"), mk, 143444, True),
+             ("Fine.\n" + mk, mk, 143444, False), ("word " * 120, mk, 143444, False),
+             ("ok, will do", "", 5000, True), ("4", "", 20, False),
+             (("The seat graded «%s» OK. " % ref) * 8, mk, 143444, False)]
+    got_b = [bool(cs.non_answer(t, m, n)) for t, m, n, _w in cases]
+    check(got_b == [c[3] for c in cases],
+          "R202 И-2 (b) [fix] non_answer: the sq030 refusal line (' and \u2019) and a short marker-less answer to a long "
+          "brief are no answer; the marker wins; a long answer QUOTING the line is an answer",
+          repr(got_b))
+    b1 = ("Intro\nEnd your answer with the line: REVIEW-DONE-SQ030\nbody\n```\nEnd your answer with the line: "
+          "OTHER-DONE\n```\n")
+    tl = cs.typed_line(cs.ATTACH_NAME, 12794, "R202I2-READ-DONE")
+    ok_c = (cs.brief_marker(b1) == "REVIEW-DONE-SQ030" and cs.brief_marker("no marker here") == ""
+            and cs.brief_marker("text X-DONE then Y-DONE") == "Y-DONE"
+            and cs.ATTACH_NAME in tl and "12794" in tl and tl.endswith("R202I2-READ-DONE")
+            and "End your reply" not in cs.typed_line(cs.ATTACH_NAME, 10, ""))
+    check(ok_c, "R202 И-2 (c) [fix] brief_marker keeps REVIEW-DONE-SQ030 whole and takes the first end-instruction "
+          "line; the typed line names the file, its size and the marker", repr((cs.brief_marker(b1), tl[-60:])))
+    # (e) 2026-11-30 live: chatgpt.com finished an answer with NO action bar (the structural search found only the
+    # user turn's buttons) and the seat waited 600 s - its turn's data-talvt-turn-state="complete" now counts
+    ok_e = (cs.SEATS["chatgpt"].get("turn_state") == "[data-talvt-turn-state]" and "turn_state: tstate" in cs.STATE_JS
+            and 'done_mark = st["bar"] or st.get("turn_state") == "complete"' in text
+            and "positive = (new_turn and done_mark and" in text
+            and _re.search(r"обработк\|загрузк\|processing\|uploading", text) is not None)
+    check(ok_e, "R202 И-2 (e) [fix] chatgpt's finished turn counts by its turn state when no action bar shows; the "
+          "send waits while the chip still says «Обработка / Processing»", repr(ok_e))
+
+
 def suite_r195_i2_neon_standard():
     """R195 И-2 (2026-11-22). Igor, to R195's offer: «Да, давай Neon добавил в Standart.» Gemini 4 Neon (agy4neon, agy
     at xhigh) joins the STANDARD panel beside Gemini 4 Argon - not instead of it - here and in the kit; the cheap panel
@@ -25367,7 +25739,9 @@ def suite_r195_i2_neon_standard():
       (b) [fix] its words drop it from the standard panel: «стандартная панель, не используй неон» / «... gemini 4
           неон» / «... gemini 4 neon» / «стандартная панель без неон» plan the standard panel minus agy4neon, no raise;
       (c) [guard] the cheap panel and the cheap-default groups (--only agy / gemini / cli) never run it; «только неон»
-          runs it alone; «дешёвая панель, включая неон» = the cheap panel + Neon;
+          runs ONE Neon transport; «дешёвая панель, включая неон» = the cheap panel + one Neon (R200 restated: Neon got
+          a cheap-panel transport, the browser seat, and its words name the VOICE - R190 И-9 - so in a cheap room
+          «только неон» runs the seat; «только неон cli» names agy4neon);
       (d) [guard] Hydrogen and Carbon stay by name only (no panel starts them); «стандартная панель, не используй
           аргон» still drops the whole Argon voice.
     """
@@ -25407,13 +25781,15 @@ def suite_r195_i2_neon_standard():
     grp = {g: on(only=[g])[0] for g in ("agy", "gemini", "cli")}
     alone, _p = on(route="только неон")
     plus, _p = on(route="дешёвая панель, включая неон")
+    neon = {"agy4neon", "geminiseat"}   # R200: one Neon voice, two transports
     ok_c = (isinstance(cheap, list) and "agy4neon" not in cheap
             and all(isinstance(v, list) and "agy4neon" not in v for v in grp.values())
-            and alone == ["agy4neon"] and isinstance(plus, list) and set(plus) == set(cheap) | {"agy4neon"})
-    check(ok_c, "R195 И-2 (c) [guard] the cheap panel and --only agy / gemini / cli (cheap default) never run Neon; "
-          "«только неон» runs it alone; «дешёвая панель, включая неон» = the cheap panel + Neon",
+            and isinstance(alone, list) and len(alone) == 1 and alone[0] in neon
+            and isinstance(plus, list) and set(plus) - neon == set(cheap) - neon and len(neon & set(plus)) == 1)
+    check(ok_c, "R195 И-2 (c) [guard] the cheap panel and --only agy / gemini / cli (cheap default) never run agy's Neon; "
+          "«только неон» runs ONE Neon transport; «дешёвая панель, включая неон» = the cheap panel + one Neon (R200)",
           repr(({g: ("agy4neon" in v) if isinstance(v, list) else v for g, v in grp.items()}, alone,
-                sorted(set(plus) ^ (set(cheap) | {"agy4neon"})) if isinstance(plus, list) and isinstance(cheap, list)
+                sorted(set(plus) ^ set(cheap)) if isinstance(plus, list) and isinstance(cheap, list)
                 else (plus, cheap))))
     noargon, _p = on(route="стандартная панель, не используй аргон")
     argon_voice = set(((reg.get("groups") or {}).get("argon") or {}).get("channels") or [])
@@ -26383,7 +26759,7 @@ def suite_r193_i2_truth():
     on2 = {c for c, p in p2.items() if p["enabled"]}
     t2 = routing.format_plan(p2, reg2)
     check(b1 and "agy4neon" in on0 and "agy4neon" not in on2 and (on0 - {"agy4neon"}) <= on2
-          and "🔴 agy4neon was NOT started" in t2,
+          and ("🔴 agy4neon was NOT started" in t2 or "geminiseat" in on2),   # R200: the seat may carry Neon
           "R193 И-2 (b) [fix] a voice its CLI does not offer is not started even when named (alone -> RouteError, "
           "nothing spent); in the standard panel only it drops out and the plan says «NOT started»",
           repr({"named": b1d, "neon_before": "agy4neon" in on0, "neon_after": "agy4neon" in on2,
@@ -26592,7 +26968,10 @@ def suite_r193_read_while_running():
         "    return answer(a, k, 'slow')\n"
         "NAMES = ('call_http_reviewer', 'call_codex', 'call_oai_reviewer', 'call_xai_responses', 'call_gemini_direct',\n"
         "         'call_hermes', 'call_grokcli', 'call_opencode', 'call_claudecli', 'call_mimocli', 'call_qwencli',\n"
-        "         'call_kimicli', 'call_musecode', 'call_relay_agent')\n"
+        "         'call_kimicli', 'call_musecode', 'call_relay_agent', 'call_chatseat', 'call_uiaseat')\n"
+        # R190 И-11 (2026-12-01): + the chat seats - geminiseat is in the cheap panel since R200 (29.11), and this
+        # round runs the cheap panel: unstubbed, the seat could drive the dedicated Chrome for real (suite_r154's
+        # probe SENT to gemini.google.com that way; this one timed out at 300 s in 3 of 6 full runs on 01.12).
         "for _n in NAMES:\n"
         "    assert callable(getattr(o, _n, None)), 'stub target missing: ' + _n\n"
         "    setattr(o, _n, fast)\n"
