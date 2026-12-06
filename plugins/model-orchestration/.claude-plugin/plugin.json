@@ -7,6 +7,9 @@
   },
   "homepage": "https://secondai.net",
   "repository": "https://github.com/igorsaevets/ai-second-opinion",
+  "documentationUrl": "https://github.com/igorsaevets/ai-second-opinion#readme",
+  "supportUrl": "https://github.com/igorsaevets/ai-second-opinion/issues",
+  "privacyPolicyUrl": "https://github.com/igorsaevets/ai-second-opinion/blob/main/PRIVACY.md",
   "license": "MIT",
   "keywords": [
     "review",
