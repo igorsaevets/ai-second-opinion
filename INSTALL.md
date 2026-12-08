@@ -479,7 +479,7 @@ disagreement this tool exists to produce. Everything else is optional.
 | `OPENROUTER_API_KEY` | **the largest group** — Kimi, Qwen, Gemini, MiMo, Grok, GLM, DeepSeek, the Muse Spark voices where opencode has no Go plan and a **free** NVIDIA Nemotron, all on one account | metered per token, **plus per web search**; the Nemotron model itself is free |
 | `MODEL_API_KEY` | the Muse Spark voices reached directly from Meta | metered API |
 | the Codex CLI, signed in | `codex` | your existing subscription |
-| the Claude Code CLI, signed in | `cclopus47` — Claude Opus 4.7, by name only, on a claude.ai subscription (since 1.126.0); `cclopus46` — Claude Opus, **off by default**; runs with permission prompts bypassed, see its section below | your existing subscription |
+| the Claude Code CLI, signed in | `cclopus47` — Claude Opus 4.7, by name only, on a claude.ai subscription (since 1.126.0); `cclopus46` — Claude Opus, **off by default**; since 1.129.0 web and read tools only unless you opt in for one run, see its section below | your existing subscription |
 | the Antigravity CLI, signed in | the `agy` Gemini channels | free on a personal Google account, with weekly limits; Google AI plans raise them |
 | the Grok Build CLI, signed in | `grokbuild` — Grok, and it opens pages itself | an xAI account; SuperGrok plans raise the limits |
 | `GEMINI_API_KEY` | Gemini on Google's **own** API — the best-grounded channel here, and the only one whose citations carry character spans. **Off by default**, see below | metered, free tier available |
@@ -806,7 +806,7 @@ No key needed — it uses your subscription. If you do not have one, run with `-
 
 ### Claude Code CLI (Claude Opus — off by default)
 
-**Claude Opus 4.7 (`cclopus47`, since 1.126.0)** runs in the same CLI, by name only («only opus 4.7», «только опус 4.7», `--only cclopus47`), and only on a claude.ai subscription: before the run the harness asks `claude auth status`, and where the CLI is signed in another way (an API key, a cloud provider) or not at all, the run stops and says why, spending nothing. It runs at effort max: the harness sets `CLAUDE_CODE_EFFORT_LEVEL` for the child, which outranks `--effort`. Like `cclopus46` it runs with permission prompts bypassed ([SECURITY.md](SECURITY.md#the-claude-code-cli-channel-runs-with-permission-prompts-bypassed)); the same sign-in check now guards `cclopus46` too.
+**Claude Opus 4.7 (`cclopus47`, since 1.126.0)** runs in the same CLI, by name only («only opus 4.7», «только опус 4.7», `--only cclopus47`), and only on a claude.ai subscription: before the run the harness asks `claude auth status`, and where the CLI is signed in another way (an API key, a cloud provider) or not at all, the run stops and says why, spending nothing. It runs at effort max: the harness sets `CLAUDE_CODE_EFFORT_LEVEL` for the child, which outranks `--effort`. Like `cclopus46` it runs with web and read tools only since 1.129.0, unless you opt in for one run ([SECURITY.md](SECURITY.md#permission-controls-in-the-published-kit-since-11290)); the same sign-in check now guards `cclopus46` too.
 
 Install the Claude Code CLI and sign in with a Claude subscription:
 
@@ -821,7 +821,7 @@ or set `"enabled": true` on it in `channels.json`. No key is used: the channel r
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the CLI's environment on purpose, because with
 either set the CLI bills that key instead of your subscription.
 
-🔴 **Read before enabling.** The CLI is launched with `--permission-mode bypassPermissions`: every
+🔴 **Read before enabling.** Since 1.129.0 the CLI is launched with `--permission-mode dontAsk` and only WebSearch, WebFetch, Read, Grep and Glob pre-approved (Bash, PowerShell, Edit, Write and NotebookEdit removed). With the opt-in for one run (`--bypass-permissions cclopus46` or `--all-bypass`), and in every run up to 1.128.0, it is launched with `--permission-mode bypassPermissions`: every
 built-in tool — shell, file edits anywhere on your machine, web — and every MCP server configured
 in your Claude Code run **without a permission prompt**, on a brief that is untrusted input. A
 headless run cannot prompt, and without that mode the reviewer's fetches and commands were silently

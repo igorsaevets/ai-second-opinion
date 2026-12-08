@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.129.1 — 2026-12-08
+
+Docs only. The README, README.ru and INSTALL lines about the Claude Code reviewers still said they run with permission prompts bypassed and linked a SECURITY.md heading that 1.129.0 renamed. They now say what 1.129.0 does (web and read tools only, unless you opt in for one run) and link «Permission controls in the published kit». No code changed.
+
 ## 1.129.0 — 2026-12-08
 
 The published kit runs every CLI reviewer without permission bypass, the plugin has no session-start hook, the end-of-round update notice embeds no text fetched at run time, and the Gemini voices follow Google's 2026-11-30 change to Antigravity.
