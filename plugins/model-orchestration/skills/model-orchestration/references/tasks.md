@@ -35,7 +35,9 @@ python <SKILL_DIR>/orchestrate.py --brief TASK.md --task --only grokbuild --out 
   changed / deleted from disk; links and junctions recorded, never followed; a file created and
   deleted inside the run leaves no trace). **Read the CHECK command before you run it** — it is
   the CLI's text. No auto-retry: a task may already have changed something.
-- **Wired kinds**: grok build (needs bypass — without it grok is web-only), opencode, mimo. The
+- **Wired kinds**: grok build (needs bypass — without it grok is web-only), opencode, mimo. In the
+  published kit (1.129.0) an opencode worker is read-only — read, search and web fetch, no edits
+  and no shell — unless you opt in for the run (`--bypass-permissions <channel>` or `--all-bypass`). The
   plan refuses other kinds by name until each is measured live. mimo writes its own `.mimocode/`
   folder into the workdir; grok's prompt file lands in `<out>/<channel>-ws/`, not the workdir.
   `--answer-cap` is refused with `--task`; `--system X` replaces the task preset.

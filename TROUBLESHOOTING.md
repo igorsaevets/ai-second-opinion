@@ -237,9 +237,9 @@ finished its turn but its process did not exit, so the tool stopped it and kept 
 
 ### "agy: model gemini-3.1-pro is not recognized as a known model"
 
-agy checks the model against the list your Google account offers before it starts anything: exit 1 in seconds, nothing spent. `agy models` prints that list (agy fetches it from Google per account). On 2026-10-24 agy 1.4.7 offered our Google AI Pro account Gemini 4 Argon and Gemini 3.8 Flash and no Gemini 3.1 Pro, so `agy31pro` ships off since 1.115.0; the deep Gemini voice is `agy4argon` (Gemini 4 Argon, on the standard panel). The same error for `gemini-4-argon` means your account does not offer Argon: `--skip agy4argon`, or switch it off in your settings file.
+agy checks the model against the list your Google account offers before it starts anything: exit 1 in seconds, nothing spent. `agy models` prints that list (agy fetches it from Google per account). On 2026-10-24 agy 1.4.7 offered our Google AI Pro account Gemini 4 Argon and Gemini 3.8 Flash and no Gemini 3.1 Pro, so `agy31pro` ships off since 1.115.0; on 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and since 1.129.0 their channels are gone. The same error for `gemini-4-neon` means your account does not offer Neon (it needs Google AI Pro or Ultra): `--skip agy4neon`, or switch it off in your settings file.
 
-Gemini 4 Argon has its own weekly limit on Google AI Pro; `agy -p /usage --output-format json` shows what is left without spending anything. When a limit is used up and agy's «Use AI Credits» setting is on, agy goes on with AI credits (`/credits`).
+Gemini 4 Neon and Hydrogen share agy's «Gemini Models» limit (Gemini 4 Argon, gone from agy since 2026-11-30, had its own); `agy -p /usage --output-format json` shows what is left without spending anything. When a limit is used up and agy's «Use AI Credits» setting is on, agy goes on with AI credits (`/credits`).
 
 ### "It worked yesterday"
 
@@ -288,7 +288,7 @@ Since 1.126.0 every round starts a small guard process. When the harness is kill
 
 ### The plan says «was NOT started: agy here does not offer ...» (1.126.0)
 
-Before a round the harness reads `agy models` once (free). A Gemini voice whose model your Google account does not list is not started, even when you named it; its fallback, if it has one, takes the seat, and with nothing left the run stops before spending. Gemini 4 Neon and Argon need Google AI Pro or Ultra; Gemini 4 Carbon was not offered on our Google AI Pro account. `agy models` shows what yours offers; a listing that cannot be read vetoes nothing.
+Before a round the harness reads `agy models` once (free). A Gemini voice whose model your Google account does not list is not started, even when you named it; its fallback, if it has one, takes the seat, and with nothing left the run stops before spending. Gemini 4 Neon needs Google AI Pro or Ultra; Gemini 4 Carbon has been offered on Google AI Pro since 2026-11-23. `agy models` shows what yours offers; a listing that cannot be read vetoes nothing.
 
 ### Where do the reviewers' dialogs go?
 

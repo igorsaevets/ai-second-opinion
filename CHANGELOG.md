@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.129.0 — 2026-12-08
+
+The published kit runs every CLI reviewer without permission bypass, the plugin has no session-start hook, the end-of-round update notice embeds no text fetched at run time, and the Gemini voices follow Google's 2026-11-30 change to Antigravity.
+
+- **No permission bypass by default.** Every CLI reviewer in the published registry ships `bypass_permissions: false`. Claude Code reviewers run `--permission-mode dontAsk` with only WebSearch, WebFetch, Read, Grep and Glob pre-approved and Bash, PowerShell, Edit, Write and NotebookEdit removed; Qwen Code runs `--approval-mode plan` with only its web fetch and web search; Codex keeps `--sandbox read-only`, Antigravity `--sandbox` with a per-run permission file, Grok Build `--permission-mode dontAsk` with a web-and-read tool list. A bypass is an explicit opt-in for one run (`--bypass-permissions <name>` or `--all-bypass`), printed in the plan before anything runs.
+- **opencode reviewers are fenced.** opencode voices, the relay voices run through opencode included, run on a private opencode server whose per-run configuration denies every action except read, glob, grep, webfetch and websearch, without `--auto`; an opencode binary without that server mode refuses to run them. Until 1.128.0 they ran `opencode run --auto`.
+- **Kimi CLI reviewers are opt-in per run.** The Kimi CLI's non-interactive mode approves every tool by the vendor's own default and the harness cannot fence it, so a Kimi CLI reviewer refuses to start without the per-run opt-in («not started. Opt in per run: ...»). The Kimi CLI channel also ships disabled.
+- **No SessionStart hook in the plugin.** The plugin's one hook is the local duplicate-JSON-key check after an edit (PostToolUse); it makes no network request. The update check runs at the end of a real round, at most once a day, and asks GitHub for the tag list only.
+- **The update notice embeds no fetched text.** It names the installed and the newer version, one local command and the release page's URL; it no longer quotes release notes fetched at run time. A download happens only on a command you run (`update_check.py --apply`), pinned to the release tag's commit.
+- **Task mode**: in the kit an opencode worker is read-only (read, search, web fetch) unless you opt in for the run (`references/tasks.md`).
+- **Gemini through Antigravity.** On 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, so `agy4argon`, `agy38flash`, `agy36flash` and `agy31pro` are deleted. Gemini 4 Neon (`agy4neon`, xhigh) is the Gemini voice of both panels (the cheap panel's was Gemini 3.8 Flash). Neon needs Google AI Pro or Ultra; where your account does not list it, the voice is not started and the plan says so. Gemini 4 Carbon (`agy4carbon`, high) runs by name ("only gemini 4 carbon", «только карбон»), Hydrogen stays by name. "only gemini 4 cli", "only agy 3.8 flash", "only agy31pro" and a bare "only 3.8 flash" stop with a route error; the OpenRouter copy of Gemini 3.8 Flash runs as "only 3.8 flash api". The standard panel is 13 models: the cheap 9 plus GPT-6.1 Sol, Kimi K3, Qwen 3.8 Max and GLM 5.3.
+- **MiMo Code reads an attached file once.** A MiMo Code review (off in the kit) carries an instruction to read each attached file once, and a path-attached brief over 50K gets a warning: the vendor's open issue #2574 describes a re-read loop. `references/mimo-code.md` explains.
+- The harness passes the project folder's name to a chat-panel seat (`--project`); the seats are not part of this kit.
+- New selftest suites: `suite_r204_i2_directory_permissions`, `suite_r204_i3_opencode_review`, `suite_r204_i4_notice_and_kimi`, `suite_r206_i2_r139_attribution`.
+
 ## 1.128.0 — 2026-12-02
 
 Codex runs GPT-6.2 Sol and GPT-6.2 Astra by name, every Codex call asks for the Standard service tier, and a model Codex refuses at the start falls back to one it serves.

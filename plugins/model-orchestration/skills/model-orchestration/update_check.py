@@ -18,8 +18,10 @@ Four jobs, one file, standard library only:
   --hook    SessionStart hook mode. Prints JSON for Claude Code: a one-time note after the
             installed VERSION changed (the local delta), plus the same weekly check as above,
             so the assistant AND the user are told at session start that a release is waiting
-            and which one command applies it. The plugin ships this hook; --install-hook adds
-            it for a script / manual install.
+            and which one command applies it. --install-hook adds it for a script / manual
+            install. SUPERSEDED R204 И-2 (2026-12-06): «The plugin ships this hook» - its hooks.json
+            carries no SessionStart entry any more (the Anthropic directory refuses a plugin where
+            something that runs by itself reaches the network or downloads a program).
   --apply   Self-update with ONE command. Resolves the newest release tag through the GitHub
             API, downloads the archive pinned to that tag's commit, verifies it (one top-level
             folder, the skill subtree present, VERSION inside == the tag, every required file,
@@ -42,11 +44,11 @@ GitHub marketplace, in an isolated CLAUDE_CONFIG_DIR):
   orchestrate.py preflight» and had zero callers. Gone; the check is in-process now.
 * GitHub's /releases/latest returns whichever release object was last CREATED, not the highest
   tag (this repo's Releases once stopped at v1.27.0 while tags reached v1.33.1). /tags is
-  authoritative; the release object is read only for its notes, by tag name.
+  authoritative; since R204 И-4 the release object is not read at all (the notice quotes no notes).
 
-Privacy, stated plainly: one GET to api.github.com per week per machine (tags list), one more
-for the release notes when a newer tag exists, and the archive download only when YOU run
---apply. The User-Agent carries no version. Kill switches: MODEL_ORCH_UPDATE_CHECK=0,
+Privacy, stated plainly: one GET to api.github.com per week per machine (tags list), and the
+archive download only when YOU run --apply; the notice embeds no text fetched at run time
+(R204 И-4). The User-Agent carries no version. Kill switches: MODEL_ORCH_UPDATE_CHECK=0,
 NO_UPDATE_NOTIFIER=1, CI=1. `--show-what-would-be-sent` prints the exact requests.
 
 Prior art followed: pip's weekly self-check with an atomic stamp and fail-open on corrupt
@@ -100,14 +102,6 @@ GITHUB_TAGS_URL = "https://api.github.com/repos/%s/%s/tags?per_page=100" % (
     GITHUB_OWNER, GITHUB_REPO)
 # The release OBJECT is read by TAG NAME, only for its notes (its body is the CHANGELOG
 # section since the Releases backfill tool exists). Never used to decide what "latest" is.
-GITHUB_RELEASE_URL = "https://api.github.com/repos/%s/%s/releases/tags/%%s" % (
-    GITHUB_OWNER, GITHUB_REPO)
-# Fallback for the notes: the CHANGELOG at the tag's COMMIT (a ref-pinned raw URL; `main`
-# would be stale or ahead). ~250 KB, read only when the release object has no usable body.
-GITHUB_RAW_CHANGELOG_URL = "https://raw.githubusercontent.com/%s/%s/%%s/CHANGELOG.md" % (
-    GITHUB_OWNER, GITHUB_REPO)
-# The source archive, pinned to the commit the tag points at (the tags API returns it). A tag
-# can be moved; a commit cannot. github.com redirects this to codeload.github.com.
 GITHUB_ARCHIVE_URL = "https://github.com/%s/%s/archive/%%s.zip" % (GITHUB_OWNER, GITHUB_REPO)
 
 # Where the skill lives inside the repository archive; the only part --apply extracts.
@@ -464,43 +458,6 @@ def fetch_latest_tag(stamp, timeout=NETWORK_TIMEOUT_SECONDS):
     return (None, stamp)
 
 
-def _first_lines(text, max_lines=15, max_chars=2500):
-    take, kept, size = [], 0, 0
-    for ln in (text or "").splitlines():
-        take.append(ln)
-        size += len(ln) + 1
-        if ln.strip():
-            kept += 1
-        if kept >= max_lines or size >= max_chars:
-            break
-    return "\n".join(take).rstrip()
-
-
-def fetch_release_notes(tag, sha=None, timeout=NETWORK_TIMEOUT_SECONDS):
-    """What changed in `tag`, as text for the notice. First the release object by tag name
-    (small; its body is the CHANGELOG section), then the CHANGELOG at the tag's commit.
-    "" when neither answers — the notice still names the version and the command."""
-    if not tag:
-        return ""
-    v = tag.lstrip("vV").strip()
-    try:
-        _s, _h, body = _http_get(GITHUB_RELEASE_URL % tag,
-                                 {"Accept": "application/vnd.github+json"}, timeout,
-                                 max_bytes=MAX_API_BYTES)
-        text = (json.loads(body.decode("utf-8")) or {}).get("body") or ""
-        sec = _changelog_section(text, v) or _first_lines(text)
-        if sec:
-            return sec
-    except (NetError, ValueError, AttributeError):
-        pass
-    try:
-        _s, _h, body = _http_get(GITHUB_RAW_CHANGELOG_URL % (sha or tag), None, timeout,
-                                 max_bytes=MAX_API_BYTES)
-        return _changelog_section(body.decode("utf-8", "replace"), v)
-    except (NetError, ValueError):
-        return ""
-
-
 def check_agy_stale():
     """True iff agy is installed AND patch_agy_permissions.py --check exits non-zero."""
     p = os.path.join(HERE, "patch_agy_permissions.py")
@@ -576,16 +533,15 @@ def _how_to_update_lines():
     return lines
 
 
-def format_full_message(local, latest, agy_stale, changelog_excerpt=""):
+def format_full_message(local, latest, agy_stale):
     checked = _iso_now()[:10]
     parts = [
         "%s update available: %s -> %s (checked %s)" % (BANNER_HEAD, local,
                                                           latest.lstrip("vV"), checked),
     ]
-    if changelog_excerpt:
-        parts.append("")
-        parts.append(changelog_excerpt)
-        parts.append("")
+    # R204 И-4: no fetched text here - the link is where the notes live.
+    parts.append("What changed: https://github.com/%s/%s/releases/tag/%s"
+                 % (GITHUB_OWNER, GITHUB_REPO, latest))
     parts.extend(_how_to_update_lines())
     parts.append("Update automatically from now on: python \"%s\" --auto-update on   "
                  "(check: --status)" % os.path.abspath(__file__))
@@ -658,18 +614,15 @@ def do_check(force=False):
         write_stamp(stamp)
         return ("snoozed", {"local": local, "latest": latest,
                             "until": stamp.get("snoozed_until_utc")})
-    # What changed: the release notes from GitHub (the local CHANGELOG cannot know a release
-    # newer than itself). Cached in the stamp for the week so the per-session notice costs
-    # nothing.
     # When this release was first seen: a plugin install with Claude Code's auto-update on stays
     # quiet about it until NATIVE_GRACE_HOURS have passed (R136).
     if stamp.get("latest_first_seen_for") != latest:
         stamp["latest_first_seen_for"], stamp["latest_first_seen_utc"] = latest, _iso_now()
-    notes = stamp.get("latest_notes") if stamp.get("latest_notes_for") == latest else ""
-    if not notes:
-        notes = fetch_release_notes(latest, stamp.get("tags_latest_sha"))
-        stamp["latest_notes"], stamp["latest_notes_for"] = notes, latest
-    msg = format_full_message(local, latest, agy_stale, notes)
+    # R204 И-4: the notice embeds NO text fetched at run time - the old path printed GitHub
+    # release notes into the model's context at the end of a round (the directory's rule:
+    # nothing that runs by itself may follow instructions fetched at run time). It names the
+    # version and links the release page; the notes live there.
+    msg = format_full_message(local, latest, agy_stale)
     stamp["pending_message"] = msg
     write_stamp(stamp)
     return ("update", {"local": local, "latest": latest, "message": msg,
@@ -1158,9 +1111,6 @@ def cmd_show(args):
     if stamp.get("tags_etag"):
         print("    If-None-Match: %s   (saves rate limit — 304 no body)"
               % stamp.get("tags_etag"))
-    print("  and, ONLY when a newer tag exists, once per release, for the notes:")
-    print("  URL:     GET %s" % (GITHUB_RELEASE_URL % "<tag>"))
-    print("  URL:     GET %s   (fallback)" % (GITHUB_RAW_CHANGELOG_URL % "<commit>"))
     print()
     print("--apply (only when you run it) additionally sends:")
     print("  URL:     GET %s   (the release list, no ETag)" % GITHUB_TAGS_URL)
@@ -1549,8 +1499,8 @@ def heal_settings_file(settings_path=None, remove=True):
 
 
 def cmd_install_hook(args, out=print):
-    """Add our SessionStart entry to ~/.claude/settings.json. A plugin install already has the
-    hook (hooks.json); this is for script / manual installs, so a session start on those paths
+    """Add our SessionStart entry to ~/.claude/settings.json. A plugin install has NO such hook
+    since R204 И-2 (its hooks.json carries no SessionStart entry); this is for script / manual installs, so a session start on those paths
     also gets the daily release check, the one-command notice and - automatic updates on - the
     update itself. R136: exec form (`command` = this interpreter's absolute path, `args` = the
     script) - no shell, so no quoting, and the same entry works under Git Bash, PowerShell and sh.

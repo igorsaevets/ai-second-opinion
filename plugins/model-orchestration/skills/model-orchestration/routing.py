@@ -1224,6 +1224,7 @@ def initial_plan(reg):
                   "effort": ch.get("effort"), "agent": ch.get("agent"),
                   "timeout": ch.get("timeout"),
                   "driver": ch.get("driver"),
+                  "bypass_permissions": ch.get("bypass_permissions"),
                   "valid_through": ch.get("valid_through"),
                   "expired_on": exp,
                   "why": []}
@@ -4123,6 +4124,11 @@ def _web_line(p):
         return ("web: opencode CLI's built-in agent tools - the model runs through %s, which may "
                 "include search. The harness does not control which tools the agent uses; "
                 "grounding is the agent's own claim" % _opencode_where(p.get("model")))
+    if kind == "claudecli" and p.get("bypass_permissions") is False:
+        # R204 I-2: the kit ships bypass off - dontAsk with only the review tools pre-approved.
+        return ("web: Claude Code CLI's WebSearch / WebFetch and read-only file tools (Read, Grep, Glob), "
+                "pre-approved; the shell and write tools removed, every other tool and MCP server denied "
+                "without a prompt (`--permission-mode dontAsk`). Grounding is the agent's own claim")
     if kind == "claudecli":
         return ("web: Claude Code CLI's built-in tools and every MCP server in YOUR Claude Code "
                 "config, ALL WITHOUT PERMISSION PROMPTS (`--permission-mode bypassPermissions`, "
@@ -4133,6 +4139,10 @@ def _web_line(p):
         return ("web: mimo CLI's built-in agent tools (fork of opencode) - the model runs "
                 "through Xiaomi's API which may include search. The harness does not control "
                 "which tools the agent uses; grounding is the agent's own claim")
+    if kind == "qwencli" and p.get("bypass_permissions") is False:
+        # R204 I-2: the kit ships bypass off - plan mode, only the two web tools pre-approved.
+        return ("web: Qwen Code CLI's web_fetch and web_search, pre-approved, in plan mode (`--approval-mode "
+                "plan`: no shell, no file edits). Grounding is the agent's own claim")
     if kind == "qwencli":
         return ("web: Qwen Code CLI's built-in web_fetch and web_search PLUS every MCP server "
                 "in ~/.qwen/settings.json (scrapling, crawl4ai, cloakbrowser, playwright, jina, "

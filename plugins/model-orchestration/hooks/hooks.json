@@ -1,5 +1,5 @@
 {
-  "description": "PostToolUse on Edit|Write: the duplicate-JSON-key guard on the file just written (a duplicate key in channels.json silently overwrites the first). SessionStart: update_check.py --hook, which says when a newer release exists (shell form, python3 || python || py -3).",
+  "description": "PostToolUse on Edit|Write: the duplicate-JSON-key guard on the file just written (a duplicate key in channels.json silently overwrites the first). R204 И-2 (2026-12-06): no SessionStart hook - nothing in this plugin runs by itself and reaches the network. doctor.py and the end of a round you started still say when a newer release exists, and Claude Code updates the plugin itself (/plugin -> Installed -> Update now). R204 И-4: that end-of-round notice names the newer version and links its release page - it embeds no text fetched at run time.",
   "hooks": {
     "PostToolUse": [
       {
@@ -11,18 +11,6 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/tools/check_json_dup_keys_hook.py"
             ],
-            "timeout": 15
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "startup",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/model-orchestration/update_check.py\" --hook || python \"${CLAUDE_PLUGIN_ROOT}/skills/model-orchestration/update_check.py\" --hook || py -3 \"${CLAUDE_PLUGIN_ROOT}/skills/model-orchestration/update_check.py\" --hook",
             "timeout": 15
           }
         ]

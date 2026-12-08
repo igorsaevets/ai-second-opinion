@@ -4,8 +4,8 @@
 
 It sends the document you point it at, plus a system-prompt preset, to the vendors behind whichever
 channels you have enabled — the plan names them before anything is sent. Nothing else, with one
-stated exception: a version check against `api.github.com` at most once a day (the tag list; the
-release notes when a newer tag exists), carrying no version string and nothing about you beyond
+stated exception: a version check against `api.github.com` at most once a day (the tag list
+only; since 1.129.0 no release notes are fetched), carrying no version string and nothing about you beyond
 what any HTTP request carries. `python update_check.py --show-what-would-be-sent` prints it
 verbatim; `MODEL_ORCH_UPDATE_CHECK=0` switches it off. No telemetry, no analytics, no background
 process.
@@ -96,9 +96,12 @@ It also **denies metered crawling tools** that bill per page with no ceiling, an
 monitors that bill with nobody watching. That is why, for the Antigravity CLI, the answer to a
 permissions problem is never `--dangerously-skip-permissions` — that flag unlocks those too.
 
-## The Claude Code CLI channel runs with permission prompts bypassed
+## The Claude Code CLI channel: prompts bypassed until 1.128.0, fenced since 1.129.0
 
-`cclopus46` launches `claude -p --permission-mode bypassPermissions` — the same mode as
+Since 1.129.0 `cclopus46` and `cclopus47` launch `claude -p --permission-mode dontAsk` with only
+WebSearch, WebFetch, Read, Grep and Glob pre-approved and Bash, PowerShell, Edit, Write and
+NotebookEdit removed, unless you opt in for one run (`--bypass-permissions <name>`, `--all-bypass`).
+Until 1.128.0 `cclopus46` launched `claude -p --permission-mode bypassPermissions` — the same mode as
 `--dangerously-skip-permissions` — on purpose, every time. A headless run has nobody to answer a
 prompt, and in the CLI's default mode the reviewer's web fetches and shell commands were denied
 while its JSON still reported success: a review that quietly did less (measured 2026-09-11).
@@ -117,7 +120,7 @@ it, add deny rules to `~/.claude/settings.json`; they apply in every mode. The c
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` from the child's environment: with either set the
 CLI bills that key instead of the claude.ai login, and this channel is subscription-only.
 
-`cclopus47` (Claude Opus 4.7, since 1.126.0) launches the CLI the same way. It ships **on but named-only**: no panel or group word starts it, only its own name or «only opus 4.7» / «только опус 4.7» - naming it is the decision, and the plan prints the bypass line first. Before it runs, the harness asks `claude auth status`; where the CLI is not signed in with a claude.ai subscription (an API key or a cloud provider), the run stops before anything is sent. The same check now guards `cclopus46`.
+`cclopus47` (Claude Opus 4.7, since 1.126.0) launches the CLI the same way (fenced since 1.129.0, as above). It ships **on but named-only**: no panel or group word starts it, only its own name or «only opus 4.7» / «только опус 4.7» - naming it is the decision, and the plan prints its permission line first. Before it runs, the harness asks `claude auth status`; where the CLI is not signed in with a claude.ai subscription (an API key or a cloud provider), the run stops before anything is sent. The same check now guards `cclopus46`.
 
 ## Antigravity reviewers: one fence per run (1.127.0)
 
@@ -131,11 +134,31 @@ reach GitHub, GitLab, an ads account and a browser holding the user's logins. Un
 `command()` deny but honours an `mcp()` one, so the MCP fence holds there too. A process started by a round that
 runs the harness again exits 3 before it plans (no round inside a round).
 
+## Permission controls in the published kit (since 1.129.0)
+
+Every CLI reviewer in the published registry ships `bypass_permissions: false`, so by default:
+
+| Reviewer | Default mode (no opt-in) |
+|---|---|
+| Claude Code (`cclopus46`, `cclopus47`) | `--permission-mode dontAsk`; only WebSearch, WebFetch, Read, Grep and Glob pre-approved; Bash, PowerShell, Edit, Write and NotebookEdit removed |
+| Qwen Code (`qwen38maxcli`) | `--approval-mode plan`; only its web fetch and web search pre-approved |
+| Codex (`codex`) | `--sandbox read-only` |
+| Antigravity (`agy4neon`, `agy4hydrogen`, `agy4carbon`) | `--sandbox` with a per-run permission file (below) |
+| Grok Build (`grokbuild`) | `--permission-mode dontAsk` with a web-and-read tool list |
+| opencode voices, and the relay voices run through opencode | a private opencode server whose per-run config denies every action except read, glob, grep, webfetch and websearch; no `--auto`. An opencode binary without that server mode refuses to run them |
+| Kimi CLI (`kimik3free`) | refuses to start: its non-interactive mode approves every tool by the vendor's own default and the harness cannot fence it. The channel also ships disabled |
+
+A bypass exists only as an explicit opt-in for one run, `--bypass-permissions <name>` or `--all-bypass`,
+and the plan prints it before anything runs. The plugin ships no SessionStart hook; its one hook
+(PostToolUse) is a local duplicate-JSON-key check with no network access. The end-of-round update
+notice prints the version numbers, one local command and the release page's URL — no text fetched at
+run time. The sections below are the history of the bypass switch up to 1.128.0.
+
 ## Bypass opt-in for the other CLI channels (R88, v1.63.0)
 
-Since v1.63.0 the other CLI channels — `codex`, `grokbuild`, `agy38flash`, since 1.115.0 `agy4argon`,
-and the off `agy31pro` / `agy36flash` — carry a `bypass_permissions` field in `channels.json`. It shipped **false** at first and
-ships **true** since R114 (2026-09-21); read the live value in `channels.json`, not here. When it is
+Since v1.63.0 the other CLI channels — `codex`, `grokbuild` and the agy channels (today `agy4neon`,
+`agy4hydrogen`, `agy4carbon`) — carry a `bypass_permissions` field in `channels.json`. It shipped **false** at first,
+**true** from R114 (2026-09-21) to 1.128.0, and **false** again since 1.129.0 (above); read the live value in `channels.json`, not here. When it is
 `true`, or you pass `--bypass-permissions <name>` / `--all-bypass` on the command line, the
 channel launches with its vendor's own bypass flag:
 
@@ -143,14 +166,14 @@ channel launches with its vendor's own bypass flag:
 |---|---|---|---|
 | `codex` | codex-cli 0.154.0 | `--dangerously-bypass-approvals-and-sandbox` | `--sandbox read-only` |
 | `grokbuild` | grok 1.0.46 | `--permission-mode bypassPermissions`, and since v1.100.0 NO `--tools` allowlist (full toolset + MCP gateway; firecrawl MCP denied by rule; credential files readable - a paid channel, see below) | `--permission-mode dontAsk` + the web-only allowlist |
-| `kimik3free` (local; `nvkimik3` removed in 1.126.0) | kimi 2.1.1 | none: `-p` already runs every tool with no prompt (vendor default; `--auto` next to `-p` is refused, so it was dropped in v1.100.1). The safety directive rides every brief, the child env is an allowlist with no other vendor's key, and since v1.107.0 a timeout stops the agent's own commands too | — |
-| `agy4argon` / `agy38flash` (and the off `31pro` / `36flash`) | agy 1.2.2 (`agy4argon`: 1.4.7) | `--dangerously-skip-permissions` | `--sandbox` |
-| `cclopus46` | claude 2.1.270 | `--permission-mode bypassPermissions` (always on since v1.61.0) | — |
-| `cclopus47` (1.126.0) | claude 2.1.331 | `--permission-mode bypassPermissions` (always) | — |
-| `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree` (and, on by default since 1.120.0, `ocspark12go` / `ocspark13go` where opencode lists the OpenCode Go models) | opencode | (no field on purpose — `opencode run` is already YOLO by default) | — |
+| `kimik3free` (local; `nvkimik3` removed in 1.126.0) | kimi 2.1.1 | none: `-p` already runs every tool with no prompt (vendor default; `--auto` next to `-p` is refused, so it was dropped in v1.100.1). Since 1.129.0 the harness refuses to start a Kimi CLI reviewer without the opt-in. The safety directive rides every brief, the child env is an allowlist with no other vendor's key, and since v1.107.0 a timeout stops the agent's own commands too | — |
+| `agy4neon` / `agy4hydrogen` / `agy4carbon` (`agy38flash`, `agy4argon`, `31pro`, `36flash` until 1.128.0) | agy 1.2.2 (Gemini 4: 1.4.7) | `--dangerously-skip-permissions` | `--sandbox` |
+| `cclopus46` | claude 2.1.270 | `--permission-mode bypassPermissions` (always on from v1.61.0 to 1.128.0; since 1.129.0 only under the opt-in) | — |
+| `cclopus47` (1.126.0) | claude 2.1.331 | `--permission-mode bypassPermissions` (always until 1.128.0; since 1.129.0 only under the opt-in) | — |
+| `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree` (and, on by default since 1.120.0, `ocspark12go` / `ocspark13go` where opencode lists the OpenCode Go models) | opencode | (until 1.128.0 no field — `opencode run --auto` ran everything; since 1.129.0 the field ships false and the voice runs fenced, above) | — |
 
-`opencode` is intentionally excluded: its `run` subcommand runs with all permissions bypassed by
-default, so the concept has no per-channel switch to toggle. The dispatcher passes `bypass=` only
+Until 1.128.0 `opencode` was excluded: the harness ran `opencode run --auto`, so there was no
+per-channel switch. Since 1.129.0 `--auto` is passed only under the opt-in. The dispatcher passes `bypass=` only
 to the channels that carry the field.
 
 **What bypass means on the machine that runs the call.** Every shell command, every file edit

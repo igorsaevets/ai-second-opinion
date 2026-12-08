@@ -89,10 +89,6 @@
     "agy": {
       "label": "all Antigravity SUBSCRIPTION models",
       "channels": [
-        "agy31pro",
-        "agy36flash",
-        "agy38flash",
-        "agy4argon",
         "agy4neon",
         "agy4hydrogen",
         "agy4carbon"
@@ -109,10 +105,6 @@
     "gemini": {
       "label": "every Gemini, across every transport",
       "channels": [
-        "agy31pro",
-        "agy36flash",
-        "agy38flash",
-        "agy4argon",
         "agy4neon",
         "agy4hydrogen",
         "agy4carbon",
@@ -459,10 +451,6 @@
         "cclopus47",
         "wkopus47",
         "codex",
-        "agy31pro",
-        "agy36flash",
-        "agy38flash",
-        "agy4argon",
         "agy4neon",
         "agy4hydrogen",
         "agy4carbon",
@@ -527,9 +515,8 @@
       ]
     },
     "argon": {
-      "label": "Gemini 4 Argon - one voice, every transport (agy first, then the cheaper relay)",
+      "label": "Gemini 4 Argon - one voice, paid relays only (the agy transport died 2026-11-30)",
       "channels": [
-        "agy4argon",
         "wkgemini4argon",
         "asgemini4argon"
       ],
@@ -541,7 +528,8 @@
         "джемини 4 аргон",
         "argon",
         "аргон"
-      ]
+      ],
+      "_why_r206": "R206 (2026-12-07): Antigravity dropped gemini-4-argon on 2026-11-30; agy4argon DELETED (the operator: «уберем не существующие модели»). Naming «аргон» now seats wkgemini4argon first (metered), asgemini4argon after - both explicit_only, so only naming starts them. Whether the relays still serve the model is unmeasured since 18.11; a dead relay fails loudly at the first call."
     },
     "wokey": {
       "label": "every voice through wokey.ai (a paid relay, fixed prices)",
@@ -578,7 +566,8 @@
         "agy4neon",
         "geminiseat"
       ],
-      "_why_r200": "R200 (2026-11-29): Neon got a second transport (the browser seat in the cheap panel). Its words stay MODEL aliases of agy4neon (R195 pins, --set) and names_voice turns them into this group's token (R190 И-9): «только неон» runs the first ready transport, «не используй неон» drops both."
+      "_why_r200": "R200 (2026-11-29): Neon got a second transport (the browser seat in the cheap panel). Its words stay MODEL aliases of agy4neon (R195 pins, --set) and names_voice turns them into this group's token (R190 И-9): «только неон» runs the first ready transport, «не используй неон» drops both.",
+      "_why_r203i9": "R203 И-9 (2026-12-02): geminiseat became explicit_only. The group still holds both channels; «только неон» / «gemini 4 neon» still runs the first ready through names_voice (an explicit_only member is counted as named by its model's word). The default `--panel cheap` run now has NO Neon voice (agy4neon is standard-only, geminiseat explicit_only). Measurement that made the call: R203 И-8 Hydrogen 3/3 OK on plain/composed/neutral typed line, Neon 0/1 OK; Google thread/472086168 «known issue». the operator refused Neon → Hydrogen (voice stays «gemini 4 neon»)."
     }
   },
   "channels": {
@@ -797,7 +786,8 @@
       ],
       "_lost_the_opencode_alias_r154_i6": "R154 И-6 (2026-10-18): «opencode» moved to the `opencode` group (every opencode channel); as this channel's alias it sent «только opencode» to a model opencode no longer serves.",
       "notes": "Free Spark 1.3 Contributor via opencode CLI. OFF since R154 И-3 (2026-10-18): the free model left opencode on 2026-10-17 (`provider.no-route`), so it never answers `--ask`: it is switched off, and it is not the kit's Spark - that is spark13cont (MODEL_API_KEY) or orspark13cont (OpenRouter), whichever key is set. Its own name still starts it; the run then fails with the vanished-model hint. Brief piped through stdin (solves both the hang bug and the 32KB cmdline limit). R132 (2026-10-02): effort xhigh (max unavailable on the free model).",
-      "_prompt_suffix_restored_r135": "R135 (2026-10-02): added. Same training-tier text as spark13cont. package.py strips from kit (default distribution=local)."
+      "_prompt_suffix_restored_r135": "R135 (2026-10-02): added. Same training-tier text as spark13cont. package.py strips from kit (default distribution=local).",
+      "bypass_permissions": false
     },
     "ocspark12go": {
       "read_order": 1,
@@ -838,7 +828,8 @@
         "spark go",
         "спарк го"
       ],
-      "notes": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Spark 1.2 Contributor on his OpenCode Go plan (opencode 2.1.0 lists opencode-go/muse-spark-1.2-contributor; Go bills it against the plan's dollar limits). Replaces ocspark13go as the opencode Spark voice; first in the Spark 1.2 cascade. #xhigh: the 1.2 ceiling (Muse Code's catalogue and OpenRouter both stop 1.2 at xhigh). distribution local: the kit ships it off - a kit user without the Go plan gets spark12cont / orspark12cont. No fallback: there is no free 1.2 on Zen."
+      "notes": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Spark 1.2 Contributor on his OpenCode Go plan (opencode 2.1.0 lists opencode-go/muse-spark-1.2-contributor; Go bills it against the plan's dollar limits). Replaces ocspark13go as the opencode Spark voice; first in the Spark 1.2 cascade. #xhigh: the 1.2 ceiling (Muse Code's catalogue and OpenRouter both stop 1.2 at xhigh). distribution local: the kit ships it off - a kit user without the Go plan gets spark12cont / orspark12cont. No fallback: there is no free 1.2 on Zen.",
+      "bypass_permissions": false
     },
     "spark12cont": {
       "read_order": 1,
@@ -1081,7 +1072,8 @@
       ],
       "_added": "2026-10-08 (R146 И-3), the operator: «Тогда в след. промте давай перенесем spark на подписку go а без подписку free как fallback если закончатся деньги и лимиты на аккаунте». Why: since 2026-10-05 ocspark13free answered 1 of 9 real rounds - 7 died on opencode's free daily allowance (provider.quota at 0.7-5.8 s; R157: per client, one counter for most free models), 1 mid-run (runs/r146-i3-spark-go/find_spark_runs.log).",
       "notes": "Spark 1.3 Contributor through the operator's OpenCode Go subscription, on the plan's own quota. The cheap panel's Spark on this machine since R146 И-3. Its free twin ocspark13free is OFF since R154 И-3 (the free model left opencode on 2026-10-17). A Go failure does NOT fall through at run time: the cascade picks ONE member when the plan is made (by readiness), and only a channel's `fallback` field switches channels during a run - this one has none (corrected R154 И-9: the И-6 text said a Go failure falls through). Local only: the kit has no Go channel.",
-      "_prompt_suffix": "R146 И-3: the same training-tier text as ocspark13free (R135) - the same Contributor model."
+      "_prompt_suffix": "R146 И-3: the same training-tier text as ocspark13free (R135) - the same Contributor model.",
+      "bypass_permissions": false
     },
     "wonder10": {
       "read_order": 1,
@@ -1312,7 +1304,8 @@
         "opencode_mimo"
       ],
       "notes": "Free MiMo v2.6 Flash via opencode CLI. No API key needed. Flash is the lightweight sibling of MiMo v2.6 Pro (mimov26pro channel, direct Xiaomi API). Same opencode transport as ocspark13free — call_opencode(), stdin pipe, NDJSON output. Variants unavailable; runs at opencode's default reasoning depth. LIVE TESTED 2026-10-02: 'Say OK' answered 'OK' in 5.8s, cost=$0, model=opencode/mimo-v2.6-flash-free.",
-      "_prompt_suffix_restored_r135": "R135 (2026-10-02): added. Training-tier channel (opencode free relay to Xiaomi). package.py strips from kit (default distribution=local)."
+      "_prompt_suffix_restored_r135": "R135 (2026-10-02): added. Training-tier channel (opencode free relay to Xiaomi). package.py strips from kit (default distribution=local).",
+      "bypass_permissions": false
     },
     "ocnemotron3ultrafree": {
       "read_order": 3,
@@ -1350,7 +1343,8 @@
         "opencode_nemotron"
       ],
       "notes": "Same opencode transport as ocmimo26flashfree: call_opencode(), stdin pipe, NDJSON output, tokens from opencode's store. No API key, no account. 🔴 free models come and go without notice (opencode's free Muse Spark 2026-10-17, NVIDIA's free Kimi K3 2026-10-15): `opencode models` is the live list, models.dev lags it.",
-      "_prompt_suffix_r154_i3": "Same class as ocmimo26flashfree (opencode free relay = training tier, R135). package.py strips it from the kit."
+      "_prompt_suffix_r154_i3": "Same class as ocmimo26flashfree (opencode free relay = training tier, R135). package.py strips it from the kit.",
+      "bypass_permissions": false
     },
     "nvnemotron3ultra": {
       "read_order": 3,
@@ -1444,7 +1438,8 @@
         "step5nv"
       ],
       "notes": "Step 5 Preview through the opencode CLI's own nvidia/ provider on NVIDIA's free endpoint - not Zen's daily allowance (no quota_group: NVIDIA counts its own). The CLI agent's tools; the key as in _oc_key.",
-      "_prompt_suffix_r168": "As nvstep5preview: NVIDIA API Trial Terms (training tier); package.py strips it from the kit."
+      "_prompt_suffix_r168": "As nvstep5preview: NVIDIA API Trial Terms (training tier); package.py strips it from the kit.",
+      "bypass_permissions": false
     },
     "nvdeepseekv41flash": {
       "read_order": 1,
@@ -1626,7 +1621,8 @@
         "ocstep5go",
         "step5go"
       ],
-      "notes": "Step 5 Preview through the operator's OpenCode Go subscription; nvstep5preview's fallback."
+      "notes": "Step 5 Preview through the operator's OpenCode Go subscription; nvstep5preview's fallback.",
+      "bypass_permissions": false
     },
     "ocminimax31flashgo": {
       "read_order": 3,
@@ -1658,7 +1654,8 @@
         "ocminimax31flashgo",
         "ocminimaxgo"
       ],
-      "notes": "MiniMax M3.1 Flash on the operator's OpenCode Go plan; off as a voice, it starts by name (no fallback since the Zen copy left opencode, R160 И-4)."
+      "notes": "MiniMax M3.1 Flash on the operator's OpenCode Go plan; off as a voice, it starts by name (no fallback since the Zen copy left opencode, R160 И-4).",
+      "bypass_permissions": false
     },
     "ocmimo26flashgo": {
       "read_order": 1,
@@ -1697,7 +1694,8 @@
       "notes": "MiMo 2.6 Flash on the operator's OpenCode Go plan; ocmimo26flashfree's fallback. opencode-go/mimo-v2.6-flash is in `opencode models` (v2.1.0); there is no paid non-Go Zen copy, so Go is the only paid opencode route. Since R181 (2026-11-15) the MiMo v2.6 Flash VOICE wherever the Go plan lists the model.",
       "fallback": "ocmimo26flashfree",
       "_enabled_r181": "R181: ON and FIRST in the MiMo Flash cascade - the operator 2026-11-15: «Модели по дефолту делает по подписке opencode go, а если не работает подписка, то fallback на free, а если не работает free, то оплата по api. deepseek-v4.1-flash glm-5.3-flash mimo-v2.6-flash». Where the Go plan lists the model this copy is the voice; elsewhere the cascade passes to the free copy, then to the paid ones (twin_only).",
-      "_fallback_r181": "R181: «если не работает подписка, то fallback на free» - a Go run that ends with no answer hands the brief once to ocmimo26flashfree (the free copy, after the round). The paid step after it is the free copy's own fallback (ormimo26flash); a second link at run time is not built yet (R163 И-3: one fallback) - R181 И-2."
+      "_fallback_r181": "R181: «если не работает подписка, то fallback на free» - a Go run that ends with no answer hands the brief once to ocmimo26flashfree (the free copy, after the round). The paid step after it is the free copy's own fallback (ormimo26flash); a second link at run time is not built yet (R163 И-3: one fallback) - R181 И-2.",
+      "bypass_permissions": false
     },
     "ocdeepseekv41flashgo": {
       "read_order": 1,
@@ -1738,7 +1736,8 @@
       "notes": "DeepSeek V4.1 Flash on the OpenCode Go plan - since R181 (2026-11-15) the DeepSeek V4.1 Flash VOICE wherever the plan lists the model; also ocdeepseekv41flashfree's fallback.",
       "fallback": "nvdeepseekv41flash",
       "_enabled_r181": "R181: ON and FIRST in the DeepSeek V4.1 Flash cascade - the operator 2026-11-15: «Модели по дефолту делает по подписке opencode go, а если не работает подписка, то fallback на free, а если не работает free, то оплата по api. deepseek-v4.1-flash glm-5.3-flash mimo-v2.6-flash». Before R181 the voice was nvdeepseekv41flash (NVIDIA free, R171); it is now the free step after the plan.",
-      "_fallback_r181": "R181: «fallback на free» - a Go run that ends with no answer hands the brief once to nvdeepseekv41flash (NVIDIA free, after the round; its timeout is 61 min). Of the two free copies NVIDIA is the one that is ON (the operator 2026-10-30: «Давай пока что отключим ocdeepseekv41flashfree»)."
+      "_fallback_r181": "R181: «fallback на free» - a Go run that ends with no answer hands the brief once to nvdeepseekv41flash (NVIDIA free, after the round; its timeout is 61 min). Of the two free copies NVIDIA is the one that is ON (the operator 2026-10-30: «Давай пока что отключим ocdeepseekv41flashfree»).",
+      "bypass_permissions": false
     },
     "ocglm53flashgo": {
       "read_order": 1,
@@ -1780,7 +1779,8 @@
       "fallback": "ocglm53flashfree",
       "_fallback_r181": "R181 (2026-11-15): the operator 2026-11-15: «Модели по дефолту делает по подписке opencode go, а если не работает подписка, то fallback на free, а если не работает free, то оплата по api. deepseek-v4.1-flash glm-5.3-flash mimo-v2.6-flash» - the Go copy's fallback is the free copy (opencode's free Zen GLM, the next member of the cascade; off as a VOICE in the operator's overlay, which does not stop a fallback); the paid orglm53flash is the free copy's own fallback. Was orglm53flash (R180, the operator's 11-09 «fallback openrouter»).",
       "_enabled_r180": "R180 (2026-11-13): ON - the GLM 5.3 Flash voice of the cheap panel where the Go plan lists the model (first in its cascade: on the operator's machine his overlay keeps the free copy off, «одну модель бесплатную mimo» (R157) and 2026-10-30 «Давай пока что отключим ocdeepseekv41flashfree», so the Go copy spares the free allowance MiMo Flash lives on). The operator 2026-11-09: «Добавить на ровне с deepseek flash 4.1, модель glm 5.3 flash Так же через opencode и fallback openrouter / Добавить модель https://openrouter.ai/z-ai/glm-5.3-flashx-legal если вопрос юридический. / обе в cheap панель / glm 5.3 flash в cli opencode / glm-5.3-flashx-legal просто по api / Так же добавить Hy4 чеерз opencode go без fallback»",
-      "_fallback_r180": "SUPERSEDED 2026-11-15 (R181: Go -> free -> paid). Was: R180: the operator's «fallback openrouter» - a Go run that ends with no answer hands the brief to orglm53flash once, after the round (GLM 5.3 Flash costs $0.04 / $0.078 per M there)."
+      "_fallback_r180": "SUPERSEDED 2026-11-15 (R181: Go -> free -> paid). Was: R180: the operator's «fallback openrouter» - a Go run that ends with no answer hands the brief to orglm53flash once, after the round (GLM 5.3 Flash costs $0.04 / $0.078 per M there).",
+      "bypass_permissions": false
     },
     "ordeepseekv41flash": {
       "read_order": 1,
@@ -1999,7 +1999,8 @@
       ],
       "notes": "Hy4 (Tencent) on the operator's OpenCode Go plan; no fallback (R180). Model opencode-go/hy4 since R181 (2026-11-15; R180 ran hy4-preview, which the operator has since switched off on his plan).",
       "_effort_r181": "R181 2026-11-15 (D:/Claude Code/runs/r181-go-free-api/go_variants_r181.out): opencode-go/hy4 #max, #xhigh and #medium -> «Variant unavailable»; #high (3.5 s) and no variant (3.6 s) answered - the same ceiling as hy4-preview, effort stays high.",
-      "_distribution_r190": "both - the operator 2026-11-17: «А почему я в kit не вижу ochy4go · Go, ты ошибся ... Если нету, то добавь.»"
+      "_distribution_r190": "both - the operator 2026-11-17: «А почему я в kit не вижу ochy4go · Go, ты ошибся ... Если нету, то добавь.»",
+      "bypass_permissions": false
     },
     "ocglm53flashfree": {
       "read_order": 1,
@@ -2051,7 +2052,8 @@
       ],
       "notes": "Same opencode transport as ocmimo26flashfree: call_opencode(), stdin pipe, NDJSON output, tokens from opencode's store. No API key, no account. 🔴 free models come and go without notice (opencode's free Muse Spark 2026-10-17, NVIDIA's free Kimi K3 2026-10-15): `opencode models` is the live list, models.dev lags it.",
       "_prompt_suffix_r154_i3": "Same class as ocmimo26flashfree (opencode free relay = training tier, R135). package.py strips it from the kit.",
-      "_enabled_r180": "R180 (2026-11-13): ON in the registry - GLM 5.3 Flash's voice through opencode where the Go plan is not set up (a kit install with opencode). There it is the second free opencode voice beside MiMo Flash, on the same daily allowance (R157): the operator's rule 2026-10-22 «желательно 1 модель бесплатную или максимум 2, но следить». His overlay keeps it off on his machine, where the Go copy carries the voice. SUPERSEDES _enabled_r157 for the registry default."
+      "_enabled_r180": "R180 (2026-11-13): ON in the registry - GLM 5.3 Flash's voice through opencode where the Go plan is not set up (a kit install with opencode). There it is the second free opencode voice beside MiMo Flash, on the same daily allowance (R157): the operator's rule 2026-10-22 «желательно 1 модель бесплатную или максимум 2, но следить». His overlay keeps it off on his machine, where the Go copy carries the voice. SUPERSEDES _enabled_r157 for the registry default.",
+      "bypass_permissions": false
     },
     "ocdeepseekv41flashfree": {
       "read_order": 1,
@@ -2098,7 +2100,8 @@
         "opencode_deepseek"
       ],
       "notes": "Same opencode transport as ocmimo26flashfree: call_opencode(), stdin pipe, NDJSON output, tokens from opencode's store. No API key, no account. 🔴 free models come and go without notice (opencode's free Muse Spark 2026-10-17, NVIDIA's free Kimi K3 2026-10-15): `opencode models` is the live list, models.dev lags it.",
-      "_prompt_suffix_r154_i3": "Same class as ocmimo26flashfree (opencode free relay = training tier, R135). package.py strips it from the kit."
+      "_prompt_suffix_r154_i3": "Same class as ocmimo26flashfree (opencode free relay = training tier, R135). package.py strips it from the kit.",
+      "bypass_permissions": false
     },
     "kimik3free": {
       "_permissions": "R137 И-2: NO bypass_permissions field on purpose - kimi `-p` already runs in AUTO permission mode (vendor docs: «--prompt cannot be used with --yolo, --auto, or --plan»; `--auto` + `-p` = «Cannot combine --prompt with --auto.», measured). Every tool runs unprompted; CLI_BYPASS_SAFETY_PROMPT always rides the brief.",
@@ -2137,7 +2140,8 @@
       ],
       "notes": "Free Kimi K3 via Kimi Code CLI + AIHubMix. Full K3 model by Moonshot AI (NOT cut-down), 1.05M context. New kind kimicli — prompt as -p argument (not stdin), NDJSON output with role/content structure. No token metrics from stream-json (session DB only). -m flag crashes — model set via default_model in config.toml. distribution: local (kimi CLI + AIHubMix key not guaranteed for employees). LIVE TESTED 2026-10-02: 8.3s, $0.",
       "_prompt_suffix_restored_r135": "R135 (2026-10-02): added. Training-tier channel (kimi CLI free relay to Moonshot AI). package.py strips from kit (default distribution=local).",
-      "_argv_r137": "R137 (2026-10-03): 0 of 3 panels answered - «The command line is too long». The npm kimi.cmd shim runs through cmd.exe: 8,191-char cap (the system preset alone is ~9.3K), the prompt cut at its first newline, %NAME% expanded. call_kimicli now starts node + main.mjs directly; past the 32K CreateProcess cap the brief goes to <out>/kimik3free-ws/BRIEF.md and -p names it (--add-dir). Verified on the session wire: a 9.7K multi-line brief arrived whole with %USERNAME% literal. The file route reached the provider; the model's reading of a 42K file is UNVERIFIED (the free model answered 400 «cannot be served at the moment» both times)."
+      "_argv_r137": "R137 (2026-10-03): 0 of 3 panels answered - «The command line is too long». The npm kimi.cmd shim runs through cmd.exe: 8,191-char cap (the system preset alone is ~9.3K), the prompt cut at its first newline, %NAME% expanded. call_kimicli now starts node + main.mjs directly; past the 32K CreateProcess cap the brief goes to <out>/kimik3free-ws/BRIEF.md and -p names it (--add-dir). Verified on the session wire: a 9.7K multi-line brief arrived whole with %USERNAME% literal. The file route reached the provider; the model's reading of a 42K file is UNVERIFIED (the free model answered 400 «cannot be served at the moment» both times).",
+      "bypass_permissions": false
     },
     "askimik3": {
       "read_order": 1,
@@ -2193,7 +2197,8 @@
       ],
       "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
       "context_window": 1048576,
-      "_context_window_r196": "R196 (2026-11-27): the relay's own GET /v1/models lists kimi-k3 with context_length 1048576 (wokey and asale, read that day). The harness tells the agent this size (KIMI_MODEL_MAX_CONTEXT_SIZE for Kimi Code CLI, limit.context for opencode); told the 128000 floor, Kimi Code CLI compacted at ~78K tokens in both K101 runs and the compaction request failed both times. Re-read the listing when the relay changes."
+      "_context_window_r196": "R196 (2026-11-27): the relay's own GET /v1/models lists kimi-k3 with context_length 1048576 (wokey and asale, read that day). The harness tells the agent this size (KIMI_MODEL_MAX_CONTEXT_SIZE for Kimi Code CLI, limit.context for opencode); told the 128000 floor, Kimi Code CLI compacted at ~78K tokens in both K101 runs and the compaction request failed both times. Re-read the listing when the relay changes.",
+      "bypass_permissions": false
     },
     "cclopus46": {
       "read_order": 1,
@@ -2201,7 +2206,7 @@
       "panel": "standard",
       "vendor": "anthropic",
       "enabled": false,
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R88 (2026-09-14). Machine-readable copy of the always-on decision already documented in _permissions above and hard-coded in call_claudecli. Kept in the registry so cli_bypass_active() gives a symmetric answer for every CLI channel and the plan line prints for this channel too. Value is `true` on purpose: the Claude Code CLI has been shipped in bypass mode since v1.61.0 (R85), the field just makes it visible. Blast radius, in one line: every built-in tool (shell, file edits anywhere on the machine, web) and every MCP server in the user's Claude Code config run without a prompt; the CLI's own never-auto-approved class and any hooks still hold. That is why this channel ships enabled:false - turning it on is the decision, and the plan prints it before anything runs.",
       "_added": "2026-09-04, the operator: «добавим Claude code cli и модели opus 4.6 Max [1M] и fallback Opus 4.7 Max. По дефолту отключен. Нам нужно, что если добавят наш kit в codex, agy, ... То что бы их тоже можно было вызывать.» Subscription-only (no API key); --bare KILLS subscription auth (measured: 'Not logged in' error). No --allowedTools restriction (the operator: «не ограничивай инструменты, пусть сам какие хочет использует»).",
       "label": "CCL Opus 4.6 [1M]",
@@ -2259,7 +2264,7 @@
       "explicit_only": true,
       "_explicit_only_r197i2": "ON, but no panel, default or broader group (cli, all) starts it: its own name or the model's words (the one-voice group opus47voice) do, with the plan printed first. Each call spends the operator's Claude subscription window, and it runs with every permission prompt bypassed (cclopus46's reasons).",
       "_added": "R197 И-2 (2026-11-27), the operator: «opus 4.7 - если есть подписка, то пусть работает в приоритете чеерз подписку запуская сам claude code cli, а если нету, то уже opencode cli». Opus 4.7 in Claude Code on the claude.ai subscription; it starts only where `claude auth status` shows a subscription login (_claudecli_login_problem) - elsewhere the plan says why and the one-voice cascade [cclopus47, wkopus47] gives the seat to his opencode voice; there is no run-time fallback (a subscription limit is never routed around with a paid key).",
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "label": "CCL Opus 4.7 [1M]",
       "cost": "subscription",
       "max_turns": 50,
@@ -2325,7 +2330,8 @@
         "wkopus47"
       ],
       "notes": "wokey relay through opencode (R158 И-1) - see _wokey_r158 at the top of this file.",
-      "_moved_r197i2": "R197 И-2 (2026-11-27): moved here from the operator's settings file (R158 И-1 defined it there) because the source group opus47voice names it - a source group may only name source channels. `local`: the kit ships it OFF; it needs the operator's opencode provider `wokey-anthropic`."
+      "_moved_r197i2": "R197 И-2 (2026-11-27): moved here from the operator's settings file (R158 И-1 defined it there) because the source group opus47voice names it - a source group may only name source channels. `local`: the kit ships it OFF; it needs the operator's opencode provider `wokey-anthropic`.",
+      "bypass_permissions": false
     },
     "codex": {
       "read_order": 1,
@@ -2333,7 +2339,7 @@
       "panel": "standard",
       "vendor": "openai",
       "enabled": true,
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R88 (2026-09-14) opt-in. Default off. When true, call_codex swaps `--sandbox read-only` for `--dangerously-bypass-approvals-and-sandbox` (verbatim from codex-cli 0.154.0 --help; a separate `--dangerously-bypass-hook-trust` covers hook trust and is not touched). Every shell command the model asks for runs on the operator's machine without a prompt. `CLI_BYPASS_SAFETY_PROMPT` (no-delete + BACKUP -> REASONING -> DELETE ritual) is injected into the brief. Enable per-run with `--bypass-permissions codex` / `--all-bypass`, or set this field to `true` for standing bypass on this install. Not a fence: read kit/SECURITY.md 'Bypass opt-in' before turning it on for briefs you did not write.",
       "label": "Codex",
       "_label_carries_no_model_ON_PURPOSE": "2026-08-07, the operator: «пусть ИИ выводит codex и название модели, а не просто Codex». Done - but NOT by putting the model in this string, which is the one way of doing it that would rot. This channel is the only one whose model is DELIBERATELY variable (three ids in its table) because an exhausted weekly limit is answered by switching model, so a label reading `CodexGPT54` would be wrong the first time that happens and would go on being wrong silently. The model is therefore resolved at RUN time and printed everywhere the channel is named: the plan, the status line, diagnostics.json, and the channel column of REPORT.md, which is the artifact another chat actually reads. kimik3 and qwen38max CAN carry the model in the name, and do, because their model cannot change - the registry refuses it.",
@@ -2574,7 +2580,8 @@
       "aliases": [
         "asgpt61sol"
       ],
-      "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/)."
+      "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
+      "bypass_permissions": false
     },
     "wkgpt61sol": {
       "read_order": 1,
@@ -2628,125 +2635,8 @@
       "aliases": [
         "wkgpt61sol"
       ],
-      "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/)."
-    },
-    "agy31pro": {
-      "read_order": 1,
-      "kind": "agy",
-      "panel": "standard",
-      "_panel_changed_r114": "R114 (2026-09-21), the operator: «установим по дефолту на agy модель gemini 3.8 Flash High». Moving agy31pro to standard leaves agy38flash as the sole agy channel in cheap panel. Previously cheap ran BOTH agy channels; now cheap = agy38flash only, standard = agy31pro + agy38flash.",
-      "explicit_only": true,
-      "_explicit_only_r131": "R131 (2026-10-01), the operator: «Давай в cli панели standart отключим по дефолту agy 3.1 Pro Что бы ее можно было запустить, только если явно назовут.» With explicit_only:true, agy31pro NO LONGER runs via --panel standard, --only cli, --only agy, --only gemini — only when named directly (--only agy31pro / аджипро / agypro). The channel stays enabled and still runs on direct naming; groups and panel expansion silently drop it (visible in plan output: '🔴 agy31pro was NOT started'). 🔴 This is NOT the R47 Terra scenario (expensive-channel lock). agy31pro is cost:mid on an Antigravity subscription — zero per-call cost, no money-loss risk. The R47 'absence is the only lock' invariant on `rationed <= shipped_excl` was relaxed in selftest.py suite_publish_audit to cover ONLY `cost: expensive` channels (R47 Terra class). agy31pro STAYS in the public kit — kit users with an Antigravity subscription can still name it directly. The lock here is a UX default, not a money gate.",
-      "vendor": "google",
-      "enabled": false,
-      "_disabled_r169i2": "R169 И-2 (2026-10-24): agy 1.4.7 (auto-updated that day) on a Google AI Pro account offers no gemini-3.1-pro: `agy models` lists Gemini 4 Argon and Gemini 3.8 Flash (plus Claude and GPT-OSS), and `agy -p /model --model gemini-3.1-pro` exits 1, «not recognized as a known model». agy fetches that list from Google per account; we saw only this account. Off for everyone; naming it still starts it, and where the model is gone agy refuses at start in seconds, spends nothing and prints the models the account has. The deep Gemini voice is agy4argon (same transport).",
-      "bypass_permissions": true,
-      "_bypass_permissions": "R88 (2026-09-14) opt-in. 🔴 R114 (2026-09-21): changed to true by default, the operator: «перепроверь что по дефолту все Cli запускаются с командой bypass permission». When true, _agy_once adds `--dangerously-skip-permissions` and removes `--sandbox`. CLI_BYPASS_SAFETY_PROMPT injected + workdir tripwire armed. 🔴🔴 R57 CAVEAT: under this flag `command(*)` deny is IGNORED. the operator accepted 14.09.2026.",
-      "label": "agy 3.1 Pro",
-      "cost": "mid",
-      "model": "gemini-3.1-pro",
-      "agent": "deep-researcher",
-      "_named_for_the_channel_not_the_vendor": "2026-08-06, the operator: «Лучше называть agy 3.6 Flash а не gemini, так мы поймем, что идет через подписку agy а не через api, потому что потом добавим и их». The label names the TRANSPORT first and the model second, because the same Gemini model will later be reachable two ways - through this subscription binary and through a metered Google API key - and by then 'gemini' would name neither.",
-      "_subscription": "Runs on the operator's Antigravity SUBSCRIPTION through the agy binary, NOT through the Gemini API. There is no API key in this path and none should be introduced.",
-      "_model_form": "Base slugs only, never the -high/-low suffixed form. Suffix and --effort are two spellings of one setting and a disagreement is a HARD failure: '--model gemini-3.1-pro-high --effort low' exits 1 in 3 seconds with 'conflicts with --effort=low'. With a base slug, --effort is the single source of truth. 'efforts' below is not decoration: gemini-3.1-pro genuinely has no medium, and asking for one is the same hard failure.",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "models": {
-        "gemini-3.1-pro": {
-          "label": "Gemini 3.1 Pro",
-          "aliases": [
-            "gemini-3.1-pro",
-            "3.1 pro"
-          ],
-          "_alias_pro_removed_r177": "R177 (2026-11-08): the bare word «pro» was removed from these aliases. Naming a channel by a MODEL alias names it directly, so «pro» overrode `enabled: false` and `explicit_only` - and it is a word of MiMo v2.6 Pro, MiMo 2.5 Pro and DeepSeek V4 Pro too: in a real round (2026-11-09 UTC) the route «дешёвая панель, включая codex и mimo 2.6 pro» started this channel pinned to gemini-3.1-pro, which agy no longer serves (R169), and no MiMo Pro. «3.1 pro», «gemini-3.1-pro» and the channel words agy31pro / agypro / аджипро still name it; selftest suite_r177_route_model_words (g) keeps a one-word alias of an off channel from being a word of another channel.",
-          "efforts": [
-            "low",
-            "high"
-          ]
-        }
-      },
-      "aliases": [
-        "agy31pro",
-        "agypro",
-        "аджипро"
-      ],
-      "notes": "The DEEP Gemini voice. Reports no tool telemetry in text mode - always run it through stream-json and count the tool calls."
-    },
-    "agy36flash": {
-      "read_order": 3,
-      "kind": "agy",
-      "panel": "cheap",
-      "vendor": "google",
-      "enabled": false,
-      "bypass_permissions": true,
-      "_bypass_permissions": "R114 (2026-09-21): true by default. Same mechanics as agy31pro._bypass_permissions.",
-      "_disabled_r80": "R80 (2026-09-04), the operator: «agy36flash и orgemini36flash отключаем для всех». Superseded by agy38flash (same transport, newer model).",
-      "label": "agy 3.6 Flash",
-      "cost": "mid",
-      "model": "gemini-3.6-flash",
-      "agent": "deep-researcher",
-      "_added": "2026-08-06 (round 23), the operator: «там должно сразу проверять у двух моделей, если нельзя параллельно, то можно и последовательно, потому что gemini отвечают очень быстро». Parallel IS possible and is what happens: the dispatcher is a thread pool keyed on `kind`, so two channels of kind agy launch simultaneously with no code change. This entry is the second proof that the registry is now genuinely authoritative - the first was spark12cont.",
-      "_one_model_per_call": "The agy CLI runs ONE model per invocation. That is why hearing both Gemini models needs two channel entries rather than a list inside one, and it is why the channel name carries the model: here the two are the same fact.",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "models": {
-        "gemini-3.6-flash": {
-          "label": "Gemini 3.6 Flash",
-          "aliases": [
-            "gemini-3.6-flash",
-            "3.6 flash"
-          ],
-          "_alias_flash_removed_r177": "R177 (2026-11-08): the bare word «flash» was removed from these aliases, for the reason under agy31pro's `_alias_pro_removed_r177`: it is a word of 16 other channels, and «mimo 2.6 flash», «glm 5.3 flash», «step 5 flash» each started this default-off channel pinned to gemini-3.6-flash. «3.6 flash» and «gemini-3.6-flash» still name it.",
-          "efforts": [
-            "low",
-            "medium",
-            "high"
-          ]
-        }
-      },
-      "aliases": [
-        "agy36flash",
-        "agyflash",
-        "аджифлеш"
-      ],
-      "notes": "The FAST Gemini voice - the operator's reason for adding it is that Gemini answers quickly, so a second opinion from this family costs almost no wall-clock. Unlike 3.1 Pro it does have a 'medium' effort, so the standard tier reaches it unclamped."
-    },
-    "agy4argon": {
-      "read_order": 1,
-      "_read_order_r169i2": "R169 И-2 (2026-10-24): read 1 kept on its first real review (panel r160i2's brief, 7 attachments, 1050 s, 276 tool calls): it refuted the planted Q4 from three attachment quotes like the six voices before it, opened 17 sources (GitHub tags, live vendor catalogues), found 4 of that triage's 12 accepted findings (A1, A2, A6, A10) and two that were still true in the source (orspark12cont outside the openrouter group; «once a week» in README / PRIVACY against a 24-hour update check). Its answer ran past the 20 000-char cap (43 133).",
-      "kind": "agy",
-      "panel": "standard",
-      "explicit_only": true,
-      "_explicit_only_r195i3": "R195 И-3 (2026-11-22), the operator, after his first standard panel with both Gemini 4 voices (Argon 825 s, Neon 739 s): «В панели Standart надо было оставить только одну модель gemini 4, Наверное Neon оставить, а Argon убрать, что бы по дефолту только одна запускалась.» By name only from now: no panel or group starts it; its words do («gemini 4 cli», the `argon` group's «аргон» / «gemini 4 аргон»). The whole Argon voice moved with it (wkgemini4argon / asgemini4argon explicit_only too), so no paid copy takes the seat in a panel. That panel, measured free (agy /usage before / after, other agy use in those hours counted too): Argon -11.4 % of its own week; Neon + Gemini 3.8 Flash together -3.3 % of the «Gemini Models» week and -8.2 % of its 5-hour window.",
-      "_panel_r169": "SUPERSEDED 2026-11-22 by _explicit_only_r195i3 (by name only; the standard panel's Gemini 4 voice is agy4neon). Was: R169 (2026-10-24), the operator: «И добавь его в standart панель а не cheap» - `--panel standard` runs it, `--panel cheap` (the default) does not, and `--only <group>` keeps the panel (R124). SUPERSEDED the same day: the first entry made it explicit_only (by name only) on the measured quota. On a Google AI Pro plan Argon has its OWN weekly quota («For paid Pro plans, Argon quota is separate. Higher Argon quota (included as part of the larger Gemini quota bucket) is available on Ultra plans»). MEASURED 2026-10-24 06:00-06:18Z (runs/r169-gemini4-argon-agy/review_quota_r169.py): one real review - panel r160i2's brief + its 7 attachments, 1050 s, 276 tool calls, thinking 34K, out 61K - took 0.218 of the week (0.921 -> 0.703), about 4.6 reviews per FULL week; the tiny smoke took 0.006. A panel seat would empty the bucket in a few rounds and then spend credits. This machine's agy has useAiCredits / useG1Credits ON (2066 AI credits on 2026-10-24): past ~4 standard rounds a week agy goes on spending credits.",
-      "vendor": "google",
-      "enabled": true,
-      "bypass_permissions": true,
-      "_bypass_permissions": "R169: same mechanics as agy31pro._bypass_permissions (R88, R114).",
-      "label": "agy Gemini 4 Argon",
-      "cost": "mid",
-      "model": "gemini-4-argon",
-      "agent": "deep-researcher",
-      "_added_r169": "2026-10-24, the operator: «Gemini 4 Argon High давай добавим в agy cli». Measured free on agy 1.4.7 (binary of 2026-10-24 03:45Z), no agent turn and /usage unchanged before and after: `agy models` lists gemini-4-argon-{low,medium,high}; `agy -p /effort --model gemini-4-argon` -> available [low, medium, high], current medium when --effort is absent; --effort xhigh and --effort max -> rc 1 «gemini-4-argon has no \"xhigh\" effort (available: low, medium, high)», although `agy --help` lists low|medium|high|xhigh|max (the flag's enum, not the model's); a suffixed slug with a disagreeing --effort still exits 1. High is the operator's word and the vendor's ceiling. The same probe: gemini-3.1-pro (agy31pro) -> «not recognized as a known model» on this account.",
-      "_one_model_per_call": "See agy36flash._one_model_per_call.",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "models": {
-        "gemini-4-argon": {
-          "label": "Gemini 4 Argon",
-          "aliases": [],
-          "efforts": [
-            "low",
-            "medium",
-            "high"
-          ]
-        }
-      },
-      "aliases": [
-        "agy4argon",
-        "gemini 4 cli"
-      ],
-      "_aliases_r169": "the operator 2026-10-24: «алиасы мне не нравятся как ты указал, многие наверное будут называть gemini 4 cli gemini 4 аргон» - his two words replace agyargon / аджиаргон; the model's slug and «gemini 4 argon» stay as model aliases.",
-      "notes": "Gemini 4 Argon through the Antigravity subscription CLI (R169) - the deep Gemini voice now that agy 1.4.7 no longer knows gemini-3.1-pro. By name only since R195 И-3 (the standard panel's Gemini 4 voice is agy4neon); its own weekly quota on a Pro plan: see _panel_r169.",
-      "fallback": "wkgemini4argon",
-      "_fallback_r190": "R190: when this subscription voice fails in a round, the paid relay copy runs after the round (wkgemini4argon -> asgemini4argon). The operator ordered the paid relays after the subscriptions himself (17.11), which supersedes for this voice the older «never route around an exhausted limit with a key»."
+      "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
+      "bypass_permissions": false
     },
     "wkgemini4argon": {
       "explicit_only": true,
@@ -2802,7 +2692,8 @@
         "wkgemini4argon"
       ],
       "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
-      "_effort_r190": "high = Gemini's top on the OpenAI-compatible effort scale (agy4argon's ladder low / medium / high); not measured on the relays (asale's counters carry no reasoning tokens for Argon)"
+      "_effort_r190": "high = Gemini's top on the OpenAI-compatible effort scale (agy4argon's ladder low / medium / high); not measured on the relays (asale's counters carry no reasoning tokens for Argon)",
+      "bypass_permissions": false
     },
     "asgemini4argon": {
       "explicit_only": true,
@@ -2859,58 +2750,19 @@
         "asgemini4argon"
       ],
       "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
-      "_effort_r190": "high = Gemini's top on the OpenAI-compatible effort scale (agy4argon's ladder low / medium / high); not measured on the relays (asale's counters carry no reasoning tokens for Argon)"
-    },
-    "agy38flash": {
-      "read_order": 3,
-      "kind": "agy",
-      "panel": "cheap",
-      "vendor": "google",
-      "enabled": true,
-      "bypass_permissions": true,
-      "_bypass_permissions": "R114 (2026-09-21): true by default. Same mechanics as agy31pro._bypass_permissions.",
-      "label": "agy 3.8 Flash",
-      "cost": "mid",
-      "model": "gemini-3.8-flash",
-      "agent": "deep-researcher",
-      "_added": "2026-08-13 (round 36) as agy37flash (gemini-3.7-flash). Third Gemini through the Antigravity subscription CLI.",
-      "_upgraded_r80": "2026-09-03: gemini-3.7-flash → gemini-3.8-flash. VERIFIED against `agy models`: gemini-3.8-flash-{high,medium,low} exist and compose with --effort. Same efforts ladder [low,medium,high], same subscription cost (flat rate). Google describes 3.8 as «most intelligent Flash model with significant gains across software engineering, agentic tasks, and multi-step reasoning». Pricing UNCHANGED on OpenRouter (identical per-tier across all 6 endpoints). Channel renamed agy37flash→agy38flash; old name preserved as alias.",
-      "_one_model_per_call": "See agy36flash._one_model_per_call. The agy CLI runs ONE model per invocation, so a third Gemini voice needs a third channel entry.",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "models": {
-        "gemini-3.8-flash": {
-          "label": "Gemini 3.8 Flash",
-          "aliases": [
-            "gemini-3.8-flash",
-            "3.8 flash"
-          ],
-          "efforts": [
-            "low",
-            "medium",
-            "high"
-          ]
-        }
-      },
-      "aliases": [
-        "agy38flash",
-        "agy38",
-        "аджи38",
-        "agy37flash",
-        "agy37",
-        "аджи37"
-      ],
-      "notes": "Gemini 3.8 Flash via Antigravity subscription (upgraded from 3.7 in R80). Same three-effort ladder as 3.6/3.7. Google's most intelligent Flash model - significant gains in SE, agentic tasks, multi-step reasoning. Its disagreement with agy36flash reveals the model delta, not the transport."
+      "_effort_r190": "high = Gemini's top on the OpenAI-compatible effort scale (agy4argon's ladder low / medium / high); not measured on the relays (asale's counters carry no reasoning tokens for Argon)",
+      "bypass_permissions": false
     },
     "agy4neon": {
       "read_order": 1,
       "kind": "agy",
-      "panel": "standard",
+      "panel": "cheap",
       "_explicit_only_r195": "SUPERSEDED 2026-11-22 by _panel_r195i2 (it now runs in the standard panel). Was: R195, the operator: «У меня в agy появились новые модели, добавь их тоже и ко мне и в kit, что бы я мог их вызывать по названия. Это gemini 4, argon, neon, carbon.» - by its name only (explicit_only): no panel or group started it.",
       "_panel_r195i2": "R195 И-2 (2026-11-22), the operator: «Да, давай Neon добавил в Standart.» - his answer to R195's offer (Artificial Analysis index: Neon xhigh 61, Argon high 50). Beside agy4argon, not instead of it: `--panel standard` and `--only <group> --panel standard` run it, `--panel cheap` (the default) does not (`panel: standard`; `--only <group>` keeps the panel, R124); its own words still start it alone in any run. Quota: agy's /usage says a group's models share one weekly + one 5-hour limit and «Quota is consumed proportionally to the cost of the tokens» - Neon sits in «Gemini Models» with agy38flash (the cheap panel's Gemini voice), so a Neon review spends the 5-hour window that voice draws on (R195 smoke: 2.2 % of the 5 h, 0.62 % of the week; a real review is several times that - not measured). One run without it: «стандартная панель, не используй неон».",
       "vendor": "google",
       "enabled": true,
       "_added_r195": "measured free on agy 1.5.14 (auto-updated 2026-11-21), the operator's Google AI Pro account, no agent turn, agy's conversation store unchanged (500 -> 500): `agy models` lists gemini-4-neon-{low,medium,high,xhigh}; `agy -p /effort --model gemini-4-neon` -> available [low, medium, high, xhigh], current high when --effort is absent; --effort xhigh accepted, --effort max -> rc 1 «gemini-4-neon has no \"max\" effort». `agy -p /usage`: Neon is in the «Gemini Models» group (with Gemini 4 Hydrogen, Orchestrator (Neon), Gemini 3.8 Flash) - one weekly + one 5-hour limit; Gemini 4 Argon keeps its own weekly bucket. agy's changelog: 1.5.12 added Neon for GEMINI_API_KEY sign-ins, 1.5.13 for ADC / an enterprise gateway; it reached this consumer account by 2026-11-22.",
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R195: same mechanics as agy31pro._bypass_permissions (R88, R114).",
       "label": "agy Gemini 4 Neon",
       "cost": "mid",
@@ -2946,7 +2798,8 @@
         "неон в agy"
       ],
       "notes": "Gemini 4 Neon through the Antigravity subscription CLI (R195) - a standard-panel voice since R195 И-2, beside Gemini 4 Argon. xhigh is its ceiling in agy (no max). It shares the «Gemini Models» weekly + 5-hour quota with Gemini 4 Hydrogen and Gemini 3.8 Flash (agy38flash, the cheap panel's Gemini voice): a long Neon review spends what agy38flash would use. No paid fallback (none is set up for this model).",
-      "_aliases_r200": "R200 (2026-11-29): the Neon words name the VOICE now (group gemini4neon), so in a cheap room «только неон» runs the browser seat; these words name the agy transport itself."
+      "_aliases_r200": "R200 (2026-11-29): the Neon words name the VOICE now (group gemini4neon), so in a cheap room «только неон» runs the browser seat; these words name the agy transport itself.",
+      "_panel_r206": "R206 (2026-12-07), the operator: «сделаем neon дефолтом» - the cheap panel's Gemini voice after Antigravity dropped gemini-3.8-flash (2026-11-30). standard includes cheap, so the standard panel keeps it; explicit_only stays absent. The browser twin geminiseat stays explicit_only (R203 И-9) - one Neon voice per default round, through agy. Quota note: Neon, Hydrogen and Orchestrator (Neon) share the «Gemini Models» weekly bucket (R195), so every default cheap round now spends it at xhigh."
     },
     "agy4hydrogen": {
       "read_order": 2,
@@ -2957,7 +2810,7 @@
       "vendor": "google",
       "enabled": true,
       "_added_r195": "measured free on agy 1.5.14 (auto-updated 2026-11-21), the operator's Google AI Pro account, no agent turn, agy's conversation store unchanged (500 -> 500): `agy models` lists gemini-4-hydrogen-{low,medium,high,xhigh}; `agy -p /effort --model gemini-4-hydrogen` -> available [low, medium, high, xhigh], current medium; --effort xhigh accepted, --effort max -> rc 1. agy's own uses (changelog): the Orchestrator hands a plan's execution to Gemini 4 Hydrogen (High) (1.5.10), and Auto mode's command review runs on it (1.5.12).",
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R195: same mechanics as agy31pro._bypass_permissions (R88, R114).",
       "label": "agy Gemini 4 Hydrogen",
       "cost": "mid",
@@ -2996,9 +2849,9 @@
       "explicit_only": true,
       "_explicit_only_r195": "R195 (2026-11-22), the operator: «У меня в agy появились новые модели, добавь их тоже и ко мне и в kit, что бы я мог их вызывать по названия. Это gemini 4, argon, neon, carbon.» By its name only: no panel, group or `--only <group>` starts it (the plan names it as not started); its own words below do, here and in the kit.",
       "vendor": "google",
-      "enabled": false,
+      "enabled": true,
       "_disabled_r195": "agy 1.5.14 on the operator's Google AI Pro account (2026-11-22): `agy -p /effort --model gemini-4-carbon` -> rc 1 «model gemini-4-carbon is not recognized as a known model or custom model in settings», followed by the account's list (Neon, Argon, Hydrogen, Orchestrator (Neon) / (Argon), Gemini 3.8 Flash, Claude, GPT-OSS). agy's changelog names Carbon only as the Orchestrator's planner on Gemini Enterprise accounts and ADC sign-ins (1.5.10: «it plans with Gemini 4 Carbon (High) and hands the plan's execution to Gemini 4 Hydrogen (High)»). Off for everyone; the same shape as agy31pro's _disabled_r169i2.",
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R195: same mechanics as agy31pro._bypass_permissions (R88, R114).",
       "label": "agy Gemini 4 Carbon",
       "cost": "mid",
@@ -3018,6 +2871,8 @@
             "карбон"
           ],
           "efforts": [
+            "low",
+            "medium",
             "high"
           ]
         }
@@ -3025,7 +2880,8 @@
       "aliases": [
         "agy4carbon"
       ],
-      "notes": "Gemini 4 Carbon through the Antigravity CLI (R195): OFF - agy does not offer it on the operator's account. Naming it starts it: where agy has no such model it refuses at start in seconds, spends nothing and prints the models the account has; where agy offers it (see _disabled_r195), it runs. Its effort ladder is not measured: High is the only rung agy's changelog names."
+      "notes": "Gemini 4 Carbon through the Antigravity CLI (R195): OFF - agy does not offer it on the operator's account. Naming it starts it: where agy has no such model it refuses at start in seconds, spends nothing and prints the models the account has; where agy offers it (see _disabled_r195), it runs. Its effort ladder is not measured: High is the only rung agy's changelog names.",
+      "_enabled_r206": "R206 (2026-12-07), the operator: «проверь что Carbon в списке тоже есть» - it is: live `agy models` on agy 1.5.25 lists gemini-4-carbon low/medium/high on his Pro plan (was Ultra-only at R195, 22.11). Ladder measured today by the CLI's own refusal: «gemini-4-carbon has no \"xhigh\" effort (available: low, medium, high)»; t374 (07.12) ran it by name at high, 806 s, answered. Stays explicit_only - by name, like agy4hydrogen; the default voice is agy4neon (the operator, R206). The max tier resolves to high, this model's own top."
     },
     "kimik3": {
       "read_order": 1,
@@ -3295,7 +3151,9 @@
         "orgemini37",
         "оргемини37"
       ],
-      "notes": "Gemini 3.8 Flash via OpenRouter (upgraded from 3.7 in R80). Pinned to Vertex Global standard tier ($0.75/$3.75). Flex/batch routing is handled by a separate Batch Review script, not by this channel."
+      "notes": "Gemini 3.8 Flash via OpenRouter (upgraded from 3.7 in R80). Pinned to Vertex Global standard tier ($0.75/$3.75). Flex/batch routing is handled by a separate Batch Review script, not by this channel.",
+      "explicit_only": true,
+      "_explicit_only_r206": "R206 (2026-12-07): the agy cascade twin agy38flash was DELETED (Antigravity dropped gemini-3.8-flash on 2026-11-30), which would have left this METERED OpenRouter copy as the cheap panel's Gemini voice by default. By name only now (orgemini38flash / orgemini38 / «3.8 flash api» / «or gemini 3.8» - the bare «3.8 flash» died with the agy channel, measured 07.12: route error). The cheap panel's Gemini voice is agy4neon. The operator's 09.11 rule stands: without agy, no API Gemini 3.8 Flash by default ([[feedback-gemini38-no-api-default]]); his local overlay already blocked the cascade step (R190: «Без подписки у меня orgemini38flash не запускаем»). Whether OpenRouter still serves google/gemini-3.8-flash is unmeasured since R205."
     },
     "goog36flash": {
       "read_order": 3,
@@ -3467,7 +3325,7 @@
       "vendor": "xiaomi",
       "enabled": false,
       "_enabled_r160": "2026-10-22 (R160). the operator 2026-10-21: «mimo 2.6 Pro в kit по дефолту отключен, если не сказали иначе»; on this machine since R159 («mimo pro тратит много денег»; his overlay block is gone now). By name it still starts (`--only mimov26pro`), its run-time fallback mimov26flash only after it. Its cascade twin ormimopro is off too, so no paid MiMo Pro is promoted in its place (R159's dry run started ormimopro when only this one was off).",
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R122 (2026-09-22). mimo CLI uses --dangerously-skip-permissions (alias --yolo). Same blast radius as other CLI channels: every built-in tool runs without prompts. the operator: «Не забудь как и другим дать bypass permission».",
       "distribution": "local",
       "_distribution": "LOCAL ONLY. The mimo CLI needs: (1) @mimo-ai/cli installed (npm), (2) Xiaomi API credentials in ~/.local/share/mimocode/auth.json. Kit users without these should use ormimopro (same model via OpenRouter, distribution:kit). package.py flips enabled to false in the kit tree.",
@@ -3507,7 +3365,8 @@
         "мимокод"
       ],
       "_added": "2026-09-22 (R122), the operator: «Давай теперь добавим еще одну Cli по дефолту в cheap CLI. mimo clode cli, с модель MiMo 2.6 pro. mimi code cli поставь первой, а ormimopro как fallback». Binary: mimo v0.1.14 (@mimo-ai/cli). NDJSON output identical to opencode (fork). Brief via stdin pipe. Cascade: [mimov26pro, ormimopro] — CLI first, OpenRouter fallback.",
-      "notes": "MiMo v2.6 Pro via the mimo CLI (direct Xiaomi API). Primary MiMo voice — cascades with ormimopro (same model, OpenRouter fallback). 1.05M context. Metered: ~$0.05 first call due to agent overhead, ~$0.001 subsequent (cache). The mimo CLI is a fork of opencode; NDJSON format, stdin pipe, and bypass flags are structurally identical."
+      "notes": "MiMo v2.6 Pro via the mimo CLI (direct Xiaomi API). Primary MiMo voice — cascades with ormimopro (same model, OpenRouter fallback). 1.05M context. Metered: ~$0.05 first call due to agent overhead, ~$0.001 subsequent (cache). The mimo CLI is a fork of opencode; NDJSON format, stdin pipe, and bypass flags are structurally identical.",
+      "_usage_r206": "R206 (2026-12-07): HOW TO USE THIS CHANNEL - references/mimo-code.md. Big material NEVER as attached paths: MiMo-Code #2574 (open upstream since 28.09) re-injects the attachment reminder every step and the model loops re-reading; our face is krokai E-137 - 63K handed as PATHS -> TIMEOUT 2400 s (K190), the same channel with a 12.6K inline brief -> 585 s (t374). Inline brief <= ~25K; bigger material -> ormimopro (API channels get attachments INLINE). call_mimocli warns above 50K of attached paths and prepends a read-once line."
     },
     "mimov26flash": {
       "read_order": 1,
@@ -3516,7 +3375,7 @@
       "vendor": "xiaomi",
       "enabled": false,
       "_enabled": "R142: OFF on purpose. This channel is not a seat in any panel - the Flash voice there is ocmimo26flashfree (free, opencode). It runs (1) as mimov26pro's run-time `fallback` and (2) when named directly (`--only mimov26flash`). enabled:false keeps every group word and panel from starting it as a second Flash voice (apply_explicit_only blocks a default-off channel a group woke).",
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "distribution": "local",
       "_distribution": "LOCAL ONLY, like mimov26pro: needs the mimo CLI and Xiaomi credentials.",
       "label": "MiMo v2.6 Flash",
@@ -3612,7 +3471,8 @@
       "_cost": "wokey.ai GET /v1/models 2026-11-17: $0.60 / $3.00 per 1M tokens (cache read $0.06), context 1,048,576. Paid per token from the user's wokey balance, below the OpenRouter copy.",
       "_effort_r190": "max: wokey's model page names low/high/max; meter 2026-11-17 kimi-k3 not shown (its default is already max)",
       "context_window": 1048576,
-      "_context_window_r196": "R196 (2026-11-27): the relay's own GET /v1/models lists kimi-k3 with context_length 1048576 (wokey and asale, read that day). The harness tells the agent this size (KIMI_MODEL_MAX_CONTEXT_SIZE for Kimi Code CLI, limit.context for opencode); told the 128000 floor, Kimi Code CLI compacted at ~78K tokens in both K101 runs and the compaction request failed both times. Re-read the listing when the relay changes."
+      "_context_window_r196": "R196 (2026-11-27): the relay's own GET /v1/models lists kimi-k3 with context_length 1048576 (wokey and asale, read that day). The harness tells the agent this size (KIMI_MODEL_MAX_CONTEXT_SIZE for Kimi Code CLI, limit.context for opencode); told the 128000 floor, Kimi Code CLI compacted at ~78K tokens in both K101 runs and the compaction request failed both times. Re-read the listing when the relay changes.",
+      "bypass_permissions": false
     },
     "mskimik3": {
       "read_order": 1,
@@ -3666,7 +3526,8 @@
         "mskimik3"
       ],
       "context_window": 1048576,
-      "_context_window": "Moonshot GET /v1/models, read 2026-11-27 (R197): kimi-k3 context_length 1 048 576, reasoning only, effort low / high / max, default max"
+      "_context_window": "Moonshot GET /v1/models, read 2026-11-27 (R197): kimi-k3 context_length 1 048 576, reasoning only, effort low / high / max, default max",
+      "bypass_permissions": false
     },
     "wkglm53": {
       "read_order": 1,
@@ -3721,7 +3582,8 @@
       "_r190": "R190 (2026-11-17): moved from opencode (`wokey/glm-5.3`, which sent no depth and needed the model in the user's opencode list - Qwen 3.8 Max was missing there) to our own loop, provider wokey. R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
       "_r189": "R189 (2026-11-17), the operator: «glm53 wokey.ai если нет то openrouter». first in the GLM 5.3 cascade (wkglm53, orglm53): wokey.ai through the user's own opencode (a provider named `wokey`), else orglm53. Ready only where `opencode models` lists wokey/glm-5.3 (orchestrate._oc_go_problem, R189); a machine without that provider never starts it. The operator's machine keeps his own settings for this name (R158: off there).",
       "_cost": "wokey.ai GET /v1/models 2026-11-17: $0.21 / $0.66 per 1M tokens (cache read $0.039), context 1,000,000. Paid per token from the user's wokey balance, below the OpenRouter copy.",
-      "_effort_r190": "max: wokey's model page names low/high/max; meter 2026-11-17 glm-5.3 high > low disjoint, xhigh / max answered 200"
+      "_effort_r190": "max: wokey's model page names low/high/max; meter 2026-11-17 glm-5.3 high > low disjoint, xhigh / max answered 200",
+      "bypass_permissions": false
     },
     "wkqwen38max": {
       "read_order": 1,
@@ -3768,7 +3630,8 @@
       "_r190": "R190 (2026-11-17): moved from opencode (`wokey/qwen3.8-max`, which sent no depth and needed the model in the user's opencode list - Qwen 3.8 Max was missing there) to our own loop, provider wokey. R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
       "_r189": "R189 (2026-11-17), the operator: «Qwen 3.8 Max по подписке, если нет то ключ wokey.ai если нет то openrouter». second in the Qwen 3.8 Max cascade (qwen38maxcli, wkqwen38max, qwen38max): wokey.ai through the user's own opencode (a provider named `wokey`), else qwen38max. Ready only where `opencode models` lists wokey/qwen3.8-max (orchestrate._oc_go_problem, R189); a machine without that provider never starts it. The operator's machine keeps his own settings for this name (R158: off there).",
       "_cost": "wokey.ai GET /v1/models 2026-11-17: $0.5175 / $1.5525 per 1M tokens (cache read $0.1035), context 1,000,000. Paid per token from the user's wokey balance, below the OpenRouter copy.",
-      "_effort_r190": "no `reasoning`: the depth knob of qwen3.8-max on wokey is not measured yet, and an invented value would be a parameter nobody saw bite (OAI effort_field sends none)"
+      "_effort_r190": "no `reasoning`: the depth knob of qwen3.8-max on wokey is not measured yet, and an invented value would be a parameter nobody saw bite (OAI effort_field sends none)",
+      "bypass_permissions": false
     },
     "qwen38maxcli": {
       "read_order": 1,
@@ -3777,7 +3640,7 @@
       "_panel_changed_r131": "R131 (2026-10-01), the operator: «Qwen 3.8 Max qwen code cli давай перенесем из cheap panel в standart, он очень долго думает и быстро расходует токены, будем использовать редко.» Moved out of cheap panel to standard. Cheap panel is now 4 CLI channels (ocspark13free, mimov26pro, agy38flash, grokbuild). qwen38maxcli still runs on --panel standard (standard ⊃ cheap on the panel ladder — this move narrows that cover) and on any direct naming. The reason is cost of time, not cost of money: Token Plan subscription is free at the margin, but xhigh reasoning + ~15K-token QWEN.md context (SUPERSEDED R130 D1: QWEN.md is now neutralised, so the latency reason is almost entirely the xhigh reasoning tier itself) + tool-use loops stretched self-review past 25 min twice during R128 (F finding). Standard panel is the right room for a channel we launch rarely.",
       "vendor": "alibaba",
       "enabled": true,
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "2026-09-30 (the operator's request). Qwen Code CLI uses --yolo (`-y`) to auto-approve all actions in headless mode. Without it, qwen -p defaults to Ask Permissions and hangs on any tool call (nobody to answer the prompt). Same blast radius as other bypassed CLI channels: every built-in tool (run_shell_command, write_file, edit, web_fetch) and every MCP server in ~/.qwen/settings.json runs without a prompt. Deny-lists and hooks still hold. The SAFETY DIRECTIVE prepended by _with_bypass_safety guards against delete-first behaviour; neutral_cwd() plus settings.json's own excludeTools list shrink what the shell and MCPs can reach.",
       "distribution": "both",
       "_distribution_r189": "R189 (2026-11-17), the operator: «В Kit standart: Qwen 3.8 Max по подписке, если нет то ключ wokey.ai если нет то openrouter». Ships ON: first in the Qwen 3.8 Max cascade (qwen38maxcli, wkqwen38max, qwen38max). It counts as ready only where the qwen CLI is installed AND its settings declare this model (orchestrate._qwen_model_problem: a model id, never a key, is read); otherwise the cascade moves on to wokey.ai, then OpenRouter.",
@@ -4147,7 +4010,7 @@
       "panel": "cheap",
       "vendor": "xai",
       "enabled": true,
-      "bypass_permissions": true,
+      "bypass_permissions": false,
       "_bypass_permissions": "R88 (2026-09-14) bypass knob; R137 И-2 (2026-10-03): when true, call_grokcli runs `--permission-mode bypassPermissions` with NO `--tools` allowlist - the FULL toolset (read_file/list_dir/grep at any absolute path, run_terminal_command shell, search_replace/write, web_search/web_fetch, MCP gateway search_tool/use_tool over the machine's MCP servers), minus GROK_BYPASS_REMOVED_TOOLS (ask_user_question, plan mode, scheduler_create/delete/list, send_feedback, image/video generation) and with GROK_BYPASS_DENY_RULES (firecrawl MCP, .env*, .ssh, .gnupg, grok/codex configs) - SUPERSEDED 2026-10-22 (the operator: «Разреши ему читать ключи. Нельзя читать только моделям, которые бесплатные или обучаются (contributor), остальным можно.»): the key-file Read rules go only to a free or contributor channel (orchestrate.channel_may_read_keys); grokbuild is a subscription, so it gets the firecrawl rule alone and may read key files. When false: dontAsk + web-only allowlist, file tools only with --attach. Until R137 И-2 bypass changed only the permission mode and the tools stayed web-only, so this note's old «blast radius includes bash» was false. Blast radius now IS the operator's machine and every MCP server the CLI loads (incl. a write-capable git host token): read kit/SECURITY.md 'Bypass opt-in' before turning it on for briefs you did not write.",
       "🔴🔴_WHY_THIS_WAS_OFF_FOR_ONE_ROUND_AND_WHAT_ACTUALLY_BROKE_IT": "ON since 2026-08-16 (R45). It shipped OFF for exactly one round and the note here listed four arms proving «the flags were never the cause». 🔴 THAT CONCLUSION WAS WRONG AND SO WERE THE TWO THEORIES THAT FOLLOWED IT. `--no-plan` (the agent is literally called grok-build-plan) changed nothing; `--system-prompt-override` replacing the software-engineering-CLI persona changed nothing. All three explanations were guesses about a mechanism nobody had observed, because `--output-format json` shows only the final stopReason.\n\nWHAT IT ACTUALLY WAS, read off `--output-format streaming-messages-json` in one run: a tool_result with is_error=true and the text «User cancelled the execution for tool `web_fetch`». ONE DENIED TOOL DISCARDS THE ENTIRE TURN - the same failure the agy channel has documented since 2026-07-31, on a different binary. Two denials had to be cleared:\n  (1) web_fetch on any host outside x.ai. Isolated with one variable: same mode, same tool, dontAsk + docs.z.ai -> cancelled, dontAsk + docs.x.ai -> end_turn. That is why R44's short smoke test «worked» - it only ever fetched xAI's own docs - while every review failed, since reviewing means reading other vendors' pages.\n  (2) `use_tool`, the MCP gateway, reached for after SEVENTEEN successful fetches.\n\n🔴 THE GRANT IS SPELLED DIFFERENTLY FROM THE ALLOWLIST AND THE WRONG SPELLING IS SILENT: `--allow WebFetch` works, `--allow web_fetch` is accepted and grants nothing, while `--tools` wants the snake_case `web_fetch`. Same tool, two conventions, no error either way.\n\nRELEASE CONDITION MET, which is why this is on: 2026-08-16, the same 13.6 KB brief that produced 158 bytes in R44 returned **31 178 bytes**, `stopReason: end_turn`, `subtype: success`, marker on the last line, ZERO denied tools, 26 page fetches and 14 turns in 433 s. Its first working answer also found a real false positive in this harness's own transport_damage() check.\n\n🔴 SECURITY, TIGHTENED IN THE SAME CHANGE: read_file/list_dir/grep are no longer granted. R44 granted them believing the neutral `--cwd` made them harmless; measured on 2026-08-16, read_file served a file from `~/.grok/skills/` with that cwd in force. --cwd bounds where the agent STARTS, not what read_file can OPEN, and this channel's whole input is an untrusted brief. `search_tool`/`use_tool` are removed rather than granted for the same reason - `--tools` does not bound them, and this machine's MCP set includes a metered scraper and a git host with a write-capable token.",
       "label": "Grok Build 4.6",
@@ -4288,7 +4151,8 @@
         "wkgrok46"
       ],
       "_r190": "R190 (2026-11-17), the operator: «Теперь надо вот эти модели добавить в наш плагин и мне и в kit: asale gpt-6.1-sol, wokey gpt-6.1-sol, asale kimi-k3, asale gemini-4-argon, wokey grok-4.6, wokey glm-5.3» and «asale стоит после подписок, но до openrouter в pipeline fallback. если у asale цена ниже wokey, то asale ставим до wokey»; 2026-11-18 «wokey 4 argon да, ставь перед» asale. A relay reached by our own loop (orchestrate.OAI_PROVIDERS), where `reasoning_effort` reaches the model (meter, runs/r190-asale-wokey-models/).",
-      "_effort_r190": "xhigh is grok-4.6's top on wokey: `max` answered 400 «Invalid reasoning effort» (ceiling_r190.py)"
+      "_effort_r190": "xhigh is grok-4.6's top on wokey: `max` answered 400 «Invalid reasoning effort» (ceiling_r190.py)",
+      "bypass_permissions": false
     },
     "orglm53": {
       "read_order": 2,
@@ -4472,13 +4336,15 @@
       "panel": "cheap",
       "vendor": "google",
       "enabled": false,
+      "explicit_only": true,
+      "_explicit_only_r203i9": "R203 И-9 (2026-12-02), the operator after R203 И-8 Hydrogen=3/3 OK, Neon=0/1 OK + Google thread/472086168 «known issue» on Gemini Pro + Extended-thinking: «с neon не переключать. Исключи тогда из дефолта cheap панели». ON and still wired (`enabled: true`, kit ships OFF via `distribution: local`), but no panel, default or broader group starts it any more: its own name / aliases («gemini в браузере», «неон в браузере», «neon web», «gemini.google.com») do, and a model word («только неон», «gemini 4 neon») still reaches it through the gemini4neon cascade (names_voice counts explicit_only members as named - the model's own word IS naming it, R190 И-9). The default `--panel cheap` run now has NO Gemini voice (agy4neon is standard-only, geminiseat explicit_only), and that was the operator's call.",
       "distribution": "local",
       "cost": "subscription",
       "label": "Gemini 4 Neon - gemini.google.com seat (CDP, dedicated profile)",
       "model": "Neon",
       "_model": "A REGEX matched against the mode picker by the driver (R200, measured 2026-11-29): the radio «Deeper analysis / 4 Neon», read back from the picker label «Open mode picker, currently Neon High». The owner 2026-11-29: «Давай добавим Gemini 4 Neon, effort High через браузер https://gemini.google.com/app в панель Cheap. Gemini Neon доступна тем, у кого пописка минимум Pro.» - Google AI Pro or higher; the Carbon radio is an upsell on Pro.",
       "effort": "^High",
-      "_effort": "The «Thinking level» submenu of the mode picker: Low / Medium / High (R200, measured). High is the app's top rung and the label shows it; the label OMITS Low («currently Hydrogen»), so a Low run stops unconfirmed and sends nothing.",
+      "_effort": "The «Thinking level» submenu of the mode picker: Low / Medium / High (R200, measured). High is the app's top rung and the label shows it; the label OMITS Low («currently Neon», «currently Hydrogen»); since R203 И-6 the driver confirms Low by a label that names none of the other offered levels (before it, a Low run stopped unconfirmed and sent nothing).",
       "timeout": "20m",
       "fetch_fallback_hint_ref": "mcp_fallback",
       "driver": "seats/chat_seats.py",
@@ -4495,10 +4361,10 @@
         "неон в браузере",
         "neon web"
       ],
-      "notes": "Gemini 4 Neon at Thinking level High through gemini.google.com in the dedicated Chrome profile (R200). A cheap-panel voice on the owner's machine; the kit ships it OFF with no seats/ driver. One Neon voice with agy4neon (group gemini4neon, cascade agy4neon first): a standard panel keeps agy's Neon at xhigh and skips this seat; the cheap panel runs this seat."
+      "notes": "Gemini 4 Neon at Thinking level High through gemini.google.com in the dedicated Chrome profile (R200). A cheap-panel voice on the owner's machine, explicit_only since R203 И-9 (02.12): the default cheap panel no longer runs it - a name or a model word does. The kit ships it OFF with no seats/ driver. One Neon voice with agy4neon (group gemini4neon, cascade agy4neon first): a standard panel keeps agy's Neon at xhigh and skips this seat; a cheap panel now has no Neon voice at all unless named."
     }
   },
-  "_models_removed_from_agy": "claude-sonnet-4-6, claude-opus-4-6-thinking and gemini-3.1-pro-low are deliberately absent from both agy channels (the operator, 2026-07-31): routing a Claude model through agy spends the Gemini weekly subscription on a model already reachable directly, and Pro Low is the shallow variant this channel exists to avoid. 🔴 This note lives at TOP LEVEL and not inside `channels`, and that is not cosmetic: every other object in this file takes `_`-prefixed prose keys, so putting one inside `channels` is the natural habit - and there it would be iterated AS A CHANNEL. Written there first, in this very edit. routing.py now skips `_`-prefixed keys inside `channels` (the declared convention) and refuses any other non-object entry by name, so the trap costs a clear error instead of a confusing one.",
+  "_models_removed_from_agy": "claude-sonnet-4-6, claude-opus-4-6-thinking and gemini-3.1-pro-low are deliberately absent from both agy channels (the operator, 2026-07-31): routing a Claude model through agy spends the Gemini weekly subscription on a model already reachable directly [SUPERSEDED 2026-12-08 for the quota: today agy meters Claude in its own bucket - see R206 И-2 at the end of this note], and Pro Low is the shallow variant this channel exists to avoid. 🔴 This note lives at TOP LEVEL and not inside `channels`, and that is not cosmetic: every other object in this file takes `_`-prefixed prose keys, so putting one inside `channels` is the natural habit - and there it would be iterated AS A CHANNEL. Written there first, in this very edit. routing.py now skips `_`-prefixed keys inside `channels` (the declared convention) and refuses any other non-object entry by name, so the trap costs a clear error instead of a confusing one. 🔴 R206 (2026-12-07): Antigravity ITSELF removed gemini-3.1-pro, gemini-3.6-flash, gemini-3.8-flash and gemini-4-argon (lineup change 2026-11-30; live `agy models` on 1.5.25 lists only Neon/Hydrogen/Carbon + Orchestrators + Claude Opus/Sonnet 5.5). The four agy channels were DELETED (the operator: «уберем не существующие модели, сделаем neon дефолтом»). Claude Opus 5.5 / Sonnet 5.5 inside agy are deliberately NOT channels: the Claude Code subscription reaches Opus/Sonnet directly, and adding agy copies is the operator's call (asked, open). 🔴 R206 И-2 (2026-12-08) corrects the quota half of that reason: `agy usage` on 1.5.26 meters Claude in its OWN bucket, «Claude and GPT models» (a weekly and a five-hour window), apart from «Gemini Models» - an agy Claude call does NOT spend the Gemini weekly bucket; that bucket's size is not published.",
   "_data_controls_not_wired": "🔴 STILL NOT WIRED, BUT NO LONGER A GUESS — and the key keeps its old name on purpose: five `data_policy` strings above point at it by name, and renaming the target of a pointer is how a cross-reference dies quietly. This entry used to say the two OpenRouter data controls were «KNOWN AND DELIBERATELY NOT IMPLEMENTED», on the reasoning that «a knob nobody has exercised looks exactly like a free change until the day it silently drops a channel». That reasoning was right and the remedy was to exercise it, which took six cheap calls. RESULTS, all judged by whether a completion came back AND by which provider served it: `provider.data_collection:\"deny\"` is FREE on 5 of 6 - kimik3, qwen38max, orgemini36flash, ormimopro, orgrok420 all answer normally - and DROPS ornemotron3ultra with `404 No endpoints found matching your data policy (Free model training)`, which is logically necessary: the free tier's price IS the training grant. `provider.zdr:true` is free on 4 of 6 and additionally DROPS qwen38max (`404 ... (Zero data retention)`). 🔴 THE CONTROL IS NOT A FILTER, IT IS A RE-ROUTE: kimik3 moved from provider Chutes to Modal and ormimopro from Xiaomi to Novita. So «deny» trades a known company for a different one with a better stated policy, which is a real change and not a free one. STILL NOT WIRED, and now that is a decision with numbers behind it: the operator's standing scope (2026-08-03) is that only keys, passwords and .env are critical and «остальное не критично», so the upside is small by his own rule while the provider swap is a genuine unknown. One line in call_oai_reviewer turns it on if that ever changes. Independent of all this: briefs sent through these channels reach a metered third party under its default retention terms, and spark13cont and ornemotron3ultra are materially different because their discount IS the training grant.",
   "_panels_doc": "🔴 A PANEL IS WHO IS IN THE ROOM. A TIER IS HOW DEEP EACH OF THEM GOES. Added 2026-08-15 (round 42), the operator: «Давай теперь разделим оркестр[ацию] на дешевую и стандартную», with the membership he dictated verbatim - «В дешевую добавь: deepseek, Grok, Agy, google и openrouter 3.6 и 3.7 Flash, mimo, nemotron, spark12cont Muse Spark 1.2 Contributor». Everything he did not name stays standard-only: spark11, codex, kimik3, qwen38max, orgpt56terrapro. The two axes are deliberately orthogonal and both print in the plan - `--panel cheap --tier deep` is a legal and sensible combination (few reviewers, each thinking hard), and so is `--panel standard --tier strategic`.\n\n🔴 THE LADDER IS NESTED, NOT A PARTITION: `standard` INCLUDES every cheap channel. «Стандартная» has to mean «what normally runs», and what normally runs is every enabled channel - so `--panel standard` is bit-for-bit the behaviour that shipped before this key existed, and the default is unchanged. A disjoint reading would have produced a four-channel «standard» panel with no Gemini voice at all, which nobody would ever want: the cheap voices cost nothing extra once you are already paying for the expensive ones.\n\n🔴 A PANEL IS NOT A GROUP, AND THE DIFFERENCE IS RESURRECTION. `--only <group>` deliberately overrides `enabled: false` - that is the documented opt-in path. A panel must NOT: it filters DOWN to channels that are already enabled and never turns one on. Implementing `cheap` as a group instead would have been a one-line registry edit and would have been wrong in a way nothing would have caught, because `enabled` is exactly what package.py flips per `distribution`: `--only cheap` in the kit would have resurrected mimo25pro, grok420 and goog36/37flash - four channels whose direct vendor keys a kit user does not have - and here it would have resurrected their OpenRouter twins, paying twice for the same voice. Same word, opposite semantics; they cannot share a mechanism.\n\n🔴 THE NAME `standard` WAS A TIER UNTIL 2026-08-08 AND IS NOT ONE NOW. the operator removed the `quick` and `standard` TIERS that day, and `--tier standard` is still an argparse error naming strategic|deep. The word returning as a PANEL is not that tier coming back - different flag, different axis. Recorded here because the retired name appears in `_tiers_doc` above and a reader meeting both would otherwise be entitled to think one of them is stale.",
   "_panels_hidden_cost_doc": "🔴 THE THING THE CHEAP PANEL COSTS IS VENDOR DIVERSITY, NOT DEPTH - and it is invisible if you only read the price. Counted on this machine 2026-08-15: of the 11 cheap channels enabled here, SIX are Gemini (agy31pro, agy36flash, agy37flash, goog36flash, goog37flash, orgemini37flash). In the generated kit it is five of ten. A panel's whole product is disagreement between independent voices, and six seats sharing one vendor's training data are not six independent voices on a question where that vendor is systematically wrong - they will agree with each other and the convergence will read as corroboration. What `standard` actually buys, therefore, is not «more expensive», it is four more VENDORS: OpenAI (codex), Moonshot (kimik3), Alibaba (qwen38max) and Meta's Standard tier (spark11). The plan prints the vendor breakdown of whatever set resolves, so this is checkable at run time rather than trusted from this paragraph.",
@@ -4540,10 +4406,6 @@
       "nvnemotron3ultra",
       "ocnemotron3ultrafree",
       "ornemotron3ultra"
-    ],
-    [
-      "agy38flash",
-      "orgemini38flash"
     ],
     [
       "kimik3free",
@@ -4598,7 +4460,6 @@
       "wkgpt61sol"
     ],
     [
-      "agy4argon",
       "wkgemini4argon",
       "asgemini4argon"
     ],

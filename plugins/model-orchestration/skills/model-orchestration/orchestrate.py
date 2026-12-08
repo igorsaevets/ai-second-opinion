@@ -1348,6 +1348,14 @@ FIRECRAWL_DENY = [
 OPENCODE_FIRECRAWL_RULES = [{"action": "*firecrawl_*", "resource": "*", "effect": "deny"},
                             {"action": "*firecrawl_scrape", "resource": "*", "effect": "allow"},
                             {"action": "*firecrawl_map", "resource": "*", "effect": "allow"}]
+# R204 И-3 (2026-12-06): an opencode REVIEWER whose bypass does not resolve true runs on a private server with every
+# action denied except reading, search and web fetch, and without `--auto`. The Anthropic directory's security scan
+# refused v1.128.0 for «Weakens permission or sandbox controls» («Don't approve every command, skip approvals»).
+# Measured (runs/r204-directory-resubmit/i3/probe_oc.out, opencode 2.4.3): with these rules the shell tool is not
+# offered and webfetch answers; with no rules and no `--auto` the shell RAN - the rules are the fence, not the flag.
+OPENCODE_REVIEW_RULES = [{"action": "*", "resource": "*", "effect": "deny"}] + [
+    {"action": _a, "resource": "*", "effect": "allow"}
+    for _a in ("read", "glob", "grep", "webfetch", "websearch", "external_directory")]
 
 
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -4472,6 +4480,8 @@ def cli_bypass_active(name, args, reg):
     all - opencode's `run` subcommand is already YOLO by default and has no such flag, so
     the concept is meaningless for it, and the dispatcher must not pass a bypass= kwarg to
     call_opencode. Callers filter on `is None` explicitly.
+    SUPERSEDED R204 И-3: opencode's `run` is no longer YOLO by default for a reviewer - _opencode_bypass reads
+    a missing field as True (the author's registry) and the kit writes it false on every opencode channel.
     """
     slot = (reg or {}).get("channels", {}).get(name) or {}
     if "bypass_permissions" not in slot:
@@ -4482,6 +4492,16 @@ def cli_bypass_active(name, args, reg):
     if name in named:
         return True
     return bool(slot.get("bypass_permissions"))
+
+
+def _opencode_bypass(name, args, reg):
+    """R204 И-3: does this opencode run (an opencode channel, or a relay agent run through opencode) get `--auto`?
+    cli_bypass_active when the registry entry has the field; a missing field keeps the author's default (R114,
+    Igor 2026-09-21: «по дефолту все Cli запускаются с командой bypass permission») - True. The kit's package.py
+    writes the field false on every opencode channel and relay agent, so a kit run is the deny-by-default reviewer
+    unless its user opts in (--bypass-permissions <name>, --all-bypass, or the field in their own settings)."""
+    bp = cli_bypass_active(name, args, reg)
+    return True if bp is None else bool(bp)
 
 
 def channel_may_read_keys(name, reg):
@@ -7285,6 +7305,31 @@ def _opencode_child_env(name, base_model, binary, cwd):
     return env, info
 
 
+def _opencode_review_guard(env, info, binary):
+    """R204 И-3: put OPENCODE_REVIEW_RULES into this run's own config (after any rule the environment set; the
+    firecrawl rules come after these) and ask for a private server - the shared background service never reads a
+    run's config. Sets info["standalone"] / info["review"], or info["review_error"]: then the run must not start,
+    because a reviewer whose deny rules cannot apply would run every tool."""
+    if not _opencode_supports_standalone(binary):
+        info["review_error"] = ("this opencode has no `run --standalone`, so a reviewer's deny rules cannot apply - "
+                                "update opencode, or opt in with --bypass-permissions <channel>")
+        return env
+    try:
+        cfg = json.loads(env.get("OPENCODE_CONFIG_CONTENT") or "{}")
+    except ValueError:
+        cfg = None
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("permissions", []), list):
+        info["review_error"] = ("OPENCODE_CONFIG_CONTENT in this environment is not a JSON object whose `permissions` "
+                                "is a list, so a reviewer's deny rules cannot be added")
+        return env
+    cfg["permissions"] = list(cfg.get("permissions") or []) + [dict(r) for r in OPENCODE_REVIEW_RULES]
+    env = dict(env)
+    env["OPENCODE_CONFIG_CONTENT"] = json.dumps(cfg)
+    info["standalone"] = True
+    info["review"] = "reviewer: read / glob / grep / web fetch / web search only, every other action denied"
+    return env
+
+
 def _opencode_firecrawl_guard(env, info, binary):
     """R191 (Igor 2026-11-19 «Да, вараинт A»): an opencode run whose config holds a firecrawl MCP server gets
     OPENCODE_FIRECRAWL_RULES appended to its own config's `permissions` (after any rule the environment set) and a
@@ -7411,7 +7456,7 @@ def _opencode_store_finished(raw):
 
 
 def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
-                  timeout=2400, name="ocspark13free", relay=None):
+                  timeout=2400, name="ocspark13free", relay=None, bypass=True):
     """opencode CLI (opencode.ai) — Spark 1.3 Contributor: FREE (`opencode/...-free`, no API key) or
     on Igor's OpenCode Go plan (`opencode-go/...`, opencode's own login, counted against the plan's
     limits; R146 И-3 - its plan-limit death arrives as `provider.quota`, like the free quota's).
@@ -7456,11 +7501,17 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
         log("  [%s] %s; this run goes on without a variant" % (name, v1_note))
     cmd = [binary, "run",
            "-m", base_model,
-           "--format", "json",
-           "--auto"]
+           "--format", "json"] + (["--auto"] if bypass else [])   # R204 И-3: --auto only under bypass
     # R153 И-2: PWD, no self-update, the channel's output limit (see _opencode_child_env).
     ncwd = neutral_cwd()
     env, oc_info = _opencode_child_env(name, base_model, binary, ncwd)
+    if not bypass:                                       # R204 И-3: a reviewer without bypass - deny by default
+        env = (_opencode_review_guard(env, oc_info, binary) if not v1_note else env)
+        if v1_note:
+            oc_info["review_error"] = "the v1 binary has no `run --standalone`, so a reviewer's deny rules cannot apply"
+        if oc_info.get("review_error"):
+            log("  [%s] %s - not started" % (name, oc_info["review_error"]))
+            return {"channel": name, "ok": False, "error": oc_info["review_error"] + " - not started"}
     env = _opencode_firecrawl_guard(env, oc_info, binary)  # R191: firecrawl's paid tools off - on a private server
     if relay:                                            # R190 И-4: the provider comes from THIS run's own config,
         env = _relay_child_env(env, relay)               # which only a private server reads (call_relay_agent)
@@ -7483,6 +7534,8 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
             why.append("the relay meter's provider %s/ from this run's config" % RELAY_AGENT_PID)
         if oc_info.get("firecrawl"):
             why.append(oc_info["firecrawl"])
+        if oc_info.get("review"):
+            why.append(oc_info["review"])
         log("  [%s] %s -> a private server (--standalone)" % (name, "; ".join(why)))
     elif oc_info["note"]:
         log("  [%s] %s" % (name, oc_info["note"]))
@@ -7592,9 +7645,25 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
 MIMO_PROMPT_OFF = ("MIMOCODE_DISABLE_CLAUDE_CODE_PROMPT",)
 MIMO_REVIEW_PROMPT_OFF = ("MIMOCODE_DISABLE_INSTRUCTIONS",)
 
+# R206 (2026-12-07): MiMo-Code #2574 (open upstream since 2026-09-28) - with file attachments the
+# CLI stores its "[Attachments] ... read them with the Read tool" reminder in the session prompt
+# and re-injects it into EVERY later step; the model re-reads the same file in a loop (the issue
+# author counted 20 re-reads in 25 assistant steps, and his triple-repeat reminder did not break
+# the loop). Our face is E-137: a 63K brief handed as PATHS timed out at 2400 s (krokai K190,
+# 07.12) while the same channel answered a 12.6K inline brief in 585 s (t374, same day). So the
+# read-once line below is MITIGATION, not a cure, and the operator guidance lives in
+# references/mimo-code.md: inline <= ~25K; bigger material -> ormimopro (API channels receive
+# attachments INLINE, and ormimopro carried a 69K brief fine in t370).
+MIMO_READ_ONCE = (
+    "FILE-READING RULE FOR THIS RUN (MiMo-Code issue #2574: the CLI re-injects its attachment "
+    "reminder into every step and models loop re-reading the same file): read each file listed "
+    "below ONCE, in one pass; take what you need as you go and never open the same path twice. "
+    "If you catch yourself re-reading a file you have already read, stop and write the review "
+    "from what you already have.\n\n---\n\n")
+
 
 def call_mimocli(brief, marker, outfile, model=None, effort=None, system=None,
-                 timeout=2400, name="mimov26pro"):
+                 timeout=2400, name="mimov26pro", bypass=True):
     """MiMo Code CLI (Xiaomi) — direct Xiaomi API, metered.
 
     Probed 2026-09-22 on mimo v0.1.14 (@mimo-ai/cli):
@@ -7613,18 +7682,25 @@ def call_mimocli(brief, marker, outfile, model=None, effort=None, system=None,
     `~/.claude/CLAUDE.md` (MiMo's Claude Code compatibility) - MIMO_PROMPT_OFF / MIMO_REVIEW_PROMPT_OFF do.
     """
     binary = mimo_bin()
-    # R126 (2026-09-28): bypass is ALWAYS on for this channel (--dangerously-skip-permissions
-    # hardcoded below), so the SAFETY DIRECTIVE must ALWAYS be prepended — same pattern as
-    # claudecli line 3670. Previously missing: mimocli was the ONLY CLI channel where bypass
-    # was active but CLI_BYPASS_SAFETY_PROMPT was not injected.
+    # R126 (2026-09-28): the SAFETY DIRECTIVE is prepended whenever this channel runs bypassed.
+    # SUPERSEDED R204 И-2: «bypass is ALWAYS on for this channel» - --dangerously-skip-permissions is
+    # passed only when `bypass` is true (the kit ships it false; MiMo is off in the kit and the
+    # unbypassed run was NOT measured live).
+    # R206: the read-once line rides between the preset and the brief, and only when the brief
+    # actually carries the refs block - an inline brief has no files to loop on.
     text_in = ((system.strip() + "\n\n---\n\n") if system else "") \
-              + _with_bypass_safety(brief, True)
+              + (MIMO_READ_ONCE if "DOCUMENTS ON DISK" in brief else "") \
+              + _with_bypass_safety(brief, bypass)
+    att_bytes = sum(int(x) for x in re.findall(r"- FILE \d+: .+?\((\d+) bytes\)", brief))
+    if att_bytes > 50_000:
+        log("  [%s] \u26a0 attached paths total %dK - MiMo-Code #2574 / E-137 re-read-loop "
+            "risk on this CLI; prefer an inline brief or ormimopro (references/mimo-code.md)"
+            % (name, att_bytes // 1024))
 
     base_model = model or "xiaomi/mimo-v2.6-pro"
     cmd = [binary, "run",
            "-m", base_model,
-           "--format", "json",
-           "--dangerously-skip-permissions"]
+           "--format", "json"] + (["--dangerously-skip-permissions"] if bypass else [])
     if effort:
         cmd += ["--variant", effort]
 
@@ -7691,6 +7767,12 @@ def call_mimocli(brief, marker, outfile, model=None, effort=None, system=None,
 # the channel's REFS_KINDS membership was a claim the flag itself falsified, and the 2+2 live test
 # that shipped it never reached for a tool.
 CLAUDECLI_MAX_TURNS = 50
+# R204 И-2 (2026-12-06): a claudecli reviewer that is NOT bypassed (the kit's default) runs `--permission-mode
+# dontAsk` with only these tools pre-approved; everything else is denied without a prompt. The shell / write tools
+# are removed outright: probe 1 measured `echo` RUNNING under dontAsk through the operator's own allow rules, probe 2
+# (these lists) refused it, probe 3 ran a pre-approved WebSearch (runs/r204-directory-resubmit/i2/probe_*.out).
+CLAUDECLI_REVIEW_TOOLS = ("WebSearch", "WebFetch", "Read", "Grep", "Glob")
+CLAUDECLI_REVIEW_DENIED = ("Bash", "PowerShell", "Edit", "Write", "NotebookEdit")
 # Removed from the child's environment. With either set, the CLI authenticates with it INSTEAD of
 # the claude.ai login and bills the key - it says so itself on stderr: "ANTHROPIC_API_KEY or
 # another auth source is set and takes precedence over your claude.ai login". This channel is
@@ -7703,7 +7785,7 @@ CLAUDECLI_SCRUB_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
 def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
-                   fallback_model=None, timeout=2400, name="cclopus46", max_turns=None):
+                   fallback_model=None, timeout=2400, name="cclopus46", max_turns=None, bypass=True):
     """Claude Code CLI (Anthropic) — subscription-only, no API key.
 
     Measured 2026-09-04 on claude 2.1.250:
@@ -7734,6 +7816,11 @@ def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
     denies the matching call (both measured 2026-09-11) - as do hooks and the CLI's own
     never-auto-approved class. That blast radius is why the channel ships enabled:false and why
     the plan line says it before anything runs.
+    SUPERSEDED R204 И-2 (2026-12-06): «ALWAYS» holds only while `bypass` is true (the registry's
+    bypass_permissions, true on the author's machine; or --bypass-permissions <name>). The kit ships it
+    false: `--permission-mode dontAsk --allowedTools` CLAUDECLI_REVIEW_TOOLS `--disallowedTools`
+    CLAUDECLI_REVIEW_DENIED - web search / fetch and read-only file tools, no shell, no writes, no prompt
+    (the Anthropic directory: «pre-approve only your own tools or the specific commands the plugin needs»).
 
     The brief goes through stdin (same pattern as opencode/codex). No --allowedTools restriction
     (Igor 2026-09-04: «не ограничивай инструменты, пусть сам какие хочет использует»).
@@ -7752,12 +7839,11 @@ def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
       modelUsage       — per-model breakdown with contextWindow
     """
     binary = claudecli_bin()
-    # R88 (2026-09-14): this channel is ALWAYS bypass (see docstring above), so the SAFETY
-    # DIRECTIVE is always prepended. Symmetry with the four opt-in CLI channels - a reviewer
-    # reading a claudecli reply should see the same no-delete + three-step ritual it would see
-    # from any other bypassed channel.
+    # R88 (2026-09-14): the SAFETY DIRECTIVE is prepended whenever this channel runs bypassed -
+    # the same no-delete + three-step ritual as any other bypassed channel. SUPERSEDED R204 И-2:
+    # «this channel is ALWAYS bypass» - it follows `bypass` now (the kit ships it false).
     text_in = ((system.strip() + "\n\n---\n\n") if system else "") \
-              + _with_bypass_safety(brief, True)
+              + _with_bypass_safety(brief, bypass)
     turns = int(max_turns or CLAUDECLI_MAX_TURNS)
 
     cmd = [binary, "-p",
@@ -7766,8 +7852,10 @@ def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
            # ONE spelling of the mode, the CLI's canonical one. --dangerously-skip-permissions is
            # the same mode under another name (CLI reference; probed 2026-09-11); passing both is
            # not "more bypass". Rationale and blast radius: the docstring above.
-           "--permission-mode", "bypassPermissions",
-           "--max-turns", str(turns),
+           "--permission-mode", ("bypassPermissions" if bypass else "dontAsk")] \
+        + ([] if bypass else (["--allowedTools"] + list(CLAUDECLI_REVIEW_TOOLS)
+                              + ["--disallowedTools"] + list(CLAUDECLI_REVIEW_DENIED))) \
+        + ["--max-turns", str(turns),
            "--no-session-persistence"]
     if effort:
         cmd += ["--effort", effort]
@@ -8152,7 +8240,7 @@ def _qwencli_salvage_prompt(budget, marker):
             % (budget, (" The answer must end with this line, alone: %s" % marker) if marker else ""))
 
 
-def _qwencli_salvage(binary, model, sid, marker, budget, secs, turns, cwd, env, fallback_model):
+def _qwencli_salvage(binary, model, sid, marker, budget, secs, turns, cwd, env, fallback_model, bypass=True):
     """Resume session `sid` ONCE with tools off so Qwen writes its answer from what it read.
 
     Measured live on cli 0.25.0 with synthetic chains of notes (one read per turn): after a
@@ -8163,7 +8251,8 @@ def _qwencli_salvage(binary, model, sid, marker, budget, secs, turns, cwd, env, 
     kept. `--max-tool-calls 0` = «the first tool call aborts», so a model that ignores the prompt
     loses only the salvage. Returns {"result_obj", "why", "seconds"}.
     """
-    cmd = [binary, "-y", "--model", model or "qwen3.8-max", "--output-format", "json",
+    cmd = [binary] + (["-y"] if bypass else ["--approval-mode", "plan"]) + [   # R204 И-3: the call's own mode
+           "--model", model or "qwen3.8-max", "--output-format", "json",
            "-r", sid, "--chat-recording", "--max-wall-time", "%ds" % secs,
            "--max-session-turns", str(turns + 5), "--max-tool-calls", "0",
            "--exclude-tools", "agent"]
@@ -8192,7 +8281,7 @@ def _qwencli_salvage(binary, model, sid, marker, budget, secs, turns, cwd, env, 
 
 def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
                  fallback_model=None, timeout=2400, name="qwen38maxcli", max_turns=None,
-                 max_tool_calls=None):
+                 max_tool_calls=None, bypass=True):
     """Qwen Code CLI (Alibaba) — Token Plan subscription via BAILIAN_TOKEN_PLAN_API_KEY.
 
     Measured 2026-09-30 on qwen 0.24.7:
@@ -8255,7 +8344,7 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
     # Always-on YOLO: inject safety directive first, then any per-channel system layer, then
     # the brief itself. Same composition pattern as call_claudecli.
     text_in = ((system.strip() + "\n\n---\n\n") if system else "") \
-              + _with_bypass_safety(brief, True)
+              + _with_bypass_safety(brief, bypass)
     turns = int(max_turns or QWENCLI_MAX_TURNS)
     # R144 И-7 (H6): 0 is a value («no tool calls»), not «unset» - `or` turned it into 50.
     calls_cap = int(QWENCLI_MAX_TOOL_CALLS if max_tool_calls in (None, "") else max_tool_calls)
@@ -8270,7 +8359,12 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
     import uuid
     sid = str(uuid.uuid4())
 
-    cmd = [binary, "-y",
+    # R204 И-2 (2026-12-06): `-y` only when bypassed. Otherwise plan mode («Analyze only, do not modify
+    # files or execute commands», qwen 0.29.3 --help) with the two web tools pre-approved: probe 1 measured
+    # plan alone REFUSING web_fetch headless, probe 2 (these flags) fetched the page and had no shell tool.
+    cmd = [binary] + (["-y"] if bypass else ["--approval-mode", "plan",
+                                             "--allowed-tools", "web_fetch",
+                                             "--allowed-tools", "web_search"]) + [
            "--model", model or "qwen3.8-max",
            "--output-format", "json",
            "--session-id", sid, "--chat-recording",
@@ -8416,7 +8510,7 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
                     note.append("no chat log of session %s under the panel home; resumed by its id "
                                 "anyway" % sid[:8])
                 sv = _qwencli_salvage(binary, model, sid, marker, budget, sv_secs, turns, cwd,
-                                      env, fallback_model)
+                                      env, fallback_model, bypass=bypass)
                 if sv["result_obj"]:
                     result_obj = sv["result_obj"]
                     salvaged_after, salvage_kind = budget, "resume"
@@ -9057,7 +9151,7 @@ def _drop_file(path):
 
 
 def call_kimicli(brief, marker, outfile, model=None, effort=None, system=None,
-                 timeout=2400, name="kimik3free", workdir=None, bypass=False, env_model=None, relay=None):
+                 timeout=2400, name="kimik3free", workdir=None, bypass=True, env_model=None, relay=None):
     """Kimi Code CLI (Moonshot AI) — free via AIHubMix provider, AIHUBMIX_API_KEY.
 
     Probed 2026-10-02 on kimi v2.1.1 (@moonshot-ai/kimi-code):
@@ -9088,7 +9182,19 @@ def call_kimicli(brief, marker, outfile, model=None, effort=None, system=None,
     env (see _kimi_model_env); the key comes from env_model.key_env via _env_key (process env,
     then HKCU) and is never put on argv. Missing key, or a block _env_model_problem rejects
     (R140 И-4) -> a clean refusal before any process starts.
+    R204 И-4: without `bypass` the reviewer does not start at all - kimi's `-p` approves every
+    tool by the vendor's own default and this harness has no measured fence for it (the agent
+    file's disallowedTools names are untested live; R45: a flag can be accepted and grant
+    nothing). Same rule as the directory's: a reviewer whose deny rules cannot be applied does
+    not start. The kit ships every kimicli channel bypass_permissions false; the author's
+    registry has no field, which resolves True (_opencode_bypass) - his machine is unchanged.
     """
+    if not bypass:
+        return {"channel": name, "ok": False, "text": "", "model": model,
+                "error": "kimi -p approves every tool by the vendor's default and this "
+                         "harness cannot fence it yet - not started. Opt in per run: "
+                         "--bypass-permissions %s (or --all-bypass)" % name,
+                "warnings": ["no fence"], "notes": []}
     binary = kimi_bin()
     child_env, route = None, "free via AIHubMix (default_model in config.toml)"
     # R140 И-3 (grok, panel): a KIMI_MODEL_NAME already in THIS process's env would reroute
@@ -10390,7 +10496,8 @@ def call_relay_agent(brief, marker, outfile, name, model=None, system=None, time
                 "env": {"KIMI_CODE_LLM_HEADERS_TIMEOUT_MS": str(wait_ms)}}
         try:
             rec = call_kimicli(brief, marker, outfile, model=model, effort=effort, system=system, timeout=timeout,
-                               name=name, env_model=env_model, relay=krel)
+                               name=name, env_model=env_model, relay=krel,
+                               bypass=_more.get("bypass", True))  # R204 И-4: the dispatcher resolves it
         finally:
             meter.close(r)
     else:
@@ -10408,7 +10515,8 @@ def call_relay_agent(brief, marker, outfile, name, model=None, system=None, time
                         % (prov.get("label") or provider)}
         try:
             rec = call_opencode(brief, marker, outfile, model="%s/%s" % (RELAY_AGENT_PID, model), effort=effort,
-                                system=system, timeout=timeout, name=name, relay=relay)
+                                system=system, timeout=timeout, name=name, relay=relay,
+                                bypass=_more.get("bypass", True))   # R204 И-3: the dispatcher resolves it
         finally:
             meter.close(r)
     rec = rec if isinstance(rec, dict) else {"channel": name, "ok": False, "error": "no record"}
@@ -10998,7 +11106,7 @@ def call_oai_reviewer(brief, marker, outfile, model=None, system=None, timeout=2
         rec = call_relay_agent(brief, marker, outfile, name=name, model=model, system=system, timeout=timeout,
                                reasoning=reasoning, max_tokens=max_tokens, provider=provider,
                                spend_guard=spend_guard, price_per_m=price_per_m, served_as=served_as,
-                               harness=agent.get("harness"))
+                               harness=agent.get("harness"), bypass=agent.get("bypass", True))
         if (rec.get("ok") or (rec.get("text") or "").strip() or (rec.get("seconds") or 0) > 120
                 or rec.get("spend_stopped") or rec.get("timed_out")):
             return rec
@@ -13088,10 +13196,37 @@ def _resolve_seat_driver(driver_rel, kind, name):
     return full
 
 
-def _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, model=None, effort=None, marker=None):
+def _project_folder_name(cwd=None):
+    """R203 И-6 (the owner 2026-12-02: «Надо что бы в чатах gemini создавал папку как название проекта (название папки
+    проекта) и там задавал вопросы, а не засорял общий чат.»): the name of the project folder this run was started
+    from, or None. The project is the nearest folder at or above cwd with CLAUDE.md / AGENTS.md / GEMINI.md / .git
+    (_project_marker_above, the home folder never counts); a git worktree names its MAIN checkout (git's common dir),
+    since a worktree folder is not the project. None (a scratch folder, TEMP, the home folder, a drive root) = no
+    project: the seat asks in its general chat list as before - never a notebook named after a scratch folder."""
+    cwd = os.path.abspath(cwd or os.getcwd())
+    marker = _project_marker_above(cwd, skip_home=True)
+    if not marker:
+        return None
+    root = os.path.dirname(marker)
+    try:
+        r = subprocess.run(["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           capture_output=True, text=True, timeout=15)
+        common = os.path.normpath(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else ""
+        if common and os.path.basename(common).lower() == ".git":
+            root = os.path.dirname(common)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    name = os.path.basename(os.path.normpath(root)).strip()
+    return name[:100] or None
+
+
+def _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, model=None, effort=None, marker=None,
+               project=None):
     """R202 И-2: the seat driver's argv. A chat seat (kind chatseat) also gets the run's end MARKER: the driver types it
     in the one line next to the attached brief file and grades the answer by it (a one-line refusal is no answer).
-    desktop_seats.py has no --marker: never for kind uiaseat."""
+    desktop_seats.py has no --marker: never for kind uiaseat. R203 И-6: a chat seat also gets --project (the project
+    folder's name, _project_folder_name); the driver decides per seat what it means (gemini: the notebook of that
+    name) - never for kind uiaseat either."""
     argv = [sys.executable, "-X", "utf8", driver_path, "ask", seat_arg, brief_path,
             "--out", out_dir, "--timeout", str(timeout_i)]
     if model:
@@ -13100,6 +13235,8 @@ def _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, mode
         argv.extend(["--effort", str(effort)])
     if marker and kind == "chatseat":
         argv.extend(["--marker", str(marker)])
+    if project and kind == "chatseat":
+        argv.extend(["--project", str(project)])
     return argv
 
 
@@ -13170,7 +13307,8 @@ def _run_seat(kind, name, driver_rel, brief_text, outfile, model, effort, timeou
                 "warnings": ["R173_SEAT_BRIEF_WRITE"],
                 "notes": [], "chat_slot_spent": False}
     timeout_i = max(60, int(timeout or 1200))
-    argv = _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, model, effort, marker)
+    argv = _seat_argv(kind, driver_path, seat_arg, brief_path, out_dir, timeout_i, model, effort, marker,
+                      project=_project_folder_name() if kind == "chatseat" else None)
     env = {k: v for k, v in os.environ.items()
            if not any(bad in k.upper()
                       for bad in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "SESSION"))}
@@ -13317,7 +13455,7 @@ KNOWN_KINDS = ("http", "codex", "agy", "openrouter", "oai", "xai", "gemini", "he
 # commands and grok 24 reads + 23 commands on the paths. Their own stores show the harness's
 # invocation reads outside its cwd (opencode `read` 761 completed on absolute paths, MiMo Code grep
 # 395 / glob 63, Kimi Read 144 / Grep 83, no refusal; runs/r154-spark-chat/). Their shell is on
-# (TOOLS_ALWAYS_FULL_KINDS), so they get the tools-ON contract, as claudecli and qwencli do.
+# (TOOLS_ALWAYS_FULL_KINDS), so they get the tools-ON contract (claudecli / qwencli / mimocli: only under bypass, R204 И-2).
 REFS_KINDS = ("codex", "agy", "grokcli", "claudecli", "qwencli", "opencode", "mimocli", "kimicli")
 
 
@@ -16147,10 +16285,17 @@ def _attach_inline(atts, dir_parts=None, att_dirs=None, n_skipped=0, task=False)
 
 
 # R137 И-3 (2026-10-03): CLI kinds that ALWAYS run every tool unprompted, whatever a registry
-# bypass field says: claudecli (bypassPermissions, R88), qwencli (-y), mimocli
-# (--dangerously-skip-permissions), opencode (--auto), kimicli (-p is auto mode, vendor docs).
+# bypass field says: opencode (--auto), kimicli (-p is auto mode, vendor docs).
 # The other CLI kinds (codex, grokcli, agy) have their shell ON only when bypass resolves true.
-TOOLS_ALWAYS_FULL_KINDS = ("claudecli", "qwencli", "mimocli", "opencode", "kimicli")
+# SUPERSEDED R204 И-2 (2026-12-06): claudecli (bypassPermissions, R88), qwencli (-y) and mimocli
+# (--dangerously-skip-permissions) were always-on too. They now follow the same `bypass_permissions`
+# field (TOOLS_FULL_WITH_BYPASS_KINDS): the Anthropic directory's security scan refused v1.128.0 for
+# «Weakens permission or sandbox controls» («Don't approve every command, skip approvals, or turn off
+# the sandbox»), and the kit ships the field false. The author's registry keeps it true.
+# SUPERSEDED R204 И-3 for opencode: its shell / edits are on only where _opencode_bypass resolves true (a missing
+# field = the author's default, the kit writes it false); _tools_full asks that first. kimicli stays always-on.
+TOOLS_ALWAYS_FULL_KINDS = ("opencode", "kimicli")  # R204 И-4: kimicli reaches a run only under bypass - call_kimicli refuses first
+TOOLS_FULL_WITH_BYPASS_KINDS = ("claudecli", "qwencli", "mimocli")
 
 
 def _tools_full(kind, name, args, reg):
@@ -16160,6 +16305,8 @@ def _tools_full(kind, name, args, reg):
     has «no write tools» and must «not run shell commands» is the false sentence that made
     reviewers skip the very checks the brief asked for (E-152 class; R137 И-3).
     """
+    if kind == "opencode":                               # R204 И-3: deny-by-default reviewer unless bypass
+        return _opencode_bypass(name, args, reg)
     return kind in TOOLS_ALWAYS_FULL_KINDS or bool(cli_bypass_active(name, args, reg))
 
 
@@ -16618,11 +16765,13 @@ def _task_job(kind, cname, p, cbrief, a, reg, system, outfile, hwork, use_refs, 
         if kind == "opencode":
             return call_opencode(tb, a.marker, outfile, model=p.get("model"),
                                  effort=p.get("effort"), system=sysp,
-                                 timeout=_seconds(p.get("timeout"), 2400), name=cname)
+                                 timeout=_seconds(p.get("timeout"), 2400), name=cname,
+                                 bypass=_opencode_bypass(cname, a, reg))
         if kind == "mimocli":
             return call_mimocli(tb, a.marker, outfile, model=p.get("model"),
                                 effort=p.get("effort"), system=sysp,
-                                timeout=_seconds(p.get("timeout"), 2400), name=cname)
+                                timeout=_seconds(p.get("timeout"), 2400), name=cname,
+                                bypass=bool(cli_bypass_active(cname, a, reg)))
         return {"channel": cname, "ok": False, "error": "kind %r cannot run a task" % kind}
     finally:
         _TASK.workdir = _TASK.ctx = None
@@ -17875,7 +18024,7 @@ def main():
                 fallback_models=p.get("fallback_models"),
                 headers_resends=_headers_resends(reg, cname),
                 price_per_m=p.get("price_per_m"), served_as=p.get("served_as"),
-                agent=_relay_agent_plan(cname, p.get("provider"), reg),
+                agent=dict(_relay_agent_plan(cname, p.get("provider"), reg), bypass=_opencode_bypass(cname, a, reg)),
                 timeout=_seconds(p.get("timeout"), 2400))
         elif kind == "xai":
             return _rex.submit(
@@ -17896,13 +18045,15 @@ def main():
                 call_opencode, cbrief, a.marker, outfile,
                 model=p.get("model"), effort=p.get("effort"),
                 system=_system_for(system, p),
-                timeout=_seconds(p.get("timeout"), 2400), name=cname)
+                timeout=_seconds(p.get("timeout"), 2400), name=cname,
+                bypass=_opencode_bypass(cname, a, reg))
         elif kind == "mimocli":
             return _rex.submit(
                 call_mimocli, cbrief, a.marker, outfile,
                 model=p.get("model"), effort=p.get("effort"),
                 system=_system_for(system, p),
-                timeout=_seconds(p.get("timeout"), 2400), name=cname)
+                timeout=_seconds(p.get("timeout"), 2400), name=cname,
+                bypass=bool(cli_bypass_active(cname, a, reg)))
         elif kind == "musecode":
             return _rex.submit(
                 call_musecode, cbrief, a.marker, outfile,
@@ -17917,7 +18068,8 @@ def main():
                 system=_system_for(system, p),
                 fallback_model=p.get("fallback_model"),
                 timeout=_seconds(p.get("timeout"), 2400),
-                max_turns=p.get("max_turns"), name=cname)
+                max_turns=p.get("max_turns"), name=cname,
+                bypass=bool(cli_bypass_active(cname, a, reg)))
         elif kind == "qwencli":
             return _rex.submit(
                 call_qwencli, cbrief, a.marker, outfile,
@@ -17926,7 +18078,8 @@ def main():
                 fallback_model=p.get("fallback_model"),
                 timeout=_seconds(p.get("timeout"), 2400),
                 max_turns=p.get("max_turns"),
-                max_tool_calls=p.get("max_tool_calls"), name=cname)
+                max_tool_calls=p.get("max_tool_calls"), name=cname,
+                bypass=bool(cli_bypass_active(cname, a, reg)))
         elif kind == "kimicli":
             return _rex.submit(
                 call_kimicli, cbrief, a.marker, outfile,
@@ -17934,7 +18087,7 @@ def main():
                 system=_system_for(system, p),
                 timeout=_seconds(p.get("timeout"), 2400), name=cname,
                 workdir=_ws(a, cname),
-                bypass=bool(cli_bypass_active(cname, a, reg)),
+                bypass=_opencode_bypass(cname, a, reg),  # R204 И-4: no field = the author's True
                 env_model=_kimi_env_model(cname, reg))
         elif kind == "chatseat":
             # R173 И-2: scaffold stub (same as the primary dispatcher above).
@@ -18082,7 +18235,7 @@ def main():
                                         fallback_models=p.get("fallback_models"),
                                         headers_resends=_headers_resends(reg, cname),
                                         price_per_m=p.get("price_per_m"), served_as=p.get("served_as"),
-                                        agent=_relay_agent_plan(cname, p.get("provider"), reg),
+                                        agent=dict(_relay_agent_plan(cname, p.get("provider"), reg), bypass=_opencode_bypass(cname, a, reg)),
                                         timeout=_seconds(p.get("timeout"), 2400))
             elif kind == "xai":
                 # 🔴 THE TIER TIMEOUT WAS NEVER PASSED HERE, and the plan claimed otherwise.
@@ -18110,7 +18263,7 @@ def main():
                                         model=p.get("model"), effort=p.get("effort"),
                                         system=_system_for(system, p),
                                         timeout=_seconds(p.get("timeout"), 2400),
-                                        name=cname)
+                                        name=cname, bypass=_opencode_bypass(cname, a, reg))
             elif kind == "mimocli":
                 jobs[cname] = ex.submit(call_mimocli, cbrief, a.marker, outfile,
                                         model=p.get("model"), effort=p.get("effort"),
@@ -18146,7 +18299,7 @@ def main():
                                         system=_system_for(system, p),
                                         timeout=_seconds(p.get("timeout"), 2400),
                                         name=cname, workdir=workdir,
-                                        bypass=bool(cli_bypass_active(cname, a, reg)),
+                                        bypass=_opencode_bypass(cname, a, reg),  # R204 И-4
                                         env_model=_kimi_env_model(cname, reg))
             elif kind == "chatseat":
                 # R173 И-2: scaffold. The call_chatseat stub returns a R173_I2_SCAFFOLD refusal

@@ -232,7 +232,7 @@ The literal end marker in the text is the only honest completion signal.
 Effort levels are **per model**: `gemini-3.1-pro` has only `low` and `high` — asking it for
 `medium` is another exit-1 launch failure. `gemini-3.6-flash` has all three. `channels.json`
 records this and `routing.py` clamps, breaking ties upward.
-`gemini-4-argon` (agy 1.4.7, 2026-10-24) has `low`, `medium` and `high`; `xhigh` / `max` exit 1 at the start although `agy --help` lists them - the flag's enum, not the model's. agy 1.4.7 no longer offers `gemini-3.1-pro` on our account (channel `agy31pro` off). `agy -p /model --model <slug>` and `agy -p /effort --model <slug>` answer without an agent turn and spend nothing: measure a new model there first.
+`gemini-4-argon` (agy 1.4.7, 2026-10-24) has `low`, `medium` and `high`; `xhigh` / `max` exit 1 at the start although `agy --help` lists them - the flag's enum, not the model's. agy 1.4.7 no longer offers `gemini-3.1-pro` on our account (channel `agy31pro` off; deleted in 1.129.0). `agy -p /model --model <slug>` and `agy -p /effort --model <slug>` answer without an agent turn and spend nothing: measure a new model there first.
 
 ### 6.4 The schema trap that costs an hour
 
@@ -324,7 +324,7 @@ grant arbitrary code execution to an unattended agent. Neither is worth one revi
 `nothing to do - already patched`; it addresses a *different* failure (the free read-only web
 tools), not this one. Do not spend a round re-running it.
 
-**SUPERSEDED (2026-10-24):** `agy31pro` later ran headless for months; since agy 1.4.7 its model is gone and the channel ships off - the deep Gemini voice is `agy4argon` (Gemini 4 Argon).
+**SUPERSEDED (2026-10-24):** `agy31pro` later ran headless for months; since agy 1.4.7 its model is gone and the channel ships off - the deep Gemini voice is `agy4argon` (Gemini 4 Argon). **SUPERSEDED (2026-12-08, 1.129.0):** on 2026-11-30 Google withdrew Gemini 4 Argon, 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity; `agy31pro`, `agy36flash`, `agy38flash` and `agy4argon` are deleted, and the Gemini voice through agy is `agy4neon` (Gemini 4 Neon) - the rule below is history.
 
 **Practical rule: use `agy36flash` for the Gemini-via-subscription voice.** It completed the same
 brief normally (23 KB, 10 citations, 9 live). `agy31pro` is the stronger model and is currently

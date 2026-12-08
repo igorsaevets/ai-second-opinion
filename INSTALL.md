@@ -94,7 +94,7 @@ agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/pl
 The Antigravity App, the Antigravity IDE and the `agy` CLI read the same plugins folder
 (`~/.gemini/config/plugins/`), so one install serves all three. To update, run the same command again: it
 replaces the installed copy. `agy plugin validate <the same URL>` checks the folder without installing it. The
-plugin's Claude Code hooks (the session-start update notice, the duplicate-key guard) do not run in Antigravity;
+plugin's Claude Code hook (the duplicate-key guard; the plugin has no session-start hook since 1.129.0) does not run in Antigravity;
 `doctor.py` and every real round still say when a newer release exists.
 
 To RUN the skill from the interactive `agy` CLI, its shell must not be denied machine-wide. Older versions of this
@@ -674,7 +674,7 @@ Optional, since 1.125.0. Each key adds cheaper paid routes for the big models; `
 - **asale.ai:** sign up at [asale.ai](https://asale.ai), top up (USDT) and create a key; the harness calls `https://gw.asale.ai/v1`. Read [PRIVACY.md](PRIVACY.md#the-relays-wokeyai-and-asaleai-since-11250) first: on this market a seller serves your request and can see it.
 - Put each key in its variable the way you set `OPENROUTER_API_KEY` above, in your own terminal, never in a chat with an AI. `python doctor.py` reports each one as present / absent with its length, never the value.
 - **opencode 2.2.6 or newer** turns every relay voice into an agent with tools (files, shell, your opencode MCP servers); without it, or with an older one, the voice is a plain API call. The dry run (`python orchestrate.py --dry-run --panel standard ...`) prints a `[transport]` line per relay channel.
-- Without either key, Kimi K3, Qwen 3.8 Max and GLM 5.3 keep their OpenRouter copies as in 1.124.0 (Qwen 3.8 Max takes the Qwen Code CLI first where it is set up), and GPT-6.1 Sol, Gemini 4 Argon and Grok 4.6 keep only their CLI.
+- Without either key, Kimi K3, Qwen 3.8 Max and GLM 5.3 keep their OpenRouter copies as in 1.124.0 (Qwen 3.8 Max takes the Qwen Code CLI first where it is set up), and GPT-6.1 Sol and Grok 4.6 keep only their CLI (Gemini 4 Argon, gone from agy since 2026-11-30, then has no route).
 
 ### The premium batch panel — same keys, one more
 
@@ -893,7 +893,7 @@ The standard panel's Qwen 3.8 Max runs through the Qwen Code CLI (`qwen38maxcli`
 
 ### Antigravity CLI (Gemini)
 
-**Gemini 4 (since 1.126.0).** The standard panel's Gemini 4 is **Neon** (`agy4neon`, xhigh); **Argon** (`agy4argon`) and **Hydrogen** (`agy4hydrogen`) run only by name, and **Carbon** (`agy4carbon`) ships off. Neon and Argon need Google AI Pro or Ultra: Google listed neither for free accounts or Google AI Plus (read 2026-11-22); Carbon was not offered on our Google AI Pro account. Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon and Hydrogen share agy's «Gemini Models» limit with Gemini 3.8 Flash; Argon has its own week.
+**Gemini 4 (since 1.126.0; 1.129.0).** Since 1.129.0 **Neon** (`agy4neon`, xhigh) is the Gemini voice of both panels; **Hydrogen** (`agy4hydrogen`, xhigh) and **Carbon** (`agy4carbon`, high) run only by name. On 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and their agy channels are gone. Neon needs Google AI Pro or Ultra: Google listed it for neither free accounts nor Google AI Plus (read 2026-11-22); Carbon has been offered on Google AI Pro since 2026-11-23 (low, medium, high). Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon and Hydrogen share agy's «Gemini Models» limit (a 5-hour window and a week).
 
 ```
 agy --version

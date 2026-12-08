@@ -19,7 +19,7 @@ channels that established them. The live roster is `python routing.py`; it has c
 |---|---|---|---|---|
 | **spark** (`http`) | Muse Spark 1.1 | Messages API over HTTPS | 1–5 min | metered API key |
 | **codex** | OpenAI Codex CLI | local subprocess | **7–35 min** | your subscription's heaviest tier |
-| **agy** | Antigravity CLI (Gemini 3.8 Flash; Gemini 4 Argon on the standard panel) | local subprocess | ~1 min (Argon: 17.5 min on one release review) | your Google subscription |
+| **agy** | Antigravity CLI (Gemini 4 Neon on both panels since 1.129.0; Hydrogen and Carbon by name) | local subprocess | depends on the model (Gemini 3.8 Flash took ~1 min, Argon 17.5 min on one release review; both gone from agy since 2026-11-30) | your Google subscription |
 
 Threads, not asyncio: the CLI channels are blocking subprocesses, and on Windows asyncio
 subprocess support depends on the event-loop policy. Threads just work.
@@ -192,8 +192,8 @@ channel still works and is now the only way in**: `--only <name>`, or «вклю
 
 🔴 **A channel may declare `explicit_only`.** Then even naming its group is not enough — it runs
 only when something names *it*, because `enabled: false` alone was not a lock: `--only`
-overrides it by design, and `--only <group>` reached it through two different vendor words. Four
-channels ship that way: `agy31pro` (off since 1.115.0: its model is gone from agy), and since 1.113.0 the three Muse Wonder transports
+overrides it by design, and `--only <group>` reached it through two different vendor words. Three
+channels ship that way (a fourth, `agy31pro`, was deleted in 1.129.0: its model is gone from agy): since 1.113.0 the three Muse Wonder transports
 (`mcwonder10cont`, `wonder10`, `orwonder`). One narrow exception keeps a model reachable by its own
 name: a group whose channels are exactly one cascade (one voice, several transports — today
 `wonder`) names that model, so «вондер» / "only wonder" starts ONE of its `explicit_only` members,
@@ -292,6 +292,14 @@ file and `os.replace`. There is no lock: two rounds writing at the same moment c
 with one quota group, as in this registry, that is one extra start at worst; with two groups a
 stale write can also bring back a refusal another round had just cleared, and that group then
 skips until 00:00 UTC.
+
+### What 1.129.0 changed in a run
+
+- **No permission bypass by default (R204 И-2 / И-3 / И-4).** `package.py` writes `bypass_permissions: false` on every CLI channel of the published registry, the opencode channels and the relay agents run through opencode included. Without the opt-in: `claudecli` runs `--permission-mode dontAsk --allowedTools` WebSearch WebFetch Read Grep Glob `--disallowedTools` Bash PowerShell Edit Write NotebookEdit (`CLAUDECLI_REVIEW_TOOLS` / `CLAUDECLI_REVIEW_DENIED`); `qwencli` `--approval-mode plan`; `mimocli` without `--dangerously-skip-permissions`; `opencode` without `--auto`, on a private server whose per-run config is `OPENCODE_REVIEW_RULES` (deny `*`; allow read, glob, grep, webfetch, websearch, external_directory) - a v1 binary without that server mode refuses (`_opencode_review_guard`); `call_kimicli` refuses before any process starts. `--bypass-permissions <name>` / `--all-bypass` restore the vendor's bypass flag for one run, and the plan prints it first. The author's own registry has no field on the opencode / kimicli channels: `_opencode_bypass` reads a missing field as the author's `--auto` (true).
+- **No SessionStart hook in the plugin** (`hooks/hooks.json`: PostToolUse only). The end-of-round notice (`_release_notice` -> `update_check.pending_notice`) prints the two versions, one command and the release page's URL; `fetch_release_notes`, its two URLs and the `latest_notes*` stamp keys are gone.
+- **Gemini through agy (R206).** `agy31pro`, `agy36flash`, `agy38flash` and `agy4argon` are deleted (Google withdrew their models from Antigravity on 2026-11-30) and every group and cascade was swept; `agy4neon` is in the cheap panel (xhigh), `agy4carbon` is enabled + explicit_only (high: agy names low, medium and high as its rungs), `agy4hydrogen` explicit_only, `orgemini38flash` explicit_only. Words that named the deleted channels stop with a route error.
+- **MiMo Code** (`call_mimocli`): `MIMO_READ_ONCE` rides the brief, and a path-attached brief over 50K is warned about (`references/mimo-code.md`).
+- **Chat seats** get the project folder's name (`_project_folder_name` -> `_seat_argv(project=)`); the seats are not in the kit.
 
 ### What 1.128.0 changed in a run
 
@@ -649,7 +657,7 @@ marketplaces** — a stale plugin stayed stale across four sessions and `-p --ma
 | step | how |
 |---|---|
 | detect | `GET api.github.com/repos/igorsaevets/ai-second-opinion/tags` at most every 24 h (R136; was 168 h) (stamp outside the tree, ETag, 3 s timeout, backoff 1→16 h, kill switches `MODEL_ORCH_UPDATE_CHECK=0` / `NO_UPDATE_NOTIFIER` / `CI`); highest version tuple wins, never `/releases/latest` |
-| notify | at session start (the plugin's `SessionStart` hook, or the same entry `--install-hook` writes for other installs) and at the end of a real `orchestrate.py` round — never on `--dry-run`. The notice quotes the release notes (the release object by tag, else the CHANGELOG at the tag's commit) and names **one command** |
+| notify | at the end of a real `orchestrate.py` round — never on `--dry-run` — and, for a script install whose installer wrote the entry (`--install-hook`), at session start. The plugin ships no `SessionStart` hook since 1.129.0. The notice names the installed and the newer version, **one command** and the release page's URL; since 1.129.0 it embeds no text fetched at run time (until 1.128.0 it quoted the release notes) |
 | apply | `update_check.py --apply`: the archive at `github.com/igorsaevets/ai-second-opinion/archive/<commit>.zip`, pinned to the commit the tags API named; refused unless it has one top-level folder, the skill subtree, every required file, `VERSION` == tag, no path escaping the folder, no symlink; then the **incoming** release's `upgrade.py --from <extracted> --to <install>` (backup, settings carried, doctor). A plugin install runs `claude plugin marketplace update` + `claude plugin update` instead; a git checkout and the development tree are refused with the right command printed |
 
 No signature is checked — the trust is TLS to github.com plus the commit pin, the same as `git

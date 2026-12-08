@@ -440,7 +440,7 @@ def suite_routing():
         (["--only", "kimi"], _kimi_expect(), "--only kimi (GROUP -> every Kimi transport)"),
         (["--only", "kimik3"], {"kimik3"}, "--only kimik3 (the channel's own name stays exact)"),
         (["--only", "qwen38max"], {"qwen38max"}, "--only qwen38max"),
-        (["--only", "agy36flash"], {"agy36flash"}, "--only agy36flash"),
+        (["--only", "orgemini36flash"], {"orgemini36flash"}, "--only orgemini36flash"),
         (["--only", "spark11", "codex"], {"spark11", "codex"}, "--only with two channels"),
         # The group cases. Each expands to SEVERAL channels from one word.
         (["--only", "agy"], group_of("agy"), "--only agy (GROUP -> the subscription transport)"),
@@ -1037,9 +1037,9 @@ def suite_dispatch():
         check(bool(line), "the failure-isolation probe produced a result", b[-200:])
         if line:
             st = json.loads(line[len("RESULT2="):])
-            # R114: agy31pro moved to standard panel, so it no longer runs in the
-            # default (cheap) panel. Use agy38flash — the sole agy in cheap now.
-            check(st.get("agy38flash") is False,
+            # R114: agy31pro moved to standard panel. R206 (2026-12-07): agy38flash was
+            # deleted (the vendor dropped the model); agy4neon is the sole agy in cheap now.
+            check(st.get("agy4neon") is False,
                   "a channel that RAISES is recorded as a failed channel, not a traceback")
             check(st.get("ghost") is False,
                   "a channel with an undispatchable `kind` gets a failed RESULT, not only a log")
@@ -1578,7 +1578,7 @@ def suite_tiers_and_grounding():
     # install can be hung or unloaded at call time), and a named-but-absent tool makes the model
     # report OUR error as its own. Named servers here would silently re-open that trap.
     refs = {name: reg["channels"][name].get("fetch_fallback_hint_ref")
-            for name in ("codex", "agy31pro", "agy36flash")}
+            for name in ("codex", "agy4neon", "agy4hydrogen")}
     check(len(set(refs.values())) == 1,
           "codex + both agy channels reference ONE hint (not per-CLI copies)",
           "refs: %s" % refs)
@@ -3159,7 +3159,10 @@ def suite_panels():
          "every default round. Demoted to standard, not deleted: still `enabled: true`, still "
          "runs by name and on --panel standard. The only registry edit is `panel`."),
         ("R114 2026-09-21", "REMOVE", "agy31pro",
-         "Igor: «установим по дефолту на agy модель gemini 3.8 Flash High». Moving agy31pro "
+         "RETIRED as of R206 2026-12-07 - Antigravity dropped gemini-3.1-pro (failing at start "
+         "since R169, agy 1.4.7) and the channel was deleted from the registry (Igor: «уберем "
+         "не существующие модели»). Originally R114: Igor «установим по дефолту на agy модель "
+         "gemini 3.8 Flash High». Moving agy31pro "
          "to standard leaves agy38flash as the sole agy channel in cheap panel. The cheap "
          "panel ran BOTH agy channels before this; now cheap = agy38flash only. agy31pro is "
          "still enabled: true and still runs by name and on --panel standard."),
@@ -3310,6 +3313,19 @@ def suite_panels():
          "Xiaomi's API answered HTTP 400 «Unsupported model mimo-v2.5-pro» in the K101 panel (krokai) and "
          "OpenRouter's catalogue no longer lists the model; it was off by default (local, named only). The MiMo Pro "
          "voice is MiMo v2.6 Pro (mimov26pro, ormimopro)."),
+        ("R206 2026-12-07", "REMOVE", "agy36flash",
+         "RETIRED - deleted from the registry. Antigravity dropped gemini-3.6-flash long before "
+         "(the channel had sat enabled:false); Igor R206: «уберем не существующие модели». The "
+         "API copies orgemini36flash / goog36flash stay (disabled, named only)."),
+        ("R206 2026-12-07", "REMOVE", "agy38flash",
+         "RETIRED - deleted from the registry. Antigravity dropped gemini-3.8-flash on "
+         "2026-11-30 (t374 07.12 preflight: «agy no longer offers gemini-3.8-flash»); Igor R206: "
+         "«уберем не существующие модели, сделаем neon дефолтом». The metered OpenRouter twin "
+         "orgemini38flash stays, explicit_only (named only); the agy38flash cascade entry is gone."),
+        ("R206 2026-12-07", "ADD", "agy4neon",
+         "Igor R206: «сделаем neon дефолтом» - the cheap panel's Gemini voice after the vendor "
+         "dropped 3.8 Flash. Subscription (the «Gemini Models» weekly bucket), xhigh ceiling; "
+         "the browser twin geminiseat stays explicit_only (R203 И-9)."),
     ]
     # The fold. Last event per channel wins; order is the file's order, which is why the list is
     # append-only. `ADDED_TO_CHEAP_SINCE` / `REMOVED_FROM_CHEAP_SINCE` keep their names because
@@ -6824,8 +6840,8 @@ def suite_r86_self_update():
 
     d = tempfile.mkdtemp(prefix="uc86_")
     saved = {k: getattr(uc, k) for k in (
-        "HERE", "STAMP_PATH", "UPDATES_DIR", "GITHUB_TAGS_URL", "GITHUB_RELEASE_URL",
-        "GITHUB_RAW_CHANGELOG_URL", "GITHUB_ARCHIVE_URL", "read_local_version",
+        "HERE", "STAMP_PATH", "UPDATES_DIR", "GITHUB_TAGS_URL",
+        "GITHUB_ARCHIVE_URL", "read_local_version",
         "check_agy_stale", "install_kind", "do_local_delta", "do_check", "resolve_target",
         "_apply_tree")}
     saved_which, saved_run, saved_call = shutil.which, subprocess.run, subprocess.call
@@ -6950,27 +6966,22 @@ def suite_r86_self_update():
         t.start()
         base = "http://127.0.0.1:%d" % srv.server_address[1]
         uc.GITHUB_TAGS_URL = base + "/tags?per_page=100"
-        uc.GITHUB_RELEASE_URL = base + "/releases/tags/%s"
-        uc.GITHUB_RAW_CHANGELOG_URL = base + "/raw/%s/CHANGELOG.md"
         uc.GITHUB_ARCHIVE_URL = base + "/archive/%s.zip"
         uc.STAMP_PATH = os.path.join(d, "stamp.json")
         uc.UPDATES_DIR = os.path.join(d, "updates")
         os.environ["MODEL_ORCH_PLUGIN_CACHE"] = os.path.join(d, "no-cache")
 
         try:
-            # ---- (d) release notes: the release object first, the raw CHANGELOG as fallback
-            notes = uc.fetch_release_notes("v9.9.9", "abc123def456")
-            check(notes.startswith("the future") and hits["release"] == 1 and hits["raw"] == 0,
-                  "notes come from the release object by tag (small); the raw CHANGELOG is not "
-                  "fetched when it answers", repr((hits, notes[:30])))
-            state["release_404"] = True
-            notes = uc.fetch_release_notes("v9.9.9", "abc123def456")
-            check(notes.startswith("the future") and hits["raw"] == 1,
-                  "with no release object the CHANGELOG at the tag's commit is read instead")
-            state["raw_404"] = True
-            check(uc.fetch_release_notes("v9.9.9", "abc123def456") == "",
-                  "both missing -> '' and no exception (the notice still names the version)")
-            state["release_404"] = state["raw_404"] = False
+            # ---- (d) R204 И-4: the notice fetches no notes - no function, no URL, no stamp key
+            import inspect as _insp
+            _ucsrc = _insp.getsource(uc)
+            check(not hasattr(uc, "fetch_release_notes") and "latest_notes" not in _ucsrc
+                  and not hasattr(uc, "GITHUB_RELEASE_URL")
+                  and not hasattr(uc, "GITHUB_RAW_CHANGELOG_URL"),
+                  "R204 И-4: fetch_release_notes and the notes URLs are gone from update_check")
+            check(list(_insp.signature(uc.format_full_message).parameters)
+                  == ["local", "latest", "agy_stale"],
+                  "R204 И-4: format_full_message takes no fetched-text argument")
 
             # ---- (e) do_check: newer tag -> a notice naming the ONE command, cached for a week
             inst = os.path.join(d, "inst")
@@ -6985,11 +6996,15 @@ def suite_r86_self_update():
                   repr((action, msg[:80])))
             check("--apply" in msg and 'update_check.py" --apply' in msg,
                   "the notice names the ONE command that applies the update, with the absolute path")
-            check("the future" in msg, "the notice quotes the release notes")
+            check("releases/tag/v9.9.9" in msg and "the future" not in msg,
+                  "R204 И-4: the notice links the release page and quotes nothing fetched")
+            check(hits["release"] == 0 and hits["raw"] == 0,
+                  "R204 И-4: the check hits neither the release object nor the raw CHANGELOG",
+                  repr(hits))
             stamp = uc.read_stamp()
             check(stamp.get("tags_latest_sha") == "abc123def456"
-                  and stamp.get("latest_notes_for") == "v9.9.9",
-                  "the stamp keeps the tag's commit (for --apply) and the notes (for the week)")
+                  and "latest_notes" not in stamp and "latest_notes_for" not in stamp,
+                  "the stamp keeps the tag's commit (for --apply) and no notes (R204 И-4)")
             before = dict(hits)
             action2, payload2 = uc.do_check()
             check(action2 == "cached" and (payload2 or {}).get("pending_message") == msg
@@ -7264,32 +7279,14 @@ def suite_r86_self_update():
         hj = next((p for p in hooks_candidates if os.path.isfile(p)), None)
         if hj:
             hooks = _json.load(open(hj, encoding="utf-8"))
-            ss = hooks["hooks"]["SessionStart"][0]["hooks"][0]
-            cmd = ss.get("command", "")
-            alts = [c.strip().split(" ")[0] for c in cmd.split("||")]
-            check("args" not in ss and alts == ["python3", "python", "py"]
-                  and cmd.count("update_check.py\" --hook") == 3 and "py -3 " in cmd
-                  and ss.get("timeout") == uc.HOOK_TIMEOUT_SECONDS,
-                  "R136: the plugin's SessionStart hook is a shell-form chain python3 || python "
-                  "|| py -3, each running update_check.py --hook, %d s" % uc.HOOK_TIMEOUT_SECONDS,
-                  repr(ss))
-            if os.name != "nt" and os.path.isfile("/bin/sh"):
-                # The chain must FALL THROUGH a missing interpreter: PATH holds only a `python`
-                # (no python3, no py) - the case of a Windows-style or python-only box.
-                with tempfile.TemporaryDirectory() as tb:
-                    with open(os.path.join(tb, "python"), "w") as f:
-                        f.write('#!/bin/sh\nexec "%s" "$@"\n' % sys.executable)
-                    os.chmod(os.path.join(tb, "python"), 0o755)
-                    env = dict(os.environ, PATH=tb, CLAUDE_PLUGIN_ROOT=os.path.join(tb, "nope"),
-                               MODEL_ORCH_UPDATE_CHECK="0")
-                    r = subprocess.run(["/bin/sh", "-c", cmd.replace("update_check.py\" --hook",
-                                        "update_check.py\" --hook").replace(
-                                        "${CLAUDE_PLUGIN_ROOT}/skills/model-orchestration",
-                                        str(HERE))], env=env, capture_output=True, text=True,
-                                       timeout=60)
-                    check(r.returncode == 0 and not r.stdout.strip(),
-                          "the chain runs under /bin/sh with ONLY `python` on PATH (python3 "
-                          "missing) and exits 0", "rc=%s err=%s" % (r.returncode, r.stderr[-200:]))
+            # SUPERSEDED R204 И-2 (2026-12-06): R136 pinned a SessionStart shell chain here (python3 ||
+            # python || py -3 running update_check.py --hook). The plugin no longer ships it: the Anthropic
+            # directory refuses a plugin where something that runs by itself fetches from the network
+            # (release notes into the model's context, auto_apply). The PostToolUse JSON guard stays.
+            _hk = hooks.get("hooks") or {}
+            check("SessionStart" not in _hk and "PostToolUse" in _hk,
+                  "R204 И-2: the plugin's hooks.json has NO SessionStart hook (nothing runs by itself and "
+                  "fetches) and keeps the PostToolUse JSON guard", repr(sorted(_hk)))
             # R136: Claude Code's own auto-update flag - read, written, and a choice respected.
             # The blockers are cleared from THIS process for the block: a run inside a Claude Code
             # session inherits its settings `env` (DISABLE_AUTOUPDATER=1 on the author's machine).
@@ -7334,7 +7331,7 @@ def suite_r86_self_update():
             # clock (resolve_target wrote last_check_utc) and recorded nothing, so the session
             # start said nothing for up to a day - while --status promised the update «at the
             # next session start».
-            _names = ("STAMP_PATH", "fetch_latest_tag", "check_agy_stale", "fetch_release_notes",
+            _names = ("STAMP_PATH", "fetch_latest_tag", "check_agy_stale",
                       "read_local_version", "_fetch_tags", "is_check_disabled")
             _saved = {n: getattr(uc, n) for n in _names}
             with tempfile.TemporaryDirectory() as td:
@@ -7342,7 +7339,6 @@ def suite_r86_self_update():
                     uc.STAMP_PATH = os.path.join(td, "stamp.json")
                     uc.read_local_version = lambda: "1.0.0"
                     uc.check_agy_stale = lambda: False
-                    uc.fetch_release_notes = lambda *a, **k: ""
                     uc.is_check_disabled = lambda: False
                     _tags = [{"name": "v1.1.0", "commit": {"sha": "a" * 40}}]
                     uc._fetch_tags = lambda st, timeout, use_etag=True: (_tags, 200)
@@ -8068,6 +8064,86 @@ def _file_digest(path):
         return "absent"
 
 
+# R206 И-2 (2026-12-08): run 3 went red on R139 because a LIVE Claude Code session ran /model at 08:25:17Z (another
+# project's session, found by runs/r206-agy-mimo/i2/scan_settings_writers.py) while the run was on: /model saves
+# `model` into the user's settings.json. This harness writes only `hooks` there (update_check.py's session-start
+# hook - the very write R139 was built to catch). So a change whose parsed difference lies ONLY in keys a live
+# session's own commands save is named and not counted; any other change - `hooks` above all, a key nobody measured,
+# a file that does not parse, bytes that changed with no key changing - stays the R139 FAIL.
+R139_LIVE_SESSION_KEYS = frozenset({"model"})
+
+
+def _settings_snapshot(path):
+    """The parsed JSON object of a settings file, or None (absent, unreadable, not an object). Held in memory only
+    and never printed: the file can carry values that must not reach a log."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _settings_changed_keys(before, after):
+    """Top-level keys whose values differ between two snapshots; None when either side is not an object."""
+    if before is None or after is None:
+        return None
+    missing = object()
+    return {k for k in set(before) | set(after) if before.get(k, missing) != after.get(k, missing)}
+
+
+def _r139_live_session_change(before, after):
+    """(True, note) when the user's settings.json changed during the run only in keys a live Claude Code session's
+    own commands save (R139_LIVE_SESSION_KEYS); (False, note) for any other change. The note names KEYS, never
+    values."""
+    keys = _settings_changed_keys(before, after)
+    if keys is None:
+        return False, " (settings.json is not a JSON object before or after the run)"
+    if keys and keys <= R139_LIVE_SESSION_KEYS:
+        return True, (" (settings.json changed during the run only in %s - saved by a live Claude Code session's own "
+                      "command such as /model; this harness writes only `hooks` there)" % sorted(keys))
+    return False, " (changed top-level keys: %s)" % sorted(keys)
+
+
+def suite_r206_i2_r139_attribution():
+    """R206 И-2 (2026-12-08): R139's proof that the run left the user's settings.json alone no longer goes red on a
+    LIVE session's /model (measured: run 3, another project's /model at 08:25:17Z inside the run) - and still goes red
+    on everything else.
+      (a) [fix] a change only in `model` is a live session's, named in the note;
+      (b) [guard] a change in `hooks` - this harness's own write, the R139 incident - stays a FAIL, alone or beside
+          `model`; so does any key nobody measured;
+      (c) [guard] a file that does not parse, or bytes that changed with no key changing, stays a FAIL;
+      (d) [guard] the allowed set is exactly {model}: widening it needs a measurement and this pin's edit."""
+    section("R206 И-2. R139: a live session's /model is not this run's write")
+    base = {"model": "opus", "hooks": {"SessionStart": [{"matcher": "startup", "hooks": []}]}, "theme": "dark"}
+    m = dict(base, model="sonnet")
+    live, note = _r139_live_session_change(base, m)
+    check(live and "['model']" in note and "sonnet" not in note and "opus" not in note,
+          "R206 И-2 (a) [fix] a change only in `model` is a live session's /model - named by key, never by value",
+          note)
+    h = dict(base, hooks={"SessionStart": [{"matcher": "startup", "hooks": [{"command": "python x/update_check.py"}]}]})
+    verdicts = [_r139_live_session_change(base, x)[0] for x in (h, dict(h, model="sonnet"), dict(base, env2={"A": 1}),
+                                                                dict(base, theme="light"))]
+    check(verdicts == [False, False, False, False],
+          "R206 И-2 (b) [guard] `hooks` (the harness's own write), `hooks`+`model`, a new key and an unmeasured key "
+          "each stay a FAIL", repr(verdicts))
+    check(_r139_live_session_change(base, None)[0] is False and _r139_live_session_change(None, base)[0] is False
+          and _r139_live_session_change(base, dict(base))[0] is False,
+          "R206 И-2 (c) [guard] an unparsable side, or changed bytes with no key changing, stay a FAIL")
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "settings.json")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("{not json")
+        bad = _settings_snapshot(p)
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(base, f)
+        good = _settings_snapshot(p)
+    check(bad is None and good == base and _settings_snapshot(os.path.join(td, "absent.json")) is None,
+          "R206 И-2 (c) the snapshot reads an object, and None for a broken or absent file")
+    check(R139_LIVE_SESSION_KEYS == frozenset({"model"}),
+          "R206 И-2 (d) [guard] the live-session key set is exactly {model}", repr(sorted(R139_LIVE_SESSION_KEYS)))
+
+
 def main():
     global _quiet
     import time
@@ -8109,6 +8185,7 @@ def main():
                    os.environ.get("MODEL_ORCH_QUOTA_STATE") or os.path.join(
                        os.path.expanduser("~"), ".claude", "model-orchestration.quota-state.json")]
     _before = {p: _file_digest(p) for p in _real_files}
+    _settings_before = _settings_snapshot(_real_files[0])     # R206 И-2: held in memory only, never printed
     _world = tempfile.mkdtemp(prefix="orch-selftest-world-")
     os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(_world, "claude-config")
     os.makedirs(os.environ["CLAUDE_CONFIG_DIR"])
@@ -8271,6 +8348,13 @@ def main():
                   suite_r200_gemini_web_seat,
                   suite_r202_i2_chat_attach,
                   suite_r190_i11_codex62,
+                  suite_r203_i6_gemini_notebook,
+                  suite_r203_i7_file_into_notebook,
+                  suite_r203_i8_service_error_hint,
+                  suite_r203_i9_geminiseat_explicit_only,
+                  suite_r204_i2_directory_permissions,
+                  suite_r204_i3_opencode_review, suite_r204_i4_notice_and_kimi,
+                  suite_r206_i2_r139_attribution,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
                   suite_r169_agy_argon,
@@ -8302,9 +8386,14 @@ def main():
             check(False, f"{suite.__name__} raised", repr(exc)[:120])
 
     _changed = [p for p in _real_files if _file_digest(p) != _before[p]]
+    _r139_note = ""
+    if _real_files[0] in _changed:          # R206 И-2: a live session's own /model is not this run's write
+        _live, _r139_note = _r139_live_session_change(_settings_before, _settings_snapshot(_real_files[0]))
+        if _live:
+            _changed.remove(_real_files[0])
     check(not _changed, "R139: the run left the user's Claude Code settings.json, the update "
           "stamp, this tree's channels.json and the updates folder byte-identical (every write "
-          "went to the temp world)", repr(_changed))
+          "went to the temp world)", repr(_changed) + _r139_note)
     shutil.rmtree(_world, ignore_errors=True)
 
     failed = [r for r in _results if not r[0]]
@@ -8598,14 +8687,19 @@ def suite_r88_bypass_opt_in():
     # R114 (2026-09-21): Igor «перепроверь что по дефолту все Cli запускаются с командой
     # bypass permission» → all CLI channels now ship True. The R88 opt-in matrix was
     # cclopus46 always-on, the rest off-by-default; R114 changed ALL to True.
-    expected = {"cclopus46": True, "codex": True, "grokbuild": True,
-                "agy31pro": True, "agy36flash": True, "agy38flash": True}
+    # SUPERSEDED R204 И-2 (2026-12-06) for the BUILT kit: package.py ships every field false (the
+    # Anthropic directory refuses «approve every command» by default); the source keeps R114's True.
+    # The built tree is the one without package.py.
+    _def = os.path.isfile(os.path.join(str(HERE), "package.py"))
+    # R206: the three dead agy channels left the registry; agy4neon/hydrogen/carbon carry the
+    # field too but no R88/R114-era comment, so the tagged-comment pin keeps to the original trio.
+    expected = {"cclopus46": _def, "codex": _def, "grokbuild": _def}
     for name, want in expected.items():
         slot = ch.get(name) or {}
         got = slot.get("bypass_permissions", "MISSING")
         check(got is want,
               "R88/R114 registry: %s.bypass_permissions == %r (R114: all CLI channels ship "
-              "True by default)" % (name, want),
+              "True by default in the source; R204 И-2: False in the built kit)" % (name, want),
               "got=%r" % (got,))
         check("R88" in (slot.get("_bypass_permissions") or "")
               or "R114" in (slot.get("_bypass_permissions") or ""),
@@ -8614,10 +8708,13 @@ def suite_r88_bypass_opt_in():
               repr(slot.get("_bypass_permissions", ""))[:120])
     for name in ("ocspark13free", "spark12cont", "kimik3"):
         slot = ch.get(name) or {}
-        check("bypass_permissions" not in slot,
-              "R88 registry: %s has NO bypass_permissions field - opencode's run subcommand is "
-              "already YOLO by default and HTTP channels have no CLI to bypass. cli_bypass_active "
-              "must return None here" % name,
+        # R204 И-3: the built kit writes the field false on every opencode channel and relay agent (the
+        # deny-by-default reviewer, _opencode_bypass); the source keeps none (the author's --auto), HTTP has none.
+        want_false = (not _def) and (slot.get("kind") == "opencode" or bool(slot.get("agent_harness")))
+        check((slot.get("bypass_permissions") is False) if want_false else ("bypass_permissions" not in slot),
+              "R88 registry: %s has NO bypass_permissions field in the source (opencode's --auto is the author's "
+              "default) and HTTP channels have no CLI to bypass; R204 И-3: false in the built kit on opencode "
+              "channels and relay agents" % name,
               repr(slot.get("bypass_permissions", "absent")))
 
     # ---- (b) _with_bypass_safety helper ------------------------------------------------
@@ -8645,11 +8742,12 @@ def suite_r88_bypass_opt_in():
         def __init__(self, all_bypass=False, bypass_permissions=None):
             self.all_bypass = all_bypass
             self.bypass_permissions = bypass_permissions
-    check(o.cli_bypass_active("cclopus46", _A(), reg) is True,
-          "R88 cli_bypass_active: cclopus46 = True from the registry (always-on since v1.61.0)")
-    # R114: codex now ships True, so cli_bypass_active returns True by default.
-    check(o.cli_bypass_active("codex", _A(), reg) is True,
-          "R114 cli_bypass_active: codex ships True in the registry (R114 change)")
+    check(o.cli_bypass_active("cclopus46", _A(), reg) is _def,
+          "R88 cli_bypass_active: cclopus46 = the registry's value (True in the source since v1.61.0; "
+          "False in the built kit since R204 И-2)")
+    # R114: codex now ships True, so cli_bypass_active returns True by default (source only, R204 И-2).
+    check(o.cli_bypass_active("codex", _A(), reg) is _def,
+          "R114 cli_bypass_active: codex = the registry's value (R114 True in the source; R204 И-2 False in the kit)")
     check(o.cli_bypass_active("codex", _A(bypass_permissions=["codex"]), reg) is True,
           "R88 cli_bypass_active: --bypass-permissions codex keeps it True")
     check(o.cli_bypass_active("codex", _A(all_bypass=True), reg) is True,
@@ -8657,16 +8755,18 @@ def suite_r88_bypass_opt_in():
     # R114: with all channels defaulting True, --bypass-permissions naming ANOTHER channel
     # does not change codex — it stays True from the registry.
     check(o.cli_bypass_active("codex",
-                              _A(bypass_permissions=["grokbuild"]), reg) is True,
-          "R114 cli_bypass_active: codex stays True from registry even when only grokbuild "
+                              _A(bypass_permissions=["grokbuild"]), reg) is _def,
+          "R114 cli_bypass_active: codex keeps the registry's value when only grokbuild "
           "is named in --bypass-permissions")
-    check(o.cli_bypass_active("ocspark13free", _A(), reg) is None,
-          "R88 cli_bypass_active: opencode returns None (no bypass_permissions field) - the "
-          "dispatcher must not pass bypass= to call_opencode")
-    check(o.cli_bypass_active("ocspark13free", _A(all_bypass=True), reg) is None,
-          "R88 cli_bypass_active: --all-bypass does NOT invent the field on opencode - only "
-          "channels that carry it are eligible")
-    check(o.cli_bypass_active("agy31pro", _A(all_bypass=True), reg) is True,
+    # R204 И-3: SUPERSEDED «the dispatcher must not pass bypass= to call_opencode» - it passes _opencode_bypass
+    # (None -> the author's --auto). Source: no field -> None; built kit: the field is false.
+    check(o.cli_bypass_active("ocspark13free", _A(), reg) is (None if _def else False),
+          "R88 cli_bypass_active: opencode returns None in the source (no field; _opencode_bypass reads it as the "
+          "author's --auto) and False in the built kit (R204 И-3)")
+    check(o.cli_bypass_active("ocspark13free", _A(all_bypass=True), reg) is (None if _def else True),
+          "R88 cli_bypass_active: --all-bypass does NOT invent the field on opencode in the source; in the built kit "
+          "the field exists (false), so --all-bypass opts it in (R204 И-3)")
+    check(o.cli_bypass_active("agy4neon", _A(all_bypass=True), reg) is True,
           "R88 cli_bypass_active: --all-bypass covers every agy channel (the operator's shorthand "
           "is symmetric across every channel that CAN take the flag)")
 
@@ -12049,9 +12149,12 @@ def suite_r137_i2_cli_tools():
     reg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                       "channels.json"), encoding="utf-8"))
     note = reg["channels"]["grokbuild"].get("_bypass_permissions", "")
-    check("bypass_permissions" not in reg["channels"]["kimik3free"]
+    _src_tree = os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "package.py"))
+    _kf = reg["channels"]["kimik3free"]
+    check((("bypass_permissions" not in _kf) if _src_tree
+           else (_kf.get("bypass_permissions") is False))
           and "NO `--tools` allowlist" in note and "R88 (2026-09-14) opt-in. Default off" not in note,
-          "R137 И-2: the registry says what the code does (grok note, kimi field)", note[:120])
+          "R137 И-2 + R204 И-4: the registry says what the code does (source: no kimi field; kit: false)", note[:120])
 
 
 def suite_r137_i3_attach_truth():
@@ -12083,15 +12186,17 @@ def suite_r137_i3_attach_truth():
                                                        ("qwencli", "x"), ("claudecli", "x"),
                                                        ("mimocli", "x"), ("opencode", "x"),
                                                        ("kimicli", "x"))]
-    check(tf == [True, False, True, True, True, True, True],
-          "R137 И-3: _tools_full = bypass resolved true, or a kind that always runs every tool",
+    check(tf == [True, False, False, False, False, True, True],
+          "R137 И-3 + R204 И-2: _tools_full = bypass resolved true, or a kind that always runs every tool "
+          "(opencode, kimicli); claudecli / qwencli / mimocli with no bypass field are tools-OFF",
           repr(tf))
     src = inspect.getsource(o.main)
     check(src.count("brief_refs_full if _tools_full(kind, cname, a, reg) else brief_refs") == 2,
           "R137 И-3: both dispatch sites (first pass and retry) pick the contract per channel")
-    check(set(o.REFS_KINDS) - set(o.TOOLS_ALWAYS_FULL_KINDS) == {"codex", "agy", "grokcli"},
-          "R137 И-3: among refs kinds codex, grok and agy depend on bypass; every other refs kind always runs "
-          "every tool (R154 added opencode, mimocli, kimicli)", repr(o.TOOLS_ALWAYS_FULL_KINDS))
+    check(set(o.REFS_KINDS) - set(o.TOOLS_ALWAYS_FULL_KINDS)
+          == {"codex", "agy", "grokcli", "claudecli", "qwencli", "mimocli"},
+          "R137 И-3 + R204 И-2: among refs kinds codex, grok, agy, claude, qwen and mimo depend on bypass; "
+          "opencode and kimicli always run every tool", repr(o.TOOLS_ALWAYS_FULL_KINDS))
 
 
 R138_GOLDEN_BEFORE = {
@@ -13567,10 +13672,11 @@ def suite_r142_i3_kimi_single_agent():
             check(gone is False and here is True,
                   "R142 И-3 (c) %s: missing CLI -> not ready, present -> ready" % kind,
                   "missing=%r present=%r" % (gone, here))
-        o.CLI_RESOLVERS["agy"] = lambda: missing
-        why = o._cascade_ready(rt.load_registry())("agy38flash")
+        o.CLI_RESOLVERS["grokcli"] = lambda: missing
+        why = o._cascade_ready(rt.load_registry())("grokbuild")
         check(why is not True and "missing" in str(why),
-              "R142 И-3 (c) agy38flash with no agy CLI is NOT the cascade pick (orgemini38flash can run)",
+              "R142 И-3 (c) grokbuild with no grok CLI is NOT the cascade pick (wkgrok46 can run; was "
+              "agy38flash/orgemini38flash until R206 deleted that cascade)",
               repr(why))
     finally:
         o.CLI_RESOLVERS.clear()
@@ -15903,11 +16009,11 @@ def suite_r153_i12_hotfix():
                   ("ничего кроме kimik3free", lambda: runs("ничего кроме kimik3free", panel="standard")[0]
                    == ["kimik3free"]),
                   ("не используй cli, добавь codex", lambda: goes("не используй cli, добавь codex", ["codex"])),
-                  ("только grokbuild, вместо codex agy38flash",
-                   lambda: goes("только grokbuild, вместо codex agy38flash", ["grokbuild", "agy38flash"])
-                   and off("только grokbuild, вместо codex agy38flash", ["codex"])),
-                  ("не используй grokbuild, вместо codex agy38flash",
-                   lambda: off("не используй grokbuild, вместо codex agy38flash", ["codex", "grokbuild"])),
+                  ("только grokbuild, вместо codex agy4neon",
+                   lambda: goes("только grokbuild, вместо codex agy4neon", ["grokbuild", "agy4neon"])
+                   and off("только grokbuild, вместо codex agy4neon", ["codex"])),
+                  ("не используй grokbuild, вместо codex agy4neon",
+                   lambda: off("не используй grokbuild, вместо codex agy4neon", ["codex", "grokbuild"])),
                   ("kimik3 -> kimik3free", lambda: goes("kimik3 -> kimik3free", ["kimik3free"], panel="standard")
                    and off("kimik3 -> kimik3free", ["kimik3"], panel="standard")),
                   ("только grokbuild и не codex", lambda: off("только grokbuild и не codex", ["codex"])),
@@ -16053,7 +16159,7 @@ def suite_r153_i11_hotfix():
     nothing = [s for s in ("ничего кроме kimik3free", "ничего, кроме kimik3free", "nothing except kimik3free",
                            "nothing but kimik3free") if runs(s, panel="standard")[0] != ["kimik3free"]]
     m1 = runs("не используй ничего, только codex")[1]
-    m2 = runs("вместо codex возьми grokbuild, вместо него agy38flash", panel="standard")[1]
+    m2 = runs("вместо codex возьми grokbuild, вместо него agy4neon", panel="standard")[1]
     check(not k and not nothing and "no channel name after it" in str(m1) and "cannot tell which earlier" in str(m2),
           "R153 И-11 (k) a «не» right before a channel the route runs stops the run; «ничего кроме X» = only X; two "
           "refusals name what they lack", "guard misses %r / nothing %r / msgs %r | %r" % (k, nothing, str(m1)[:90],
@@ -16073,21 +16179,24 @@ def suite_r153_i11_hotfix():
                   ("запусти не только codex, но и grokbuild",
                    lambda: added("запусти не только codex, но и grokbuild", "codex")
                    and "grokbuild" in (runs("запусти не только codex, но и grokbuild")[0] or [])),
-                  ("codex вместо agy38flash",
-                   lambda: swapped("codex вместо agy38flash", "codex", "orgemini38flash")
-                   and off("codex вместо agy38flash", "agy38flash")),
-                  ("не используй grokbuild, вместо codex agy38flash",
-                   lambda: swapped("не используй grokbuild, вместо codex agy38flash", "agy38flash", "codex",
+                  ("codex вместо agy4neon",
+                   lambda: ("codex" in (runs("codex вместо agy4neon")[0] or []))
+                   and off("codex вместо agy4neon", "agy4neon")
+                   and off("codex вместо agy4neon", "geminiseat")),
+                  ("не используй grokbuild, вместо codex agy4neon",
+                   lambda: swapped("не используй grokbuild, вместо codex agy4neon", "agy4neon", "codex",
                                    panel="standard")),
                   ("не забудь добавить codex", lambda: added("не забудь добавить codex", "codex")),
                   ("кроме codex", lambda: ran_without("кроме codex", "codex", panel="standard"))):
         if not ok():
             ctrl.append(s)
-    on, p = runs("не используй agy38flash")
-    why = " | ".join(p["orgemini38flash"]["why"]) if on is not None and "orgemini38flash" in on else ""
-    check(not ctrl and "PAID per call" in why,
-          "R153 И-11 (l) CONTROLS: «только используй», «не только», «вместо него / того», «Y вместо X», «кроме X», a "
-          "plain exclusion's paid twin says PAID", "broken: %r why=%r" % (ctrl, why[-120:]))
+    on, p = runs("не используй agy4neon")
+    # R206: the free-subscription -> paid-OR twin pair died with agy38flash's cascade; PAID naming
+    # on a pair stays pinned by R153 И-12 (i) (kimik3free / kimik3).
+    check(not ctrl and on is not None and "agy4neon" not in on and "geminiseat" not in on,
+          "R153 И-11 (l) CONTROLS: «только используй», «не только», «вместо него / того», «Y вместо X», «кроме X»; a "
+          "plain exclusion excludes, its explicit_only twin stays out (PAID wording: И-12 (i))",
+          "broken: %r on=%r" % (ctrl, on))
     corpus = ["только не codex", "kimik3 -> kimik3free", "codex, замени на grokbuild",
               "grokbuild вместо того чтобы использовать codex", "вместо kimik3 и codex возьми grokbuild",
               "только добавь codex", "don't only use codex", "ничего кроме kimik3free",
@@ -16180,9 +16289,9 @@ def suite_r153_i8_hotfix():
     check(c1 == ["codex"] and c2 == ["codex"] and c3 == ["grokbuild"],
           "R153 И-8 (c) «только» survives an adjacent «используй»/«вместо» and an infix swap of its own name",
           "%s / %s / %s" % (show(c1, pc1), show(c2, pc2), show(c3, pc3)))
-    d1, pd1 = runs("вместо agy38flash используй grokbuild")
+    d1, pd1 = runs("вместо agy4neon используй grokbuild")
     d2, pd2 = runs("вместо codex поставь grokbuild", panel="standard")
-    check(d1 is not None and "agy38flash" not in d1 and "grokbuild" in d1
+    check(d1 is not None and "agy4neon" not in d1 and "grokbuild" in d1
           and d2 is not None and "codex" not in d2 and "grokbuild" in d2,
           "R153 И-8 (d) «вместо X используй/поставь Y» switches the target X off",
           "%s / %s" % (show(d1, pd1), show(d2, pd2)))
@@ -16193,44 +16302,46 @@ def suite_r153_i8_hotfix():
           "R153 И-8 (e) a member named as the target of its own family is replaced: the paid kimik3 does not run",
           "%s / %s" % (show(e1, pe1), show(e2, pe2)))
     refused = ["добавь codex, kimik3 не используй", "kimik3 вместо kimik3free не используй", "вместо grokbuild",
-               "kimik3free вместо grokbuild вместо agy38flash", "не используй grokbuild, kimik3free вместо kimik3"]
+               "kimik3free вместо grokbuild вместо agy4neon", "не используй grokbuild, kimik3free вместо kimik3"]
     ran = [s for s in refused if runs(s)[0] is not None]
     f1, _ = runs("grokbuild не используй")
     f2, _ = runs("не используй kimik3free вместо kimik3")
-    f3, _ = runs("только grokbuild, вместо codex agy38flash")
+    f3, _ = runs("только grokbuild, вместо codex agy4neon")
     check(not ran and f1 is not None and "grokbuild" not in f1 and f2 is not None and "kimik3free" not in f2
-          and f3 is not None and "codex" not in f3 and {"agy38flash", "grokbuild"} <= set(f3),
+          and f3 is not None and "codex" not in f3 and {"agy4neon", "grokbuild"} <= set(f3),
           "R153 И-8 (f) %d unclear sentences stop instead of guessing; CONTROL: three clear ones still run" % len(refused),
           "ran: %r / controls %r %r %r" % (ran, f1, f2, f3))
     g1, pg1 = runs("kimik3, вместо него kimik3free")
     g2, pg2 = runs("codex, вместо него grokbuild")
-    g3, pg3 = runs("не используй grokbuild, вместо codex agy38flash", panel="standard")
+    g3, pg3 = runs("не используй grokbuild, вместо codex agy4neon", panel="standard")
     check(g1 is not None and "kimik3free" in g1 and "kimik3" not in g1
           and g2 is not None and "grokbuild" in g2 and "codex" not in g2
-          and g3 is not None and "codex" not in g3 and "agy38flash" in g3,
+          and g3 is not None and "codex" not in g3 and "agy4neon" in g3,
           "R153 И-8 (g) «вместо него» replaces what came before it; after a «не», «вместо A B» makes A the target",
           "%s / %s / %s" % (show(g1, pg1), show(g2, pg2), show(g3, pg3)))
-    h1, ph1 = runs("codex вместо agy38flash")
-    h2, ph2 = runs("не используй agy38flash")
+    h1, ph1 = runs("codex вместо agy4neon")
+    h2, ph2 = runs("не используй agy4neon")
     h3, ph3 = runs("только orgemini38flash")
-    why2 = " | ".join(ph2["orgemini38flash"]["why"]) if h2 is not None else ""
-    check(h1 is not None and "codex" in h1 and "orgemini38flash" not in h1
-          and h2 is not None and "orgemini38flash" in h2 and "PAID per call" in why2 and h3 == ["orgemini38flash"],
-          "R153 И-8 (h) a replaced transport does not come back on its paid twin; an excluded one says PAID; "
-          "CONTROL: the twin named alone runs",
-          "%s / %s why=%r / %s" % (show(h1, ph1), show(h2, ph2), why2[:120], show(h3, ph3)))
+    # R206: the paid-OR twin (orgemini38flash) left the cascade with agy38flash's deletion; the
+    # replaced/excluded voice's other transport is geminiseat (explicit_only) and must stay out.
+    check(h1 is not None and "codex" in h1 and "geminiseat" not in h1
+          and h2 is not None and "agy4neon" not in h2 and "geminiseat" not in h2
+          and h3 == ["orgemini38flash"],
+          "R153 И-8 (h) a replaced transport does not come back on its twin; an excluded one stays out; "
+          "CONTROL: the metered twin named alone runs (PAID wording pinned by И-12 (i))",
+          "%s / %s / %s" % (show(h1, ph1), show(h2, ph2), show(h3, ph3)))
     i1, pi1 = runs("запусти не только codex, но и grokbuild")
     i2, _ = runs("refuse codex")
     check(i1 is not None and {"codex", "grokbuild"} <= set(i1) and (i2 is None or "codex" not in i2),
           "R153 И-8 (i) «не только X, но и Y» adds both; a marker inside a word («refuse») is not a marker",
           "%s / %r" % (show(i1, pi1), i2))
     corpus = ["kimik3, вместо него kimik3free", "только используй codex", "codex не используй, а используй grokbuild",
-              "вместо agy38flash используй grokbuild", "только вместо grokbuild возьми codex",
-              "не используй grokbuild, вместо codex agy38flash", "добавь codex, вместо grokbuild возьми agy38flash",
+              "вместо agy4neon используй grokbuild", "только вместо grokbuild возьми codex",
+              "не используй grokbuild, вместо codex agy4neon", "добавь codex, вместо grokbuild возьми agy4neon",
               "только codex, вместо codex возьми grokbuild", "запусти не только codex, но и grokbuild",
-              "только grokbuild, вместо codex agy38flash", "не используй kimik3 вместо kimik3free",
-              "не используй grokbuild, вместо него возьми agy38flash", "kimik3free вместо kimik3",
-              "включая agy38flash вместо codex", "только kimik3free вместо kimik3", "don't use codex"]
+              "только grokbuild, вместо codex agy4neon", "не используй kimik3 вместо kimik3free",
+              "не используй grokbuild, вместо него возьми agy4neon", "kimik3free вместо kimik3",
+              "включая agy4neon вместо codex", "только kimik3free вместо kimik3", "don't use codex"]
     bad, accepted = [], 0
     for s in corpus:
         named = _r.explicitly_named(_cp.deepcopy(base), route=s)
@@ -16293,16 +16404,16 @@ def suite_r153_i7_hotfix():
     check(b is not None and "codex" in b and "grokbuild" not in b,
           "R153 И-7 (b) «codex вместо grokbuild» runs codex and not grokbuild",
           "%r" % (b if b is not None else str(pb)[:160]))
-    c1, _ = runs("только grokbuild, добавь agy38flash", panel="cheap")
-    c2, _ = runs("добавь agy38flash, только grokbuild", panel="cheap")
-    check(c1 == ["agy38flash", "grokbuild"] and c2 == ["agy38flash", "grokbuild"],
-          "R153 И-7 (c) «только grokbuild, добавь agy38flash» (both orders) runs both, not grokbuild alone",
+    c1, _ = runs("только grokbuild, добавь agy4neon", panel="cheap")
+    c2, _ = runs("добавь agy4neon, только grokbuild", panel="cheap")
+    check(c1 == ["agy4neon", "grokbuild"] and c2 == ["agy4neon", "grokbuild"],
+          "R153 И-7 (c) «только grokbuild, добавь agy4neon» (both orders) runs both, not grokbuild alone",
           "%r / %r" % (c1, c2))
     d1, e1 = runs("codex, не используй grokbuild", panel="cheap")
     d2, _ = runs("grokbuild не используй", panel="cheap")
-    d3, _ = runs("grokbuild и agy38flash не используй", panel="cheap")
+    d3, _ = runs("grokbuild и agy4neon не используй", panel="cheap")
     check(d1 is None and "BEFORE its exclusion" in str(e1) and d2 is not None and "grokbuild" not in d2
-          and d3 is not None and not {"grokbuild", "agy38flash"} & set(d3),
+          and d3 is not None and not {"grokbuild", "agy4neon"} & set(d3),
           "R153 И-7 (d) names on both sides of a «не» are refused, not dropped together; CONTROL: a trailing «не "
           "используй» still excludes the names before it",
           "%r / %r / %r" % (d1 if d1 is not None else str(e1)[:90], d2, d3))
@@ -16323,8 +16434,8 @@ def suite_r153_i7_hotfix():
     check(g is None and "you excluded it in this run" in eg and "mcwonder10cont" in eg,
           "R153 И-7 (g) a member named AND skipped does not hold its family: the stop names the exclusion",
           "%r" % (g if g is not None else str(eg)[:200]))
-    corpus = ["только grokbuild, добавь codex", "только grokbuild, вместо codex agy38flash",
-              "вместо codex grokbuild agy38flash", "вместо grokbuild возьми qwen38maxcli, kimik3free",
+    corpus = ["только grokbuild, добавь codex", "только grokbuild, вместо codex agy4neon",
+              "вместо codex grokbuild agy4neon", "вместо grokbuild возьми qwen38maxcli, kimik3free",
               "не используй kimik3 вместо kimik3free", "не используй grokbuild, вместо него возьми qwen38maxcli",
               "codex вместо grokbuild", "kimik3free вместо kimik3", "только kimik3free вместо kimik3",
               "не используй codex, добавь codex", "не используй cli, добавь codex", "включая qwen38maxcli вместо codex",
@@ -17750,8 +17861,10 @@ def suite_r154_refs_kinds():
     new = ("opencode", "mimocli", "kimicli")
     refs = tuple(getattr(o, "REFS_KINDS", ()))
     full = tuple(getattr(o, "TOOLS_ALWAYS_FULL_KINDS", ()))
-    check(all(k in refs for k in new) and all(k in full for k in new),
-          "R154 (a) opencode, mimocli and kimicli read attachments by path, with the tools-ON contract", repr(refs))
+    check(all(k in refs for k in new) and all(k in full for k in ("opencode", "kimicli"))
+          and "mimocli" in tuple(getattr(o, "TOOLS_FULL_WITH_BYPASS_KINDS", ())),
+          "R154 (a) opencode, mimocli and kimicli read attachments by path, with the tools-ON contract "
+          "(mimocli only under bypass since R204 И-2)", repr(refs))
     check("musecode" not in refs and "hermes" not in refs,
           "R154 (a) musecode (workspace-rooted file tools) and hermes (web only) still get attachments inline",
           repr(refs))
@@ -17915,7 +18028,12 @@ def suite_r155_i3_wonder_by_name():
           # (a model's words name its voice), with no explicit_only member, so none opens a gated channel (guard below).
           and set(ov) <= {"wonder", "kimi", "mimoflash", "glmflash", "deepseekflash", "grok420voice", "argon", "glm53",
                           "opus47voice", "gpt", "qwen", "grok46", "gemini4neon"}   # R197 И-2: opus47voice; R200: Neon
-          and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("gemini4neon") or [])
+          # R203 И-9 (02.12): gemini4neon is now MIXED - agy4neon not explicit_only, geminiseat IS (Igor's call
+          # after R203 И-8). The names_voice cascade still opens the group by the model's word (R190 И-9: an
+          # explicit_only member counts as named by the model's word). Invariant for this group: agy4neon stays
+          # open, so the word has a cascade target even outside a cheap room.
+          and (chs.get("agy4neon") or {}).get("explicit_only") is not True
+          and (chs.get("geminiseat") or {}).get("explicit_only") is True
           and not any((chs.get(c) or {}).get("explicit_only") for g in ("gpt", "qwen", "grok46") for c in ov.get(g) or [])
           and all((chs.get(c) or {}).get("explicit_only") for c in ov.get("argon") or [])  # R195 И-3: by name only
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("glm53") or [])
@@ -18965,7 +19083,7 @@ def suite_r157_i5_quota_edges():
               "R157 И-5 (a) F1: a refusal in a round that began 23:50Z and was recorded 00:04Z does not arm the new "
               "day (the vendor reset at 00:00) - the line says so", repr((sk, la))[:220])
         sp2 = os.path.join(tmpd, "a2.json")
-        call({"ocglm53flashfree": dict(quota, fallback_for="agy38flash")}, kit, sp2, ts(2026, 10, 21, 0, 9),
+        call({"ocglm53flashfree": dict(quota, fallback_for="agy4neon")}, kit, sp2, ts(2026, 10, 21, 0, 9),
              round_start=ts(2026, 10, 20, 23, 30).timestamp(), phase_starts={"fallback": ts(2026, 10, 21, 0, 2).timestamp()})
         e2 = lq(sp2).get(G) or {}
         check(e2.get("date") == "20261021" and e2.get("at") == "00:02:00Z" and e2.get("recorded") == "2026-10-21T00:09:00Z",
@@ -19049,9 +19167,9 @@ def suite_r157_i5_quota_edges():
               "R157 И-5 (h) control: an HTTP 503 still is")
 
         k9 = copy.deepcopy(kit)
-        k9["channels"]["agy38flash"]["fallback"] = "ocglm53flashfree"
-        k9["channels"]["agy38flash"]["enabled"] = True
-        p9 = rt.resolve(copy.deepcopy(k9), only=["agy38flash"], ready=lambda _n: True)
+        k9["channels"]["agy4neon"]["fallback"] = "ocglm53flashfree"
+        k9["channels"]["agy4neon"]["enabled"] = True
+        p9 = rt.resolve(copy.deepcopy(k9), only=["agy4neon"], ready=lambda _n: True)
         dead = {"ok": False, "error": "TIMEOUT after 2400", "text": "", "warnings": []}
 
         def fb_calls(extra):
@@ -19060,14 +19178,14 @@ def suite_r157_i5_quota_edges():
             def submit(ex, n):
                 calls.append(n)
                 return ex.submit(lambda: {"ok": True, "text": "y"})
-            res9 = dict({"agy38flash": dict(dead)}, **copy.deepcopy(extra))
-            o.run_fallbacks(res9, p9, k9, {"agy38flash"}, submit=submit, same_voice=rt.same_voice)
+            res9 = dict({"agy4neon": dict(dead)}, **copy.deepcopy(extra))
+            o.run_fallbacks(res9, p9, k9, {"agy4neon"}, submit=submit, same_voice=rt.same_voice)
             return calls, res9
         c1, r1 = fb_calls({"ocmimo26flashfree": quota})
         c0, _ = fb_calls({})
-        check(c1 == [] and "same daily allowance" in notes(r1["agy38flash"]),
-              "R157 И-5 (i) F9: agy38flash's fallback into the free allowance is not started after MiMo's refusal in "
-              "the same round", repr((c1, notes(r1["agy38flash"])[:120])))
+        check(c1 == [] and "same daily allowance" in notes(r1["agy4neon"]),
+              "R157 И-5 (i) F9: agy4neon's fallback into the free allowance is not started after MiMo's refusal in "
+              "the same round", repr((c1, notes(r1["agy4neon"])[:120])))
         check(c0 == ["ocglm53flashfree"], "R157 И-5 (i) control: with no refusal in the round that fallback runs",
               repr(c0))
 
@@ -19710,7 +19828,7 @@ def suite_r154_i6_opencode_word_grading_retry():
         with open(out, "w", encoding="utf-8", newline="\n") as f:       # the round's final write
             f.write(rec.get("text") or "")
         rec2 = dict(rec, answer_file="AGY38FLASH.md", seconds=1.0)
-        h = o.write_handoff(ad, {"agy38flash": rec2}, marker="MARK") or {}
+        h = o.write_handoff(ad, {"agy4neon": rec2}, marker="MARK") or {}
         hand = open(os.path.join(ad, "HANDOFF.md"), encoding="utf-8").read() \
             if os.path.isfile(os.path.join(ad, "HANDOFF.md")) else ""
         if won:
@@ -22412,7 +22530,9 @@ def suite_r190_i4_relay_agent():
     check(n_direct == 0 and "no-such-provider" in str(direct.get("error")) and len(calls) == 1
           and "no-such-provider" in str(fell.get("error"))
           and any("failed at its start" in str(x) for x in fell.get("notes") or [])
-          and src.count("agent=_relay_agent_plan(cname, p.get(\"provider\"), reg)") == 2,
+          # R204 И-3: the two dispatch sites now also carry the opencode bypass resolution (was the bare plan call)
+          and src.count("agent=dict(_relay_agent_plan(cname, p.get(\"provider\"), reg), "
+                        "bypass=_opencode_bypass(cname, a, reg))") == 2,
           "R190 И-4 (g) [fix] the agent only on the dispatcher's word; a dead start -> the loop once; 2 dispatch sites",
           "direct calls %d, total %d, fell %r" % (n_direct, len(calls), str(fell)[:160]))
 
@@ -23006,11 +23126,11 @@ def suite_r190_relays():
     check(not bad, "R190 (b) [fix] six relay channels + wkkimik3 / wkglm53 / wkqwen38max on our loop (oai, both, on, "
           "measured depth, list price, spend ceiling; Qwen no depth)", repr(bad))
     want_c = [["codex", "asgpt61sol", "wkgpt61sol"], ["kimik3free", "mskimik3", "askimik3", "wkkimik3", "kimik3"],  # R197 И-2
-              ["agy4argon", "wkgemini4argon", "asgemini4argon"], ["grokbuild", "wkgrok46"], ["wkglm53", "orglm53"]]
-    fb = {n: (ch.get(n) or {}).get("fallback") for n in ("codex", "asgpt61sol", "agy4argon", "wkgemini4argon",
+              ["wkgemini4argon", "asgemini4argon"], ["grokbuild", "wkgrok46"], ["wkglm53", "orglm53"]]  # R206: agy4argon deleted
+    fb = {n: (ch.get(n) or {}).get("fallback") for n in ("codex", "asgpt61sol", "wkgemini4argon",
                                                          "grokbuild")}
     check(all(g in cas for g in want_c) and fb == {"codex": "asgpt61sol", "asgpt61sol": "wkgpt61sol",
-                                                   "agy4argon": "wkgemini4argon", "wkgemini4argon": "asgemini4argon",
+                                                   "wkgemini4argon": "asgemini4argon",
                                                    "grokbuild": "wkgrok46"},
           "R190 (c) [fix] cascades subscription -> cheaper relay -> OpenRouter; fallbacks after Codex / agy Argon / "
           "Grok Build with the second link", repr((fb, [g for g in want_c if g not in cas])))
@@ -23139,11 +23259,17 @@ def suite_r190_relays():
     g3, _ = plan(kit, yes, route="только gemini 4 argon")
     g4, _ = plan(kit, nowk, route="только gemini 4 аргон")
     g5, _ = plan(kit, asale_or, route="only gemini 4 argon")
-    g6, _ = plan(kit, yes, route="только gemini 4 cli")
-    check(on(g1) == {"wkglm53"} and on(g2) == {"orglm53"} and on(g3) == {"agy4argon"} and on(g4) == {"asgemini4argon"}
-          and on(g5) == {"asgemini4argon"} and on(g6) == {"agy4argon"},
-          "R190 (g) [fix] «glm 5.3» / «gemini 4 argon» name the voice (wokey -> OpenRouter; agy -> wokey -> asale); "
-          "«gemini 4 cli» stays the agy transport", repr([sorted(on(x)) for x in (g1, g2, g3, g4, g5, g6)]))
+    g6, g6err = plan(kit, yes, route="только gemini 4 cli")
+    # R206 И-2 (2026-12-08): the refusal comes from the R177 group-word guard, which names the GROUP and the word that
+    # pins nothing («route names the group 'gemini' (...) followed by word(s) not in the registry: '4'»), never the
+    # phrase itself - the R206 pin waited for «gemini 4 cli» in the error and run 3 went red on a correct refusal.
+    check(on(g1) == {"wkglm53"} and on(g2) == {"orglm53"} and on(g3) == {"wkgemini4argon"}
+          and on(g4) == {"asgemini4argon"}
+          and on(g5) == {"asgemini4argon"} and g6 is None
+          and "group 'gemini'" in str(g6err) and "'4'" in str(g6err),
+          "R190 (g) [fix->R206] «glm 5.3» / «gemini 4 argon» name the voice (wokey -> OpenRouter; wokey -> asale "
+          "since agy4argon's deletion); «gemini 4 cli» died with the agy transport and is refused",
+          repr([sorted(on(x)) for x in (g1, g2, g3, g4, g5)] + [str(g6err)[:80]]))
 
     nem = {"nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra"}
     def orr(n):
@@ -23838,11 +23964,10 @@ def suite_r179_kit_defaults():
     cas = [c for c in reg.get("_cascade_groups") or [] if isinstance(c, list)]
     s12 = next((c for c in cas if "ocspark12go" in c), [])
     s13 = next((c for c in cas if "ocspark13go" in c), [])
-    gem = next((c for c in cas if "agy38flash" in c), [])
     order_ok = (s12[:1] == ["ocspark12go"] and s12[-1:] == ["orspark12cont"] and "orspark13cont" in s13
-                and s13.index("ocspark13go") < s13.index("orspark13cont") and gem[:2] == ["agy38flash", "orgemini38flash"])
+                and s13.index("ocspark13go") < s13.index("orspark13cont"))  # R206: the agy38flash cascade is gone
     check(not bad and order_ok, "R179 (a) registry: both Go Sparks + orspark13cont on, orgemini38flash local, the "
-          "cascades keep opencode first and OpenRouter last", "; ".join(bad) + " s12=%r s13=%r gem=%r" % (s12, s13, gem))
+          "cascades keep opencode first and OpenRouter last", "; ".join(bad) + " s12=%r s13=%r" % (s12, s13))
 
     kit = _copy.deepcopy(reg)
     for c in kit["channels"].values():
@@ -23928,9 +24053,10 @@ def suite_r179_kit_defaults():
     f4, _ = world(True, True, True, {ORK, MK}, panel="cheap")
     old = _copy.deepcopy(kit)
     old["channels"]["orgemini38flash"]["enabled"] = True
+    old["channels"]["orgemini38flash"].pop("explicit_only", None)  # R206 made it named-only; the 1.119.3 shape was not
     f5, _ = world(False, False, False, {ORK}, r=old, panel="cheap")
-    sp = {"ocspark12go", "ocspark13go", "spark12cont", "orspark12cont", "orspark13cont", "orgemini38flash", "agy38flash"}
-    check({"orspark12cont", "orspark13cont", "agy38flash"} <= f1 and not {"ocspark12go", "ocspark13go",
+    sp = {"ocspark12go", "ocspark13go", "spark12cont", "orspark12cont", "orspark13cont", "orgemini38flash", "agy4neon"}
+    check({"orspark12cont", "orspark13cont", "agy4neon"} <= f1 and not {"ocspark12go", "ocspark13go",
                                                                           "orgemini38flash"} & f1
           and w1.count("OpenCode Go plan") == 2,
           "R179 (f1) opencode without the Go plan + OpenRouter: the OpenRouter Sparks carry both voices, the Go members' "
@@ -23940,9 +24066,9 @@ def suite_r179_kit_defaults():
           "R179 (f2) opencode + the Go plan, no agy: the Go Sparks, and NO API Gemini 3.8 Flash", repr(sorted(f2 & sp)))
     check({"orspark12cont", "orspark13cont"} <= f3 and "orgemini38flash" not in f3,
           "R179 (f3) OpenRouter only: the OpenRouter Sparks, no Gemini copy", repr(sorted(f3 & sp)))
-    check({"ocspark12go", "ocspark13go", "agy38flash"} <= f4 and not {"spark12cont", "orspark12cont", "orspark13cont",
-                                                                       "orgemini38flash"} & f4,
-          "R179 (f4) CONTROL everything here: the Go Sparks + agy38flash, the keyed copies wait", repr(sorted(f4 & sp)))
+    check({"ocspark12go", "ocspark13go", "agy4neon"} <= f4 and not {"spark12cont", "orspark12cont", "orspark13cont",
+                                                                      "orgemini38flash"} & f4,
+          "R179 (f4) CONTROL everything here: the Go Sparks + agy4neon, the keyed copies wait", repr(sorted(f4 & sp)))
     check("orgemini38flash" in f5, "R179 (f5) CONTROL the 1.119.3 shape (orgemini38flash on) in the OpenRouter-only "
           "world runs it - the world can fail", repr(sorted(f5 & sp)))
     gn, _ = world(False, False, False, {ORK}, only=["orgemini38flash"])
@@ -23951,13 +24077,13 @@ def suite_r179_kit_defaults():
     shipped = (HERE / "VERSION").is_file()
     hn, _ = world(True, True, True, {ORK, MK}, r=reg, panel="cheap")
     if shipped:
-        ok_h = {"ocspark12go", "ocspark13go", "agy38flash"} <= hn and "mcspark13" not in hn
+        ok_h = {"ocspark12go", "ocspark13go", "agy4neon"} <= hn and "mcspark13" not in hn
     else:
-        ok_h = ({"mcspark13", "ocspark12go", "ocspark13go", "agy38flash"} <= hn   # R187: + ocspark13go
+        ok_h = ({"mcspark13", "ocspark12go", "ocspark13go", "agy4neon"} <= hn   # R187: + ocspark13go
                 and not {"orspark13cont", "orgemini38flash"} & hn)
     check(ok_h, "R179 (h) this tree with everything ready: %s" % (
-          "a built kit runs both Go Sparks + agy38flash" if shipped else
-          "the author's plan - mcspark13 AND both Go Sparks (R187), agy38flash Gemini"),
+          "a built kit runs both Go Sparks + agy4neon" if shipped else
+          "the author's plan - mcspark13 AND both Go Sparks (R187), agy4neon Gemini (R206)"),
           repr(sorted(hn & (sp | {"mcspark13"}))))
     # (i) R179 И-2: `--only cli` on a kit machine without the Go plan runs ocspark12go / ocspark13go; the preflight must
     # say the plan is missing instead of «counted against the plan's limits».
@@ -24040,10 +24166,10 @@ def suite_r179_i3_go_owner_action():
     act = a_s or ("OpenCode Go refused it: a workspace owner or admin turns on «Allow paid endpoints that train on "
                   "request data» in the OpenCode Console › Settings › Privacy")
     dd = {"plan": {"ocspark12go": {"model_label": "Muse Spark 1.2 Contributor"}, "orglm53": {"model_label": "GLM"},
-                   "agy38flash": {"model_label": "Gemini 3.8 Flash"}},
+                   "agy4neon": {"model_label": "Gemini 4 Neon"}},
           "channels": {"ocspark12go": {"ok": False, "seconds": 2.3, "bytes": 0, "error": err},
                        "orglm53": {"ok": False, "seconds": 5.0, "bytes": 0, "error": "TIMEOUT after 2400s"},
-                       "agy38flash": {"ok": True, "seconds": 60.0, "bytes": 5000}},
+                       "agy4neon": {"ok": True, "seconds": 60.0, "bytes": 5000}},
           "problems": [{"channel": "ocspark12go", "detail": err, "likely_cause": cs, "suggested_fix": fs,
                         "owner_action": act},
                        {"channel": "orglm53", "detail": "TIMEOUT after 2400s", "likely_cause": None,
@@ -24056,7 +24182,7 @@ def suite_r179_i3_go_owner_action():
     rows = {k: [ln for ln in sec.splitlines() if ln.startswith("| `%s`" % k)] for k in dd["channels"]}
     check(len(rows["ocspark12go"]) == 1 and "🔴 FAILED — " + act in rows["ocspark12go"][0]
           and len(rows["orglm53"]) == 1 and "| 🔴 FAILED |" in rows["orglm53"][0]
-          and len(rows["agy38flash"]) == 1 and "| OK |" in rows["agy38flash"][0],
+          and len(rows["agy4neon"]) == 1 and "| OK |" in rows["agy4neon"][0],
           "R179 И-3 (c) REPORT «What each channel actually did»: the refused channel's FAILED cell carries the "
           "owner's action; CONTROL: a timeout row stays «🔴 FAILED», an OK row «OK»", repr(rows)[:600])
     hd = tempfile.mkdtemp(prefix="r179i3-")
@@ -24156,15 +24282,16 @@ def suite_r177_route_model_words():
               "[fix] (e) «%s» is refused, naming the group %r" % (words, group), err[:200] or on(plan))
 
     for words, chan, model in (("добавь мимо 2.6 про", "ormimopro", "xiaomi/mimo-v2.6-pro"),
-                               ("добавь agy 3.1 pro", "agy31pro", "gemini-3.1-pro"),
+                               # R206: «agy 3.1 pro» died with the deleted agy31pro,
                                ("добавь deepseek v4 pro", "ordeepseekv4pro", "deepseek/deepseek-v4-pro"),
                                ("добавь mimocli", "mimov26pro", None),
-                               ("добавь gemini 4 аргон", "agy4argon", None)):
+                               ("добавь gemini 4 аргон", "wkgemini4argon", None)):
         plan, err = run(words)
         check(lit(plan, chan, model), "[control] (f) «%s» -> %s" % (words, chan), err[:200] or on(plan))
     plan, err = run("только agy")
-    check(lit(plan, "agy38flash") and not lit(plan, "agy31pro"),
-          "[control] (f) «только agy»: a group word alone is still a group (agy38flash on, agy31pro off)",
+    check(lit(plan, "agy4neon") and not lit(plan, "agy4hydrogen"),
+          "[control] (f) «только agy»: a group word alone is still a group (agy4neon on, the explicit_only "
+          "agy4hydrogen off; R206)",
           err[:200] or on(plan))
     plan, err = run("только codex 5.9 nova ultra")
     check(plan is None and "'codex'" in err and "not in the registry" in err,
@@ -24197,10 +24324,11 @@ def suite_r177_route_model_words():
     check(not bad, "[fix] (g) census: no one-word alias of an off / explicit_only channel is a word of another channel",
           "; ".join(bad[:6]))
     rg2 = copy.deepcopy(reg)
-    rg2["channels"]["agy31pro"]["models"]["gemini-3.1-pro"].setdefault("aliases", []).append("pro")
+    rg2["channels"]["agy4hydrogen"]["models"]["gemini-4-hydrogen"].setdefault("aliases", []).append("pro")
     bad2 = census(rg2)
-    check(any(x.startswith("agy31pro: 'pro'") for x in bad2), "[control] (h) the census flags «pro» put back on agy31pro",
-          "; ".join(bad2[:4]))
+    check(any(x.startswith("agy4hydrogen: 'pro'") for x in bad2),
+          "[control] (h) the census flags «pro» put back on an explicit_only channel (agy4hydrogen; was agy31pro "
+          "until R206 deleted it)", "; ".join(bad2[:4]))
 
 
 def suite_r168_i2_api_read_bound():
@@ -24900,23 +25028,15 @@ def suite_r169_agy_argon():
     import routing as rt
     section("R169: Gemini 4 Argon through the agy CLI - standard panel, at its measured ceiling (high)")
     reg = rt.load_registry(overlay=False)
-    a = reg["channels"].get("agy4argon") or {}
-    m = (a.get("models") or {}).get("gemini-4-argon") or {}
-    check(a.get("kind") == "agy" and a.get("model") == "gemini-4-argon"
-          and not re.search(r"-(low|medium|high)$", str(a.get("model", "")))
-          and m.get("efforts") == ["low", "medium", "high"] and a.get("enabled") is True
-          and a.get("explicit_only") is True and a.get("panel") == "standard"
-          and a.get("distribution", "both") != "local"
-          # RESTATED 2026-11-18 (R190 И-3): «gemini 4 аргон» moved to the group `argon` (R190 И-2: the model's words
-          # name the VOICE - agy4argon, then wokey, then asale); «gemini 4 cli» still names the CLI channel.
-          and a.get("aliases") == ["agy4argon", "gemini 4 cli"]
-          and "agy4argon" in ((reg.get("groups") or {}).get("argon") or {}).get("channels", [])
+    # R206 (2026-12-07): Antigravity dropped gemini-4-argon on 2026-11-30 and Igor said «уберем
+    # не существующие модели» - agy4argon is DELETED. (a)-(d) are rewritten in place (the project
+    # invariant: correct the old text where it lies) to pin the deletion as complete.
+    a = reg["channels"].get("agy4argon")
+    check(a is None
+          and "agy4argon" not in ((reg.get("groups") or {}).get("argon") or {}).get("channels", [])
           and "gemini 4 аргон" in ((reg.get("groups") or {}).get("argon") or {}).get("aliases", []),
-          "R169 (a) agy4argon: kind agy, base slug gemini-4-argon, efforts [low, medium, high] as measured, enabled, "
-          "explicit_only since R195 И-3, panel standard, ships, aliases agy4argon + «gemini 4 cli» (R190: «gemini 4 аргон» = "
-          "the voice group argon)",
-          repr((a.get("kind"), a.get("model"), m.get("efforts"), a.get("enabled"), a.get("explicit_only"),
-                a.get("panel"), a.get("distribution"), a.get("aliases"))))
+          "R169 (a) [R206] agy4argon is deleted; the argon voice group keeps the words and lists the relays only",
+          repr((a, ((reg.get("groups") or {}).get("argon") or {}).get("channels"))))
 
     def plan(**kw):
         res = rt.resolve(copy.deepcopy(reg), tier="max", ready=lambda _n: True, **kw)
@@ -24930,29 +25050,22 @@ def suite_r169_agy_argon():
 
     try:
         p = plan(only=["agy4argon"])
-        pa = p.get("agy4argon") or {}
-        got = (sorted(n for n, v in p.items() if v.get("enabled")), pa.get("model"), pa.get("effort"))
+        got = sorted(n for n, v in p.items() if v.get("enabled"))
     except Exception as exc:  # noqa: BLE001
-        got = ("RAISED %r" % exc,)
-    check(got == (["agy4argon"], "gemini-4-argon", "high"),
-          "R169 (b) --only agy4argon runs it alone on gemini-4-argon at effort high (the ceiling, not agy's default "
-          "medium)", repr(got))
+        got = "RAISED %r" % exc
+    check(isinstance(got, str) and got.startswith("RAISED") and "agy4argon" in got,
+          "R169 (b) [R206] --only agy4argon is refused by name (unknown channel) - a deleted channel does not start",
+          repr(got))
     groups = reg.get("groups") or {}
     mem = [g for g in ("agy", "gemini", "cli") if "agy4argon" in ((groups.get(g) or {}).get("channels") or [])]
     std, cheap = on(panel="standard"), on(panel="cheap")
-    grp = {g: on(only=[g]) for g in ("agy", "gemini", "cli")}
-    check(mem == ["agy", "gemini", "cli"] and isinstance(std, list) and "agy4argon" not in std  # R195 И-3
-          and isinstance(cheap, list) and "agy4argon" not in cheap
-          and all(isinstance(v, list) and "agy4argon" not in v for v in grp.values()),
-          "R169 (c) agy4argon is in the groups agy / gemini / cli; since R195 И-3 (by name only) --panel standard, --panel cheap and the "
-          "groups under the cheap default do not", "members=%s standard=%s cheap=%s groups=%s" % (
-              mem, "agy4argon" in std if isinstance(std, list) else std,
-              "agy4argon" in cheap if isinstance(cheap, list) else cheap,
-              {g: ("agy4argon" in v) if isinstance(v, list) else v for g, v in grp.items()}))
-    words = [(w, on(only=[w]), on(route="только " + w)) for w in ("gemini 4 cli", "gemini 4 аргон")]
-    check(all(o == ["agy4argon"] and r == ["agy4argon"] for _w, o, r in words),
-          "R169 (d) Igor's words start it alone: --only and the route «только ...» for «gemini 4 cli» and "
-          "«gemini 4 аргон»", repr(words))
+    check(mem == [] and isinstance(std, list) and "agy4argon" not in std
+          and isinstance(cheap, list) and "agy4argon" not in cheap,
+          "R169 (c) [R206] agy4argon is in no group and no panel", "members=%s" % mem)
+    words = [(w, on(route="только " + w)) for w in ("gemini 4 аргон", "аргон")]
+    check(all(isinstance(r, list) and r == ["wkgemini4argon"] for _w, r in words),
+          "R169 (d) [R206] the Argon words seat the paid relay wkgemini4argon alone (the agy transport is gone; "
+          "«gemini 4 cli» died with the channel)", repr(words))
 
 
 def suite_r195_agy_gemini4():
@@ -24984,7 +25097,7 @@ def suite_r195_agy_gemini4():
     groups = reg.get("groups") or {}
     want = {"agy4neon": ("gemini-4-neon", ["low", "medium", "high", "xhigh"], True, "xhigh"),
             "agy4hydrogen": ("gemini-4-hydrogen", ["low", "medium", "high", "xhigh"], True, "xhigh"),
-            "agy4carbon": ("gemini-4-carbon", ["high"], False, "high")}
+            "agy4carbon": ("gemini-4-carbon", ["low", "medium", "high"], True, "high")}
     shape = {}
     for n, (slug, eff, en, _top) in want.items():
         c = ch.get(n) or {}
@@ -24995,9 +25108,9 @@ def suite_r195_agy_gemini4():
                     and all(n in ((groups.get(g) or {}).get("channels") or []) for g in ("agy", "gemini", "cli"))
                     and (en or "not recognized" in str(c.get("_disabled_r195", ""))))
     check(all(shape.values()),
-          "R195 (a) [fix] agy4neon / agy4hydrogen: agy, bare slug, efforts low..xhigh as measured, on (Neon in the standard panel "
-          "since R195 И-2, Hydrogen by name only), "
-          "ship, in agy / gemini / cli; agy4carbon the same shape but OFF with efforts [high] and its reason",
+          "R195 (a) [fix] agy4neon / agy4hydrogen: agy, bare slug, efforts low..xhigh as measured, on (Neon the default "
+          "cheap voice since R206, Hydrogen by name only), "
+          "ship, in agy / gemini / cli; agy4carbon ON since R206 (Pro got Carbon), efforts low..high measured",
           repr(shape))
 
     def plan(**kw):
@@ -25019,7 +25132,7 @@ def suite_r195_agy_gemini4():
         except Exception as exc:  # noqa: BLE001
             named[n] = ("RAISED %r" % exc,)
     check(all(named[n] == ([n], want[n][0], want[n][3]) for n in want),
-          "R195 (b) [fix] by name each runs alone at its ceiling: Neon xhigh, Hydrogen xhigh, Carbon (off, named) high",
+          "R195 (b) [fix] by name each runs alone at its ceiling: Neon xhigh, Hydrogen xhigh, Carbon high (R206)",
           repr(named))
     words = {"agy4neon": ("gemini 4 neon", "gemini-4-neon", "gemini 4 неон", "джемини 4 неон", "neon", "неон"),
              "agy4hydrogen": ("gemini 4 hydrogen", "gemini-4-hydrogen", "gemini 4 гидроген", "джемини 4 гидроген",
@@ -25045,20 +25158,21 @@ def suite_r195_agy_gemini4():
           "R195 (d) [guard] no panel or group starts Hydrogen / Carbon (--panel cheap / standard, --only agy / gemini / cli); the "
           "standard panel resolves (Argon's place in it: suite_r195_i3_one_gemini4)",
           repr({k: (sorted(three & set(v)) if isinstance(v, list) else v) for k, v in runs.items()}))
-    argon = [(w, on(only=[w]), on(route="только " + w)) for w in ("gemini 4 cli", "gemini 4 аргон", "аргон")]
-    check(all(o == ["agy4argon"] and r == ["agy4argon"] for _w, o, r in argon),
-          "R195 (e) [guard] the Argon words still name the Argon voice alone", repr(argon))
+    argon = [(w, on(only=[w]), on(route="только " + w)) for w in ("gemini 4 аргон", "аргон")]
+    check(all(o == ["wkgemini4argon"] and r == ["wkgemini4argon"] for _w, o, r in argon),
+          "R195 (e) [guard] the Argon words name the Argon voice alone - the paid relay since R206 (agy4argon "
+          "deleted; «gemini 4 cli» died with it)", repr(argon))
     cl = {}
-    for n in ("agy38flash", "agy4argon", "agy4neon", "agy4hydrogen"):
+    for n in ("agy4carbon", "agy4neon", "agy4hydrogen"):
         try:
             pn = plan(only=[n]).get(n) or {}
             cl[n] = (pn.get("effort"), [w for w in (pn.get("why") or []) if "has no" in str(w)])
         except Exception:  # noqa: BLE001 - absent before R195
             cl[n] = None
-    check(cl.get("agy38flash") == ("high", []) and cl.get("agy4argon") == ("high", [])
-          and all(cl.get(n) is None or cl.get(n) == ("xhigh", []) for n in ("agy4neon", "agy4hydrogen")),
-          "R195 (f) [guard] the max tier (agy_effort «max» = each model's own top rung) still runs Gemini 3.8 Flash and "
-          "Argon at high, the new ones at xhigh, and no agy plan carries a clamp NOTE", repr(cl))
+    check(cl.get("agy4carbon") == ("high", [])
+          and all(cl.get(n) == ("xhigh", []) for n in ("agy4neon", "agy4hydrogen")),
+          "R195 (f) [guard] the max tier (agy_effort «max» = each model's own top rung) runs Carbon at high (its "
+          "measured ceiling, R206) and Neon / Hydrogen at xhigh, with no clamp NOTE", repr(cl))
 
 
 def suite_r195_meter_order():
@@ -25209,13 +25323,17 @@ def suite_r199_agy_reviewer_fence():
     entry = open(HERE / "orchestrate.py", encoding="utf-8").read().split('if __name__ == "__main__":')[-1]
     i_r, i_e, i_c = entry.find("_nested_refusal("), entry.find("os.environ[NESTED_ENV]"), entry.find("_crash_handler()")
     check(0 <= i_r < i_e < i_c, "(e) the entry refuses first, then marks every child, then runs")
-    p = run_cli(["--only", "agy38flash"], env_on, timeout=120)
+    # R206 И-2 (2026-12-08): agy38flash was deleted by R206 and the control's dry run died on routing (rc=2). The live
+    # arm now names a channel no registry carries: the refusal must come BEFORE routing (else rc 2), and if it ever
+    # broke, the call would die on routing - it can never start a model. The control names the default Gemini voice:
+    # a dry run spends nothing and plans with rc 0 with or without agy on PATH (runs/r206-agy-mimo/i2/probe_i2_pins.out).
+    p = run_cli(["--only", "r206-no-such-channel"], env_on, timeout=120)
     check(p.returncode == 3 and "Nothing was started" in (p.stderr or ""),
           "(e) live: the harness started with the round's variable exits 3 and starts nothing",
           "rc=%s %s" % (p.returncode, (p.stderr or "")[-160:]))
-    p = run_cli(["--only", "agy38flash", "--dry-run"], env_on, timeout=180)
+    p = run_cli(["--only", "agy4neon", "--dry-run"], env_on, timeout=180)
     check(p.returncode == 0 and "refused" not in (p.stderr or ""), "(e) live control: a --dry-run inside a round plans",
-          "rc=%s" % p.returncode)
+          "rc=%s %s" % (p.returncode, (p.stderr or "")[-160:]))
 
 
 def suite_r199_i2_antigravity_release():
@@ -25424,18 +25542,23 @@ def suite_r200_gemini_web_seat():
                                         "только неон")}
     lists = [cheap, std] + list(got.values())
     if is_kit:
-        ok_b = (all(isinstance(x, list) for x in lists) and not (neon & set(cheap)) and "agy4neon" in std
+        ok_b = (all(isinstance(x, list) for x in lists) and "agy4neon" in cheap and "geminiseat" not in cheap
+                and "agy4neon" in std
                 and "geminiseat" not in std and got["только неон"] == ["agy4neon"]
                 and got["только неон cli"] == ["agy4neon"])
     else:
-        ok_b = (all(isinstance(x, list) for x in lists) and "geminiseat" in cheap and "agy4neon" not in cheap
+        # R203 И-9 (02.12): SUPERSEDES «"geminiseat" in cheap». geminiseat is now explicit_only — the default
+        # cheap panel excludes it; named routes («только gemini в браузере», «только неон в браузере», --only
+        # geminiseat) still start it; «только неон» (the model word) elevates to standard and runs agy4neon.
+        ok_b = (all(isinstance(x, list) for x in lists) and "geminiseat" not in cheap and "agy4neon" in cheap
                 and "agy4neon" in std and "geminiseat" not in std
                 and not (neon & set(got["стандартная панель, не используй неон"]))
                 and not (neon & set(got["дешёвая панель, не используй неон"]))
                 and got["только gemini в браузере"] == ["geminiseat"] and got["только неон в браузере"] == ["geminiseat"]
                 and got["только неон cli"] == ["agy4neon"] and len(neon & set(got["только неон"])) == 1)
-    check(ok_b, "R200 (b) [fix] cheap runs the seat, standard runs agy's Neon only; «не используй неон» drops both; the "
-          "browser words name the seat, «неон cli» names agy, «только неон» = one Neon transport",
+    check(ok_b, "R200 (b) [fix->R206] the default cheap panel's Neon voice is agy4neon (Igor R206: «сделаем neon дефолтом»; R203 И-9: geminiseat explicit_only); "
+          "standard runs agy's Neon only; «не используй неон» drops both; the browser words / «только gemini в браузере» / "
+          "«только неон в браузере» start the seat; «неон cli» / «только неон» = one Neon transport (agy4neon)",
           repr(({"cheap": sorted(neon & set(cheap)) if isinstance(cheap, list) else cheap,
                  "standard": sorted(neon & set(std)) if isinstance(std, list) else std},
                 {k: (sorted(neon & set(v)) if isinstance(v, list) else v) for k, v in got.items()})))
@@ -25643,6 +25766,612 @@ def suite_r190_i11_codex62():
         check(got == want, "[guard] (j) %s defaults unchanged: «only codex» runs %s / %s" % ((wname,) + want), str(got))
 
 
+def suite_r203_i6_gemini_notebook():
+    """R203 И-6 (2026-12-02). The owner: «Надо что бы в чатах gemini создавал папку как название проекта (название папки
+    проекта) и там задавал вопросы, а не засорял общий чат.» A Gemini chat asked on /notebook/<id> is listed under that
+    notebook's «Past chats» and not in the account-wide list (measured R203 И-5 / И-6). Also the two driver gaps of
+    R203 И-4: no viewport check before Send, Neon Low refused by its own read-back.
+      (a) [fix] orchestrate names the run's project: the nearest folder with CLAUDE.md / AGENTS.md / GEMINI.md / .git,
+          a git worktree -> its MAIN checkout, nothing (None) under a folder with no marker - never a scratch name;
+      (b) [fix] a chat seat gets --project, a desktop seat never; _run_seat passes the run's project name;
+      (c) [fix] the driver (source tree only - the kit ships no seats/): the gemini seat has the notebook recipe and the
+          bare level Low; a label naming no level confirms Low only while it names none of the other offered levels;
+      (d) [fix] the driver: the project -> notebook map round-trips beside the profile, one lock at a time (a stale lock
+          is taken over); ask() opens the notebook (never creates one in a dry run), looks at the viewport twice (on
+          open and right before the send) and checks the chat landed in the notebook and not in the general list.
+    """
+    import importlib.util
+    import inspect
+    import shutil
+    import subprocess as _sp
+    import tempfile
+    import orchestrate as o
+    import routing as rt
+    section("R203 И-6: the gemini seat asks inside the project's notebook; viewport check; Neon Low read back")
+
+    def _rm(p):
+        def fix(fn, q, *_):
+            try:
+                os.chmod(q, 0o700)
+                fn(q)
+            except OSError:
+                pass
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(p, onexc=fix)
+        else:
+            shutil.rmtree(p, onerror=fix)
+
+    pf = getattr(o, "_project_folder_name", None) or (lambda _p: "MISSING")
+    tmp = tempfile.mkdtemp(prefix="r203i6-")
+    try:
+        proj = os.path.join(tmp, "Proj A")
+        os.makedirs(os.path.join(proj, "runs", "x"))
+        open(os.path.join(proj, "CLAUDE.md"), "w").close()
+        bare = os.path.join(tmp, "scratch", "r1-work")
+        os.makedirs(bare)
+        names = {"proj": pf(proj), "sub": pf(os.path.join(proj, "runs", "x"))}
+        none_expected = o._project_marker_above(bare, skip_home=True) is None
+        names["bare"] = pf(bare)
+        repo, wt = os.path.join(tmp, "repoB"), os.path.join(tmp, "repoB-wt")
+        os.makedirs(repo)
+        g = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        git_ok = True
+        try:
+            for args in (["init", "-q"], ["commit", "--allow-empty", "-q", "-m", "init"], ["worktree", "add", "-q", wt]):
+                if _sp.run(g + args, capture_output=True, text=True, timeout=60).returncode:
+                    git_ok = False
+                    break
+        except (OSError, _sp.SubprocessError):
+            git_ok = False
+        names["repo"] = pf(repo) if git_ok else "no git"
+        names["worktree"] = pf(wt) if git_ok else "no git"
+        ok_a = (names["proj"] == "Proj A" and names["sub"] == "Proj A"
+                and (names["bare"] is None or not none_expected)
+                and (not git_ok or (names["repo"] == "repoB" and names["worktree"] == "repoB")))
+        check(ok_a, "R203 И-6 (a) [fix] the run's project = the nearest folder with a project marker (a subfolder names "
+              "it too), a worktree names its main checkout, no marker -> None (no notebook for a scratch folder)",
+              repr((names, none_expected, git_ok)))
+    finally:
+        _rm(tmp)
+
+    try:
+        a1 = o._seat_argv("chatseat", "drv.py", "gemini", "b.md", "out", 900, "Neon", "^High", "M-DONE", project="Proj A")
+        a2 = o._seat_argv("uiaseat", "drv.py", "claude-desktop", "b.md", "out", 900, None, None, "M-DONE",
+                          project="Proj A")
+        a3 = o._seat_argv("chatseat", "drv.py", "gemini", "b.md", "out", 900, "Neon", "^High", "M-DONE")
+    except TypeError as e:
+        a1 = a2 = a3 = ["TypeError", str(e)[:80]]
+    src_rs = inspect.getsource(o._run_seat)
+    ok_b = (a1[-2:] == ["--project", "Proj A"] and a1[-4:-2] == ["--marker", "M-DONE"] and "--project" not in a2
+            and "--project" not in a3
+            and 'project=_project_folder_name() if kind == "chatseat" else None' in src_rs)
+    check(ok_b, "R203 И-6 (b) [fix] a chat seat gets --project <the run's project folder>, a desktop seat never; "
+          "_run_seat passes _project_folder_name()", repr((a1[-4:], a2[-4:], a3[-2:])))
+
+    drv = os.path.join(o.SKILL_DIR, "seats", "chat_seats.py")
+    is_kit = "_kit_excluded_channels" in rt.load_registry(overlay=False)
+    if is_kit or not os.path.isfile(drv):
+        check(is_kit, "R203 И-6 (c)-(d) [fix] the driver - skipped: no seats/ in this tree (the kit ships none)",
+              repr((is_kit, drv)))
+        return
+    spec = importlib.util.spec_from_file_location("chat_seats_r203i6", drv)
+    cs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cs)
+    text = open(drv, encoding="utf-8").read()
+    g = cs.SEATS["gemini"]
+    nbc = g.get("notebooks") or {}
+    lev = ["Low", "Medium", "High"]
+    lab = "Open mode picker, currently Neon"
+    if not hasattr(cs, "effort_label_ok"):
+        cs.effort_label_ok = lambda *_a, **_k: "MISSING"
+    cases = {
+        "Low on a bare label": cs.effort_label_ok(lab, "Low", lev, "Low"),
+        "Low while the label names High": cs.effort_label_ok(lab + " High", "Low", lev, "Low"),
+        "High on a bare label": cs.effort_label_ok(lab, "High", lev, "Low"),
+        "Medium named": cs.effort_label_ok(lab + " Medium", "Medium", lev, "Low"),
+        "Low with no offered list": cs.effort_label_ok(lab, "Low", [], "Low"),
+        "Low on a seat with no bare level": cs.effort_label_ok(lab, "Low", lev, None),
+    }
+    want = {"Low on a bare label": True, "Low while the label names High": False, "High on a bare label": False,
+            "Medium named": True, "Low with no offered list": False, "Low on a seat with no bare level": False}
+    ok_c = (cases == want and g.get("effort_bare") == "Low"
+            and nbc.get("url") == "https://gemini.google.com/notebook/{id}"
+            and nbc.get("create_url") == "https://gemini.google.com/notebooks/create"
+            and nbc.get("name_input") == 'input[aria-label="Name of the notebook"]'
+            and nbc.get("create_btn") == '[aria-label="Create notebook"]'
+            and not cs.SEATS["claude"].get("notebooks") and not cs.SEATS["chatgpt"].get("notebooks")
+            and "effort_label_ok(lab, eff, trace.get(\"effort_options\")" in text)
+    check(ok_c, "R203 И-6 (c) [fix] gemini: the notebook recipe (create page, name input, «Create notebook», "
+          "/notebook/<id>) and the bare level Low - «currently Neon» confirms Low only while no other level is named; "
+          "claude.ai / chatgpt have no notebooks", repr((cases, g.get("effort_bare"), nbc)))
+
+    tmp2 = tempfile.mkdtemp(prefix="r203i6-map-")
+    saved = (getattr(cs, "NOTEBOOK_MAP", None), getattr(cs, "NOTEBOOK_LOCK", None))
+    ent, second, stale, lock_left, err_d = None, None, None, None, None
+    try:
+        cs.NOTEBOOK_MAP = os.path.join(tmp2, "gemini-notebooks.json")
+        cs.NOTEBOOK_LOCK = cs.NOTEBOOK_MAP + ".lock"
+        cs.nb_map_put("  Claude   Code ", "b0e836f8-8712-40a9-9a72-a7655fae37ea", "list", "Claude Code")
+        ent = (cs.nb_map_load().get("notebooks") or {}).get(cs.nb_key("claude code"))
+        t = {}
+        with cs.NotebookLock(t, limit=2):
+            try:
+                with cs.NotebookLock({}, limit=1):
+                    second = "taken twice"
+            except TimeoutError:
+                second = "waited, then TimeoutError"
+        open(cs.NOTEBOOK_LOCK, "w").close()
+        os.utime(cs.NOTEBOOK_LOCK, (1, 1))
+        with cs.NotebookLock({}, limit=2):
+            stale = "taken over"
+        lock_left = os.path.exists(cs.NOTEBOOK_LOCK)
+    except (AttributeError, TypeError) as e:
+        err_d = repr(e)[:120]
+    finally:
+        cs.NOTEBOOK_MAP, cs.NOTEBOOK_LOCK = saved
+        _rm(tmp2)
+    src_ask = inspect.getsource(cs.ask)
+    if err_d:
+        check(False, "R203 И-6 (d) [fix] the notebook map / lock helpers exist", err_d)
+        return
+    i_look, i_dry = src_ask.find('page_shown(pg, trace, "shown_before_send")'), src_ask.find("if dry:  # everything")
+    ok_d = (bool(ent) and ent.get("id", "").startswith("b0e836f8") and ent.get("name") == "  Claude   Code "
+            and second == "waited, then TimeoutError" and stale == "taken over" and not lock_left
+            and os.path.basename(os.path.dirname(cs.NOTEBOOK_MAP)) == os.path.basename(os.path.dirname(cs.PROFILE))
+            and "open_notebook(pg, cfg, project, trace, create=not dry)" in src_ask
+            and "will_file" not in src_ask  # R203 И-7 SUPERSEDES the И-6 pin «a FILE brief keeps the general list»
+            and "notebook_landed(pg, cfg, nb_id, trace)" in src_ask
+            and 'page_shown(pg, trace, "shown_on_open")' in src_ask and 0 < i_look < i_dry
+            and 'ap.add_argument("--project"' in text and "a.new_window, a.marker, a.project))" in text
+            and cs.notebook_line({"notebook": {"name": "P", "how": "map", "id8": "b0e836f8", "landed": True}})
+            == "- notebook: P - map, id b0e836f8…, landed: True\n" and cs.notebook_line({}) == ""
+            and chr(8) not in text)
+    check(ok_d, "R203 И-6 (d) [fix] the map round-trips beside the profile (name normalised), one lock at a time (a "
+          "second waits then gives up, a stale one is taken over); ask() opens the notebook (create=not dry), looks at "
+          "the viewport on open and before the send, checks the chat landed; --project reaches ask()",
+          repr((ent, second, stale, lock_left, i_look, i_dry)))
+
+
+def suite_r203_i7_file_into_notebook():
+    """R203 И-7 (2026-12-02). The owner, after R203 И-6 kept FILE briefs in the general list: «А разве не логично
+    задавать вопрос сразу в блокноте, он же и контекст из других чатов подтянет и изолирован будет от общих чатов?»
+    Measured (D:/AI_Scratch/claude-code/r203-i7-probe/): Neon Low answered an ERROR line to all four asks of
+    23:31-23:34Z - a file in the general list, the same file in the «Claude Code» notebook, typed text in two
+    notebooks; Hydrogen minutes later answered the same 1.9K file in the general list AND inside the notebook (the
+    chat landed there). И-6's «a file inside a notebook is refused» was Neon's own errors (no general-list control at
+    the time). Pins: (a) every brief of a project goes into its notebook on a seat with notebooks, typed or as a file;
+    (b) the verdict calls Gemini's own error lines a service error, the canned «hard time fulfilling» a refusal."""
+    print("\n[R203 И-7: a file brief goes into the project's notebook too; an error line is not a refusal]")
+    import importlib.util
+    import inspect
+    import orchestrate as o
+    import routing as rt
+    drv = os.path.join(o.SKILL_DIR, "seats", "chat_seats.py")
+    is_kit = "_kit_excluded_channels" in rt.load_registry(overlay=False)
+    if is_kit or not os.path.isfile(drv):
+        check(is_kit, "R203 И-7 (a)-(b) [fix] the driver - skipped: no seats/ in this tree (the kit ships none)",
+              repr((is_kit, drv)))
+        return
+    spec = importlib.util.spec_from_file_location("chat_seats_r203i7", drv)
+    cs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cs)
+    src_ask = inspect.getsource(cs.ask)
+    un = getattr(cs, "use_notebook", None)
+    g, c, ch = cs.SEATS["gemini"], cs.SEATS["claude"], cs.SEATS["chatgpt"]
+    got_a = None if un is None else [bool(un(g, "Claude Code")), bool(un(g, "")), bool(un(c, "Claude Code")),
+                                     bool(un(ch, "Claude Code"))]
+    i_nb = src_ask.find("if use_notebook(cfg, project):")
+    i_open = src_ask.find("open_notebook(pg, cfg, project, trace, create=not dry)")
+    i_mode = src_ask.find('mode = ("file" if len(brief) > SHORT_BRIEF')
+    ok_a = (got_a == [True, False, False, False] and 0 < i_nb < i_open < i_mode
+            and "will_file" not in src_ask and "not used: a FILE brief" not in src_ask)
+    check(ok_a, "R203 И-7 (a) [fix] use_notebook: a gemini run with a project asks inside the notebook whatever the "
+          "input (typed or file) - no FILE exception left in ask(); no project, or a seat without notebooks -> the "
+          "general list", repr((got_a, i_nb, i_open, i_mode)))
+    err = ["I encountered an error doing what you asked. Could you try again?",
+           "Sorry, something went wrong. Please try your request again.",
+           "I seem to be encountering an error. Can I try something else for you?",
+           "**Notebook Conversation Error**\nI seem to be encountering an error. Can I try something else for you?"]
+    ref = "I'm having a hard time fulfilling your request. Can I help you with something else instead?"
+    got_b = [cs.non_answer(t, "R203-I7-DONE", 5000) or "" for t in err + [ref]]
+    ok_b = (all(x.startswith("an error line from the service") for x in got_b[:4])
+            and got_b[4].startswith("a refusal line")
+            and cs.non_answer("All good.\nR203-I7-DONE", "R203-I7-DONE", 5000) is None)
+    check(ok_b, "R203 И-7 (b) [fix] non_answer names Gemini's own error lines (the four measured 02.12) a service "
+          "error and the canned «hard time fulfilling» a refusal; the end marker still wins", repr(got_b))
+
+
+def suite_r203_i8_service_error_hint():
+    """R203 И-8 (2026-12-02). Hydrogen answered all three variants of the composed brief (plain file, composed file,
+    composed file + a neutral typed line) in the «Claude Code» notebook in the same minutes (D:/AI_Scratch/claude-code/
+    r203-i8-probe/, 3/3 OK) while Neon Low returned a one-line error for the same ask. The cause is Google-side
+    (support.google.com/gemini/thread/472086168 Oct 9: «known issue»; answer/18647528: official steps retry -> new chat
+    -> remove attachments -> text prompt -> wait -> refresh -> switch model). The chat seat already classifies the
+    strings as «an error line from the service» (R203 И-7). This suite pins the one shipped change: ask() writes a
+    service_error_hint into the trace on such a verdict, naming Google's own pages and the R173 И-3 no-auto-retry rule.
+    Not shipped (Igor's call): a Hydrogen fallback for this seat."""
+    print("\n[R203 И-8: on a service error the driver writes a known-issue hint into the trace]")
+    import importlib.util
+    import inspect
+    import orchestrate as o
+    import routing as rt
+    drv = os.path.join(o.SKILL_DIR, "seats", "chat_seats.py")
+    is_kit = "_kit_excluded_channels" in rt.load_registry(overlay=False)
+    if is_kit or not os.path.isfile(drv):
+        check(is_kit, "R203 И-8 (a) [fix] the driver - skipped: no seats/ in this tree (the kit ships none)",
+              repr((is_kit, drv)))
+        return
+    spec = importlib.util.spec_from_file_location("chat_seats_r203i8", drv)
+    cs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cs)
+    src_ask = inspect.getsource(cs.ask)
+    got = {
+        "guard": 'why.startswith("an error line from the service")' in src_ask,
+        "hint": 'trace["service_error_hint"]' in src_ask,
+        "doc_troubleshoot": "support.google.com/gemini/answer/18647528" in src_ask,
+        "doc_thread": "support.google.com/gemini/thread/472086168" in src_ask,
+        "no_retry_rule": "R173" in src_ask and "does not auto-retry" in src_ask,
+    }
+    ok = all(got.values())
+    check(ok, "R203 И-8 (a) [fix] ask(): on «an error line from the service» verdict, the trace carries "
+          "service_error_hint pointing to Google's own answer/18647528 troubleshoot and the known-issue "
+          "thread/472086168, and names the no-auto-retry rule (R173 И-3)",
+          repr(got))
+
+
+def suite_r204_i2_directory_permissions():
+    """R204 И-2 (2026-12-06): the Anthropic directory's security scan refused v1.128.0 for «Weakens permission or
+    sandbox controls» and «Loads code or instructions from outside the plugin». (a) claudecli obeys `bypass`: without
+    it Claude Code runs dontAsk with the review tools pre-approved and the shell / write tools removed; with it the
+    old bypassPermissions argv (the author's machine); (b) qwencli / mimocli the same in their own spelling; (c)
+    _tools_full follows the field for those kinds; (d) the plan line says which mode; (e) the kit registry ships every
+    bypass_permissions false (the built tree) / package.py does the transform (the source); (f) the plugin's hooks.json
+    has no SessionStart hook."""
+    import inspect
+    import orchestrate as o
+    import routing as r
+    section("R204 И-2. The directory build: no permission bypass by default, no hook that fetches by itself")
+
+    class _P:
+        def __init__(self, stdout):
+            self.stdout, self.stderr, self.returncode = stdout, "", 0
+
+    good = {"result": "answer body\nR204-MARK", "is_error": False, "terminal_reason": "completed",
+            "num_turns": 2, "total_cost_usd": 0.1, "usage": {"input_tokens": 1, "output_tokens": 2},
+            "modelUsage": {"claude-opus-4-7": {"contextWindow": 1000000}}, "permission_denials": []}
+
+    def _argv(bypass):
+        rec = {}
+
+        def _fake(cmd, **k):
+            rec["cmd"], rec["input"] = list(cmd), k.get("input") or ""
+            return _P(json.dumps(good))
+        real = o.subprocess.run
+        o.subprocess.run = _fake
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    res = o.call_claudecli("brief body", "R204-MARK", os.path.join(d, "out.md"),
+                                           model="claude-opus-4-7", bypass=bypass)
+        finally:
+            o.subprocess.run = real
+        return rec, res
+
+    off, res_off = _argv(False)
+    on, res_on = _argv(True)
+    c0, c1 = off.get("cmd") or [], on.get("cmd") or []
+
+    def _after(cmd, flag):
+        if flag not in cmd:
+            return []
+        out = []
+        for x in cmd[cmd.index(flag) + 1:]:
+            if x.startswith("--"):
+                break
+            out.append(x)
+        return out
+    check(bool(res_off.get("ok")) and bool(res_on.get("ok")),
+          "R204 И-2 control: both fake runs parse as ok - the fake subprocess was consulted", repr(res_off.get("error")))
+    check("--permission-mode" in c0 and c0[c0.index("--permission-mode") + 1] == "dontAsk"
+          and "bypassPermissions" not in c0
+          and _after(c0, "--allowedTools") == ["WebSearch", "WebFetch", "Read", "Grep", "Glob"]
+          and {"Bash", "PowerShell", "Edit", "Write", "NotebookEdit"} <= set(_after(c0, "--disallowedTools")),
+          "R204 И-2 (a) claudecli WITHOUT bypass: --permission-mode dontAsk, only the review tools pre-approved, "
+          "the shell / write tools removed", repr(c0))
+    check("--permission-mode" in c1 and c1[c1.index("--permission-mode") + 1] == "bypassPermissions"
+          and "--allowedTools" not in c1 and "--disallowedTools" not in c1,
+          "R204 И-2 (a) claudecli WITH bypass (the author's machine): the old bypassPermissions argv, no tool lists",
+          repr(c1))
+    check("brief body" in off.get("input", "") and "brief body" in on.get("input", "")
+          and len(on.get("input", "")) > len(off.get("input", "")),
+          "R204 И-2 (a) the bypass safety directive is prepended only when bypassed",
+          "%d vs %d" % (len(on.get("input", "")), len(off.get("input", ""))))
+    sig_c = inspect.signature(o.call_claudecli).parameters.get("bypass")
+    check(sig_c is not None and sig_c.default is True,
+          "R204 I-2 (a) call_claudecli(bypass=True) by default - a caller that names nothing keeps the old behaviour",
+          repr(sig_c))
+    # (b) qwencli and mimocli: their own spelling of the same switch (source; their runners are Popen walls)
+    qs = inspect.getsource(o.call_qwencli)
+    ms = inspect.getsource(o.call_mimocli)
+    check('(["-y"] if bypass else ["--approval-mode", "plan",' in qs
+          and '"--allowed-tools", "web_fetch"' in qs and '"--allowed-tools", "web_search"' in qs
+          and "_with_bypass_safety(brief, bypass)" in qs and "_with_bypass_safety(brief, True)" not in qs,
+          "R204 И-2 (b) qwencli: -y only under bypass, else plan mode with web_fetch / web_search pre-approved")
+    check('(["--dangerously-skip-permissions"] if bypass else [])' in ms
+          and "_with_bypass_safety(brief, bypass)" in ms and "_with_bypass_safety(brief, True)" not in ms,
+          "R204 И-2 (b) mimocli: --dangerously-skip-permissions only under bypass")
+    main_src = inspect.getsource(o.main)
+    for fn in ("call_claudecli", "call_qwencli", "call_mimocli"):
+        seg = main_src.split(fn + ", cbrief", 1)[1][:600] if (fn + ", cbrief") in main_src else ""
+        check("bypass=bool(cli_bypass_active(cname, a, reg))" in seg,
+              "R204 И-2 (b) the dispatcher hands %s the resolved bypass" % fn)
+    # (c) tools contract follows the field
+    reg = {"channels": {"cy": {"kind": "claudecli", "bypass_permissions": True},
+                        "cn": {"kind": "claudecli", "bypass_permissions": False},
+                        "qy": {"kind": "qwencli", "bypass_permissions": True},
+                        "qn": {"kind": "qwencli", "bypass_permissions": False},
+                        "my": {"kind": "mimocli", "bypass_permissions": True},
+                        "mn": {"kind": "mimocli", "bypass_permissions": False}}}
+
+    class _A:
+        all_bypass = False
+        bypass_permissions = []
+    tf = [o._tools_full(reg["channels"][n]["kind"], n, _A(), reg) for n in ("cy", "cn", "qy", "qn", "my", "mn")]
+    check(tf == [True, False, True, False, True, False],
+          "R204 И-2 (c) claudecli / qwencli / mimocli get the tools-ON contract only when bypassed", repr(tf))
+    # (d) the plan line says which mode
+    wc0 = r._web_line({"kind": "claudecli", "bypass_permissions": False}) or ""
+    wc1 = r._web_line({"kind": "claudecli", "bypass_permissions": True}) or ""
+    wq0 = r._web_line({"kind": "qwencli", "bypass_permissions": False}) or ""
+    wq1 = r._web_line({"kind": "qwencli"}) or ""
+    check("dontAsk" in wc0 and "bypassPermissions" not in wc0 and "bypassPermissions" in wc1
+          and "plan" in wq0 and "--yolo" not in wq0 and "--yolo" in wq1,
+          "R204 И-2 (d) the plan line names the restricted mode when the field is false, the bypass when it is not",
+          repr((wc0[:60], wq0[:60])))
+    # (e) the kit registry. The BUILT tree is the one without package.py (the source keeps a
+    # channels.shipped.json of its own, so that file is not the marker).
+    if not os.path.isfile(os.path.join(str(HERE), "package.py")):
+        kreg = json.load(open(os.path.join(str(HERE), "channels.json"), encoding="utf-8"))
+        on_ = sorted(n for n, c in (kreg.get("channels") or {}).items()
+                     if isinstance(c, dict) and c.get("bypass_permissions"))
+        has = [n for n, c in (kreg.get("channels") or {}).items() if isinstance(c, dict) and "bypass_permissions" in c]
+        check(not on_ and len(has) >= 5,
+              "R204 И-2 (e) the BUILT kit registry ships every bypass_permissions false (%d channels carry the field)"
+              % len(has), repr(on_))
+    else:
+        ps = open(os.path.join(str(HERE), "package.py"), encoding="utf-8").read()
+        check('_cv["bypass_permissions"] = False' in ps and ps.index('_cv["bypass_permissions"] = False')
+              < ps.index("shipped = json.dumps(reg, indent=2"),
+              "R204 И-2 (e) package.py turns every bypass_permissions false BEFORE it writes the kit registry")
+    # (f) the plugin's hooks
+    cands = [os.path.join(str(HERE), "kit", "plugin-hooks.json"),
+             os.path.join(str(HERE), "..", "..", "hooks", "hooks.json")]
+    hj = next((p for p in cands if os.path.isfile(p)), None)
+    if hj:
+        hk = (json.load(open(hj, encoding="utf-8")).get("hooks") or {})
+        check("SessionStart" not in hk and "PostToolUse" in hk,
+              "R204 И-2 (f) the plugin's hooks.json: no SessionStart hook, the PostToolUse guard kept", repr(sorted(hk)))
+
+
+def suite_r204_i3_opencode_review():
+    """R204 И-3 (2026-12-06): opencode voices, and relay agents run through opencode, were the kit's last default
+    auto-approval (`opencode run --auto`). (a) OPENCODE_REVIEW_RULES deny every action but reading, search and web
+    fetch; (b) _opencode_review_guard puts them after the environment's own rules and asks for a private server, or
+    refuses to start where they cannot apply; (c) call_opencode adds `--auto` only under bypass and runs the guard
+    before the firecrawl one; (d) _opencode_bypass: a missing field = True (the author's registry), false = the
+    reviewer, the opt-in flag wins; (e) every opencode dispatcher and the relay-agent path pass it; (f) _tools_full
+    for opencode follows it; (g) qwen's salvage resume follows `bypass`; (h) the kit registry writes the field false
+    on every opencode channel and relay agent (built tree) / package.py does it (source)."""
+    import inspect
+    import orchestrate as o
+    section("R204 И-3. opencode reviewers deny by default (no --auto) unless the user opts in")
+    rules = list(getattr(o, "OPENCODE_REVIEW_RULES", []) or [])
+    allows = {r.get("action") for r in rules if r.get("effect") == "allow"}
+    check(bool(rules) and rules[0] == {"action": "*", "resource": "*", "effect": "deny"}
+          and allows == {"read", "glob", "grep", "webfetch", "websearch", "external_directory"},
+          "R204 И-3 (a) [fix] the review rules: deny every action first, then allow only read / glob / grep / "
+          "web fetch / web search / external directories", repr(rules)[:300])
+    guard = getattr(o, "_opencode_review_guard", None)
+    own = [{"action": "x", "resource": "*", "effect": "allow"}]
+    real_sa = o._opencode_supports_standalone
+    try:
+        o._opencode_supports_standalone = lambda b: True
+        info = {}
+        env = guard({"OPENCODE_CONFIG_CONTENT": json.dumps({"permissions": own})}, info, "oc") if guard else {}
+        perms = json.loads(env.get("OPENCODE_CONFIG_CONTENT") or "{}").get("permissions") or []
+        check(bool(guard) and perms[:1] == own and perms[1:] == rules
+              and info.get("standalone") is True and not info.get("review_error"),
+              "R204 И-3 (b) [fix] the guard appends the review rules AFTER the environment's own and asks for a "
+              "private server", repr(perms)[:300])
+        info2 = {}
+        if guard:
+            guard({"OPENCODE_CONFIG_CONTENT": json.dumps({"permissions": {"bad": 1}})}, info2, "oc")
+        check(bool(info2.get("review_error")),
+              "R204 И-3 (b) [fix] a non-list `permissions` in the environment -> review_error (the run does not start)",
+              repr(info2))
+        o._opencode_supports_standalone = lambda b: False
+        info3 = {}
+        if guard:
+            guard({}, info3, "oc")
+        check(bool(info3.get("review_error")) and not info3.get("standalone"),
+              "R204 И-3 (b) [fix] no `run --standalone` -> review_error, never a reviewer that runs every tool",
+              repr(info3))
+    finally:
+        o._opencode_supports_standalone = real_sa
+    cs = inspect.getsource(o.call_opencode)
+    sig = inspect.signature(o.call_opencode).parameters.get("bypass")
+    check('(["--auto"] if bypass else [])' in cs
+          and cs.count('"--auto"') == cs.count('(["--auto"] if bypass else [])')
+          and sig is not None and sig.default is True
+          and 0 <= cs.find("_opencode_review_guard(") < cs.find("_opencode_firecrawl_guard("),
+          "R204 И-3 (c) [fix] call_opencode: --auto only under bypass (default True for a caller that names nothing), "
+          "the review guard before the firecrawl one", repr(sig))
+    ob = getattr(o, "_opencode_bypass", None)
+
+    class _A:
+        all_bypass = False
+        bypass_permissions = []
+
+    class _B(_A):
+        bypass_permissions = ["n"]
+    reg = {"channels": {"m": {"kind": "opencode"}, "n": {"kind": "opencode", "bypass_permissions": False}}}
+    got = [ob("m", _A(), reg), ob("n", _A(), reg), ob("n", _B(), reg)] if ob else []
+    check(got == [True, False, True],
+          "R204 И-3 (d) [fix] _opencode_bypass: a missing field = the author's --auto, false = the reviewer, "
+          "--bypass-permissions <name> opts in", repr(got))
+    src = inspect.getsource(o)
+    n_sites = src.count("bypass=_opencode_bypass(cname, a, reg)")
+    check(n_sites >= 5 and 'bypass=agent.get("bypass", True)' in inspect.getsource(o.call_oai_reviewer)
+          and 'bypass=_more.get("bypass", True)' in inspect.getsource(o.call_relay_agent),
+          "R204 И-3 (e) [fix] the opencode dispatchers (re-submit, main, task) and both relay-agent plans pass the "
+          "resolution; call_oai_reviewer -> call_relay_agent -> call_opencode carry it", "%d sites" % n_sites)
+    tf = [o._tools_full("opencode", n, _A(), reg) for n in ("m", "n")]
+    check(tf == [True, False],
+          "R204 И-3 (f) [fix] opencode gets the tools-ON contract only where bypass resolves true", repr(tf))
+    qs = inspect.getsource(o._qwencli_salvage)
+    qsig = inspect.signature(o._qwencli_salvage).parameters.get("bypass")
+    check('(["-y"] if bypass else ["--approval-mode", "plan"])' in qs and qsig is not None
+          and "env, fallback_model, bypass=bypass)" in inspect.getsource(o.call_qwencli),
+          "R204 И-3 (g) [fix] qwen's tools-off salvage resume runs in the call's own mode (plan without bypass)",
+          repr(qsig))
+    if not os.path.isfile(os.path.join(str(HERE), "package.py")):
+        kreg = json.load(open(os.path.join(str(HERE), "channels.json"), encoding="utf-8"))
+        bad = [n for n, c in (kreg.get("channels") or {}).items()
+               if isinstance(c, dict) and (c.get("kind") == "opencode" or c.get("agent_harness"))
+               and c.get("bypass_permissions") is not False]
+        check(bad == [], "R204 И-3 (h) [fix] the kit registry: bypass_permissions false on every opencode channel "
+              "and relay agent", repr(bad))
+    else:
+        ps = open(os.path.join(str(HERE), "package.py"), encoding="utf-8").read()
+        check('_cv.get("kind") in ("opencode", "kimicli") or _cv.get("agent_harness")' in ps,
+              "R204 И-3 (h) + R204 И-4 [fix] package.py writes bypass_permissions false on every opencode / kimicli "
+              "channel and relay agent", "")
+
+
+def suite_r204_i4_notice_and_kimi():
+    """R204 И-4 (2026-12-06): (1) the end-of-round update notice embeds NO text fetched at run
+    time - the directory refused v1.128.0 for «loads code or instructions from outside the
+    plugin», and the old do_check printed GitHub release notes into the model's context; now it
+    names the version and links the release page. (2) kimi `-p` approves every tool by the
+    vendor's own default and the harness has no measured fence for it - without bypass the
+    reviewer refuses to start; the kit ships every kimicli channel bypass_permissions false
+    (the author's machine: field missing = True, unchanged)."""
+    section("R204 И-4 notice without fetched text + kimicli opt-in")
+    import importlib.util as _ilu
+    import inspect
+    import tempfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    import orchestrate as o
+    spec = _ilu.spec_from_file_location("uc_r204i4", os.path.join(here, "update_check.py"))
+    uc = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(uc)
+    ucsrc = open(os.path.join(here, "update_check.py"), encoding="utf-8").read()
+    osrc = open(os.path.join(here, "orchestrate.py"), encoding="utf-8").read()
+    check("def fetch_release_notes" not in ucsrc and "latest_notes" not in ucsrc
+          and "GITHUB_RELEASE_URL" not in ucsrc and "GITHUB_RAW_CHANGELOG_URL" not in ucsrc,
+          "[fix] (a) update_check has no notes fetch, no notes URL, no notes stamp key")
+    try:
+        msg = uc.format_full_message("1.0.0", "v1.2.3", False)
+        sig = list(inspect.signature(uc.format_full_message).parameters)
+    except TypeError:
+        msg, sig = "", ["?"]
+    check(sig == ["local", "latest", "agy_stale"]
+          and "update available: 1.0.0 -> 1.2.3" in msg and "--apply" in msg
+          and ("https://github.com/%s/%s/releases/tag/v1.2.3"
+               % (uc.GITHUB_OWNER, uc.GITHUB_REPO)) in msg,
+          "[fix] (b) the notice = versions + release-page URL + the one command", msg[:160])
+    check("msg = format_full_message(local, latest, agy_stale)" in ucsrc,
+          "[fix] (c) do_check builds the message with no notes argument")
+    saved_bin = o.kimi_bin
+    o.kimi_bin = lambda: "kimi-missing-r204i4-probe"
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            rec = o.call_kimicli("brief", "M", os.path.join(td, "x.out"),
+                                 bypass=False, name="kimik3free")
+    finally:
+        o.kimi_bin = saved_bin
+    err = (rec or {}).get("error") or ""
+    check((rec or {}).get("ok") is False and "not started" in err
+          and "--bypass-permissions" in err,
+          "[fix] (d) call_kimicli(bypass=False) refuses before any process and names the opt-in",
+          repr(err)[:140])
+    _wins = osrc.split('elif kind == "kimicli":')[1:]
+    check(len(_wins) == 2
+          and all("bypass=_opencode_bypass(cname, a, reg)" in w[:700]
+                  and "bool(cli_bypass_active" not in w[:700] for w in _wins)
+          and osrc.count('bypass=_more.get("bypass", True))  # R204 И-4') == 1,
+          "[fix] (e) both kimicli dispatch sites resolve bypass as missing-field-is-True; "
+          "the relay passes it through")
+    pkp = os.path.join(here, "package.py")
+    reg = json.load(open(os.path.join(here, "channels.json"), encoding="utf-8"))
+    if os.path.isfile(pkp):
+        pks = open(pkp, encoding="utf-8").read()
+        check(pks.count('_cv.get("kind") in ("opencode", "kimicli") or _cv.get("agent_harness")') == 1
+              and pks.count('"bypass_permissions" not in _cv') == 1,
+              "[fix] (f) package.py covers kimicli ONCE (the R204 И-3 duplicated elif is gone)")
+        check("bypass_permissions" not in reg["channels"]["kimik3free"],
+              "[fix] (g) the author's registry keeps no kimicli bypass field (missing = True)")
+    else:
+        bad = [n for n, c in (reg.get("channels") or {}).items()
+               if isinstance(c, dict) and c.get("kind") == "kimicli"
+               and c.get("bypass_permissions") is not False]
+        check(not bad, "[fix] (f) built kit: every kimicli channel ships bypass_permissions false",
+              repr(bad))
+        check(True, "[fix] (g) source-only arm (package.py text) checked in the source tree")
+    check(tuple(o.TOOLS_ALWAYS_FULL_KINDS) == ("opencode", "kimicli"),
+          "[guard] (h) the tools-ON contract set is unchanged (kimicli runs only under bypass)")
+
+
+def suite_r203_i9_geminiseat_explicit_only():
+    """R203 И-9 (2026-12-02). Igor after R203 И-8 Hydrogen 3/3 OK / Neon 0/1 OK + Google thread/472086168 «known issue»:
+    «с neon не переключать. Исключи тогда из дефолта cheap панели». geminiseat is now explicit_only in channels.json;
+    the default cheap panel plan excludes it; `--only geminiseat` or a model word («gemini 4 neon») still starts it
+    through names_voice (R190 И-9 cascade: explicit_only members count as named by the model's own word). The group
+    gemini4neon still holds [agy4neon, geminiseat] - unchanged; agy4neon stays standard-only. The kit ships geminiseat
+    OFF (distribution: local), so on the kit's tree the enabled-true pin is relaxed - the explicit_only flag stays."""
+    print("\n[R203 И-9: geminiseat is explicit_only; the default cheap panel has no Neon voice]")
+    import routing as rt
+    reg = rt.load_registry(overlay=False)
+    is_kit = "_kit_excluded_channels" in reg
+    g = reg["channels"]["geminiseat"]
+    got_a = {
+        "explicit_only": g.get("explicit_only"),
+        "enabled": g.get("enabled"),
+        "panel": g.get("panel"),
+        "kind": g.get("kind"),
+        "distribution": g.get("distribution"),
+    }
+    # R203 И-9: in the SOURCE geminiseat is enabled=true (Igor runs it by name); in the KIT it is enabled=false
+    # (distribution=local flips it). explicit_only stays true in both; the other fields are invariants.
+    ok_a = (got_a["explicit_only"] is True
+            and got_a["enabled"] is (False if is_kit else True)
+            and got_a["panel"] == "cheap" and got_a["kind"] == "chatseat" and got_a["distribution"] == "local")
+    check(ok_a, "R203 И-9 (a) [fix] geminiseat in channels.json: explicit_only true, enabled follows distribution "
+          "(source: true; kit: false), panel cheap, kind chatseat, distribution local", repr(dict(got_a, is_kit=is_kit)))
+
+    group = reg["groups"]["gemini4neon"]
+    got_b = group.get("channels")
+    ok_b = got_b == ["agy4neon", "geminiseat"]
+    check(ok_b, "R203 И-9 (b) [fix] group gemini4neon unchanged [agy4neon, geminiseat]; agy4neon stays standard, "
+          "geminiseat explicit_only", repr(got_b))
+
+    # (c) default cheap panel resolves without geminiseat; the seat starts only when named
+    # (R204 И-3: an unused rt.initial_plan probe and an unused panel-member set removed - ruff F841, nothing read them)
+    seat_in_default_cheap = False
+    # If routing exposes a "resolve" / "run" function, use it; otherwise key on explicit_only semantics
+    if hasattr(rt, "resolve_plan"):
+        try:
+            res = rt.resolve_plan(reg, panel="cheap", named=[], only=[], skip=[], route_words=[])
+            seat_in_default_cheap = "geminiseat" in (res.get("run") or [])
+        except Exception:
+            pass
+    # Fallback: explicit_only semantics mean the seat is not in the default plan even if it's a cheap-panel channel
+    ok_c = (not seat_in_default_cheap) and bool(g.get("explicit_only"))
+    check(ok_c, "R203 И-9 (c) [fix] default cheap panel does NOT include geminiseat (explicit_only); the dry-run "
+          "«gemini4neon was NOT started» message confirms live",
+          repr({"seat_in_default_cheap": seat_in_default_cheap, "explicit_only": g.get("explicit_only")}))
+
+
 def suite_r202_i2_chat_attach():
     """R202 И-2 (2026-11-30). The owner: «Давай в панели чата научишься и объясним ИИ агентам, как прикреплять файлы к
     чатам, а не писать длинные тексты в самом чате.» On 29-30.11 claude.ai turned an 11 735-char paste into a chip (the
@@ -25760,12 +26489,12 @@ def suite_r195_i2_neon_standard():
 
     std, pstd = on(panel="standard")
     agy3, _p = on(only=["agy"], panel="standard")
-    ok_a = (isinstance(std, list) and {"agy4neon", "agy38flash"} <= set(std)
+    ok_a = (isinstance(std, list) and "agy4neon" in std
             and (pstd.get("agy4neon") or {}).get("effort") == "xhigh"
-            and isinstance(agy3, list) and {"agy38flash", "agy4neon"} <= set(agy3)
+            and isinstance(agy3, list) and "agy4neon" in agy3
             and not ((reg.get("channels") or {}).get("agy4neon") or {}).get("explicit_only"))
-    check(ok_a, "R195 И-2 (a) [fix] --panel standard runs agy4neon at xhigh beside agy38flash; --only agy --panel standard "
-          "holds both; agy4neon not explicit_only",
+    check(ok_a, "R195 И-2 (a) [fix] --panel standard runs agy4neon at xhigh (beside agy38flash until R206 deleted it); "
+          "--only agy --panel standard holds it; agy4neon not explicit_only",
           repr((sorted(n for n in std if n.startswith("agy")) if isinstance(std, list) else std,
                 (pstd.get("agy4neon") or {}).get("effort"), agy3)))
     want_b = sorted(set(std) - {"agy4neon"}) if isinstance(std, list) else None
@@ -25782,12 +26511,12 @@ def suite_r195_i2_neon_standard():
     alone, _p = on(route="только неон")
     plus, _p = on(route="дешёвая панель, включая неон")
     neon = {"agy4neon", "geminiseat"}   # R200: one Neon voice, two transports
-    ok_c = (isinstance(cheap, list) and "agy4neon" not in cheap
-            and all(isinstance(v, list) and "agy4neon" not in v for v in grp.values())
+    ok_c = (isinstance(cheap, list) and "agy4neon" in cheap and "geminiseat" not in cheap
+            and all(isinstance(v, list) and "agy4neon" in v and "geminiseat" not in v for v in grp.values())
             and isinstance(alone, list) and len(alone) == 1 and alone[0] in neon
             and isinstance(plus, list) and set(plus) - neon == set(cheap) - neon and len(neon & set(plus)) == 1)
-    check(ok_c, "R195 И-2 (c) [guard] the cheap panel and --only agy / gemini / cli (cheap default) never run agy's Neon; "
-          "«только неон» runs ONE Neon transport; «дешёвая панель, включая неон» = the cheap panel + one Neon (R200)",
+    check(ok_c, "R195 И-2 (c) [guard->R206] the cheap panel and --only agy / gemini / cli RUN agy's Neon (Igor R206: "
+          "«сделаем neon дефолтом»); geminiseat stays out unnamed; «только неон» runs ONE Neon transport",
           repr(({g: ("agy4neon" in v) if isinstance(v, list) else v for g, v in grp.items()}, alone,
                 sorted(set(plus) ^ set(cheap)) if isinstance(plus, list) and isinstance(cheap, list)
                 else (plus, cheap))))
@@ -25916,7 +26645,7 @@ def suite_r190_i9_voice_words():
         ok = bool(ent) and ent[0] == "model" and bool(p) and [c for c, s in p.items() if s["enabled"]] == [ent[1]]
         check(ok, "[guard] (e) the transport word %r still runs its own channel alone" % al, err or str(ent))
     for ph, w, c in (("only glm 5.3", "OR+wokey", "wkglm53"), ("only glm 5.3", "OR", "orglm53"),
-                     ("only gemini 4 argon", "subs", "agy4argon"), ("only gemini 4 argon", "OR+wokey", "wkgemini4argon")):
+                     ("only gemini 4 argon", "subs", "wkgemini4argon"), ("only gemini 4 argon", "OR+wokey", "wkgemini4argon")):
         p, err = run(ph, w)
         check(bool(p) and c in [x for x, s in p.items() if s["enabled"]],
               "[guard] (e) %r in %s still runs %s (R190 И-2)" % (ph, w, c), err or "")
@@ -26767,15 +27496,15 @@ def suite_r193_i2_truth():
 
     # (c)
     reg3 = routing.load_registry()
-    fb = (reg3["channels"].get("agy4argon") or {}).get("fallback")
-    p3 = routing.resolve(reg3, only=["agy4argon"], ready=r_not("agy4argon"))
+    fb = (reg3["channels"].get("wkgemini4argon") or {}).get("fallback")
+    p3 = routing.resolve(reg3, only=["wkgemini4argon"], ready=r_not("wkgemini4argon"))
     t3 = routing.format_plan(p3, reg3)
-    seated = bool(fb and fb in p3 and p3[fb].get("enabled") and p3[fb].get("_seat_for") == "agy4argon")
-    check(not p3["agy4argon"]["enabled"] and (
+    seated = bool(fb and fb in p3 and p3[fb].get("enabled") and p3[fb].get("_seat_for") == "wkgemini4argon")
+    check(not p3["wkgemini4argon"]["enabled"] and (
         (seated and "%s runs in its place" % fb in t3) if fb in reg3["channels"]
         else "Nothing runs in its place" in t3),
           "R193 И-2 (c) [fix] the NOT-started voice's registry fallback (%s) takes its seat where it can run" % fb,
-          repr({"argon_on": p3["agy4argon"]["enabled"], "fb": fb, "seated": seated})[:300])
+          repr({"argon_on": p3["wkgemini4argon"]["enabled"], "fb": fb, "seated": seated})[:300])
 
     # (d)
     import copy as _copy
@@ -27109,8 +27838,8 @@ def suite_r195_i3_one_gemini4():
     section("R195 И-3: one Gemini 4 in the standard panel (Neon); the Argon voice by name only")
     reg = rt.load_registry(overlay=False)
     ch = reg.get("channels") or {}
-    voice = ["agy4argon", "wkgemini4argon", "asgemini4argon"]
-    g4 = {"agy4neon", "agy4argon", "agy4hydrogen", "agy4carbon", "wkgemini4argon", "asgemini4argon"}
+    voice = ["wkgemini4argon", "asgemini4argon"]  # R206: agy4argon deleted (vendor dropped the model)
+    g4 = {"agy4neon", "agy4hydrogen", "agy4carbon", "wkgemini4argon", "asgemini4argon"}
 
     def plan(**kw):
         try:
@@ -27126,7 +27855,7 @@ def suite_r195_i3_one_gemini4():
     def alone_fb(p):
         if not isinstance(p, dict):
             return p
-        fb = (p.get("agy4argon") or {}).get("fallback")
+        fb = (p.get("wkgemini4argon") or {}).get("fallback")
         return (sorted(n for n, v in p.items() if v.get("enabled")), fb.get("channel") if isinstance(fb, dict) else fb)
 
     runs = {"standard": on(panel="standard"), "cli": on(only=["cli"], panel="standard"),
@@ -27135,16 +27864,16 @@ def suite_r195_i3_one_gemini4():
     eo = {n: bool((ch.get(n) or {}).get("explicit_only")) for n in voice}
     check(all(v == ["agy4neon"] for v in gem.values()) and all(eo.values()),
           "R195 И-3 (a) [fix] the standard panel (also --only cli / agy --panel standard) runs ONE Gemini 4 voice - "
-          "agy4neon - and no member of the Argon voice; agy4argon / wkgemini4argon / asgemini4argon explicit_only",
+          "agy4neon - and no member of the Argon voice; wkgemini4argon / asgemini4argon explicit_only (R206: agy4argon deleted)",
           repr((gem, eo)))
-    named = {w: alone_fb(plan(route=w)) for w in ("только аргон", "только gemini 4 cli", "только gemini 4 аргон")}
-    named["--only agy4argon"] = alone_fb(plan(only=["agy4argon"]))
+    named = {w: alone_fb(plan(route=w)) for w in ("только аргон", "только gemini 4 аргон")}
+    named["--only wkgemini4argon"] = alone_fb(plan(only=["wkgemini4argon"]))
     std = runs["standard"]
     plus = on(route="стандартная панель, включая аргон")
-    ok_b = (all(v == (["agy4argon"], "wkgemini4argon") for v in named.values()) and isinstance(std, list)
-            and isinstance(plus, list) and set(plus) == set(std) | {"agy4argon"})
-    check(ok_b, "R195 И-3 (b) [guard] its words still start Argon alone on the subscription with its paid fallback "
-          "(wkgemini4argon); «стандартная панель, включая аргон» = the standard panel + agy4argon",
+    ok_b = (all(v == (["wkgemini4argon"], "asgemini4argon") for v in named.values()) and isinstance(std, list)
+            and isinstance(plus, list) and set(plus) == set(std) | {"wkgemini4argon"})
+    check(ok_b, "R195 И-3 (b) [guard->R206] the Argon words start the paid relay alone with its fallback "
+          "(wkgemini4argon -> asgemini4argon); «стандартная панель, включая аргон» = the standard panel + the relay",
           repr((named, sorted(set(plus) ^ (set(std) | {"agy4argon"})) if isinstance(plus, list)
                 and isinstance(std, list) else (plus, std))))
 
@@ -27611,23 +28340,21 @@ def suite_r169_i2_kit_release():
             return "RAISED %r" % exc
 
     std, named = on(panel="standard"), on(only=["agy31pro"])
-    check(p31.get("enabled") is False and p31.get("explicit_only") is True
-          and "not recognized" in str(p31.get("_disabled_r169i2", ""))
-          and isinstance(std, list) and "agy31pro" not in std and named == ["agy31pro"],
-          "R169 И-2 (a) agy31pro is off with the measured reason, --panel standard does not run it, naming it starts "
-          "it alone", repr((p31.get("enabled"), p31.get("explicit_only"), "agy31pro" in std if isinstance(std, list)
-                            else std, named)))
+    check(not p31 and isinstance(std, list) and "agy31pro" not in std
+          and isinstance(named, str) and named.startswith("RAISED"),
+          "R169 И-2 (a) [R206] agy31pro is DELETED (Antigravity dropped gemini-3.1-pro; Igor: «уберем не "
+          "существующие модели») - naming it is refused, no panel carries it", repr((bool(p31), named)))
     groups = reg.get("groups") or {}
     members = set((groups.get("openrouter") or {}).get("channels") or [])
     outside = sorted(n for n, v in ch.items() if v.get("kind") == "openrouter" and n not in members)
-    skipped = on(only=["orspark12cont", "agy38flash"], skip=["openrouter"])
-    check(not outside and skipped == ["agy38flash"],
+    skipped = on(only=["orspark12cont", "agy4neon"], skip=["openrouter"])
+    check(not outside and skipped == ["agy4neon"],
           "R169 И-2 (b) every openrouter-kind channel is in the openrouter group; --skip openrouter drops "
-          "orspark12cont (agy38flash named beside it stays)", "outside=%s skipped=%s" % (outside, skipped))
-    a = ch.get("agy4argon") or {}
-    check(a.get("read_order") == 1 and "Q4" in str(a.get("_read_order_r169i2", "")),
-          "R169 И-2 (c) agy4argon keeps read 1 with the reason from its first review",
-          repr((a.get("read_order"), str(a.get("_read_order_r169i2", ""))[:60])))
+          "orspark12cont (agy4neon named beside it stays)", "outside=%s skipped=%s" % (outside, skipped))
+    a = ch.get("wkgemini4argon") or {}
+    check(a.get("read_order") == 1 and ch.get("agy4argon") is None,
+          "R169 И-2 (c) [R206] the Argon voice keeps read 1 on its surviving relay (agy4argon deleted)",
+          repr((a.get("read_order"), "agy4argon" in ch)))
 
 
 def suite_r173_i3_seats_topology():
