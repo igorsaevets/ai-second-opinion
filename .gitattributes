@@ -1,0 +1,16 @@
+# Normalise to LF in the repository and on checkout.
+#
+# Without this, a clone on Windows checks out install.sh with CRLF endings, and bash then fails
+# with `bad interpreter: /usr/bin/env bash^M` for anyone who copies that file to a Mac or Linux
+# box. The generator already writes LF; this makes git stop helpfully undoing that.
+* text=auto eol=lf
+
+# No other eol rule (R154 И-9). Until 1.113.6 a `*.ps1` rule asked for CRLF, and Anthropic's plugin
+# directory refused the repository before scanning it; its instruction: "Add eol=lf to every line-ending
+# rule, in place of any other eol setting, or delete the rule". PowerShell runs a script with LF endings.
+
+# Never touch these.
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary

@@ -1,0 +1,23 @@
+{
+  "name": "model-orchestration",
+  "description": "Run one brief past every configured external reviewer model in parallel - the API and CLI channels declared in channels.json - and verify each one actually did the work.",
+  "version": "1.130.0",
+  "author": {
+    "name": "igorsaevets"
+  },
+  "homepage": "https://secondai.net",
+  "repository": "https://github.com/igorsaevets/ai-second-opinion",
+  "documentationUrl": "https://github.com/igorsaevets/ai-second-opinion/tree/directory#readme",
+  "supportUrl": "https://github.com/igorsaevets/ai-second-opinion/issues",
+  "privacyPolicyUrl": "https://github.com/igorsaevets/ai-second-opinion/blob/directory/PRIVACY.md",
+  "license": "MIT",
+  "keywords": [
+    "review",
+    "second-opinion",
+    "codex",
+    "gemini",
+    "verification",
+    "fact-checking",
+    "citations"
+  ]
+}
