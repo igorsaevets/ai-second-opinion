@@ -295,10 +295,10 @@ arrived in the UNASKED section or under "what are we missing". Always include th
 brief, and when reading results, **always read the UNASKED section and all other unsolicited
 observations** — not just the answers to the questions you asked.
 
-🔴 **Read while the round runs (R193, the operator 2026-11-20).** Launch it in the background, then
-loop `orchestrate.py --wait <RUN_DIR>` (Claude Code: `run_in_background`; other agents: a tool
-timeout ≥ 10 min). Read each READ NOW answer YOURSELF, smart-first (★ = the mandatory minimum; 3s
-only if room remains; never via sub-agents), then append `## <FILE>.md` + findings to
+🔴 **Read each answer WHOLE (a digest is not reading), in the NEXT prompt** (/compact
+first; out of room, defer, never shrink - 2026-12-08). While it runs: loop
+`orchestrate.py --wait <RUN_DIR>` (`run_in_background`, or a 10-min tool timeout). Read each
+TO READ answer YOURSELF, smart-first (★ = mandatory; 3s last; no sub-agents), then append `## <FILE>.md` + findings to
 `<RUN_DIR>/READING.md` — your memory across `/compact` (after one: `--progress <RUN_DIR>` + READING.md; folder lost: `--rounds`).
 FAILED = will not answer, never «still working». NEVER READ (Nemotron): never open, grep or count it
 (written into hidden `.never-read/`, gzipped at the end). A plan's «NOT started» voice is not offered here.

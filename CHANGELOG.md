@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.130.0 — 2026-12-09
+
+- **A separate edition for Claude's plugin directory, on the `directory` branch.** The directory judges a plugin
+  folder by what its code and text can do, so it gets a reduced build of this same source and version: no hooks, no
+  writer of any tool's settings, no per-run options that loosen a reviewer's tool approvals, and two channels fewer
+  (the Kimi CLI and Muse Code). This branch, `main`, keeps every feature and is what the scripts and the marketplace
+  install. The `directory` branch has its own README and a CI check that fails if such a switch reaches it.
+
+- **Read every answer whole, in a prompt with room for all of them.** `PROGRESS.md` and `HANDOFF.md` print the rule above their lists: a section, a grep or a digest of an answer is not reading it; the prompt that launched the panel after other work, or a large context, does not start reading - it ends, `/compact`, and the next prompt reads; out of room mid-way, the rest waits for the next prompt. The live list is called **TO READ** (it was READ NOW), and the 3s are read last instead of skipped when the room runs out.
+- **REPORT.md has a «Money» section**: each channel that reported a cost, the total (a floor, not the bill), the metered channels that came back with no figure, and the OpenRouter key's ledger beside the sum. The registry's `cost` rides into each channel's record as `billing`.
+- **A never-read answer is written once, in `.never-read/`.** The end-of-round writer put a second copy into the run folder; `HANDOFF.md` listed it twice, and its never-read line counts the files the folder holds.
+- New selftest suite: `suite_r205_i2_reading_and_money`.
+
 ## 1.129.1 — 2026-12-08
 
 Docs only. The README, README.ru and INSTALL lines about the Claude Code reviewers still said they run with permission prompts bypassed and linked a SECURITY.md heading that 1.129.0 renamed. They now say what 1.129.0 does (web and read tools only, unless you opt in for one run) and link «Permission controls in the published kit». No code changed.

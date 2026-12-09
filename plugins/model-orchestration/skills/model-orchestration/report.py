@@ -127,6 +127,63 @@ def _rows(d):
     return out
 
 
+def _usd(v):
+    """A dollar figure from the record, or None - never a guess (a bool is not a figure)."""
+    try:
+        return None if v is None or isinstance(v, bool) else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _money_section(d):
+    """R205 И-2 (2026-12-08): what the paid calls of this round cost, per channel and in total. krokai's K190 session
+    promised its owner «суммы в REPORT.md» and found none: `usd` lived per channel in diagnostics.json and in one line
+    of run.log, so the paid part of a round was invisible unless someone added it up by hand. The same rules as that
+    run.log line (orchestrate.py, «cost reported BY THE VENDORS»): every channel with a figure, a FAILED channel that
+    still spent marked, the total a floor - plus what only this record can say: which METERED channels came back with
+    no figure (the registry's `cost`, stamped as `billing`), and the OpenRouter key's own ledger beside the sum."""
+    recs = {n: (r if isinstance(r, dict) else {}) for n, r in (d.get("channels") or {}).items()}
+    priced = sorted((n, _usd(r.get("usd"))) for n, r in recs.items() if _usd(r.get("usd")) is not None)
+    has_billing = any("billing" in r for r in recs.values())
+    nofig = sorted(n for n, r in recs.items() if _usd(r.get("usd")) is None and r.get("billing") == "metered")
+    unver = sorted((n, _usd(r.get("usd_reported_unverified"))) for n, r in recs.items()
+                   if _usd(r.get("usd_reported_unverified")) is not None)
+    L = ["## Money — what the paid calls cost", ""]
+    if priced:
+        L.append("| channel · model | $ | where the figure comes from |")
+        L.append("|---|---:|---|")
+        for n, v in priced:
+            r = recs[n]
+            L.append("| `%s` · %s | %.4f%s | %s |" % (
+                n, r.get("model") or _UNKNOWN, v, "" if (r.get("ok") or not v) else " (FAILED - spent anyway)",
+                "an estimate: list price × tokens (the relay reports no cost; can be above the bill)"
+                if r.get("usd_estimated") else "reported with the call"))
+        L.append("| **total** | **%.4f** | %d channel(s) with a figure |" % (sum(v for _, v in priced), len(priced)))
+    else:
+        L.append("No channel reported a cost this round.")
+    L.append("")
+    if nofig:
+        L.append("🔴 **Metered (paid per call) but no figure came back:** %s - what they cost is not recorded here "
+                 "and is NOT in the total." % ", ".join("`%s`" % n for n in nofig))
+        L.append("")
+    if unver:
+        L.append("Reported by a subscription CLI and NOT counted (whether it is a charge is unverified): %s."
+                 % ", ".join("`%s` $%.4f" % (n, v) for n, v in unver))
+        L.append("")
+    km = d.get("openrouter_key_meter")
+    if isinstance(km, dict) and _usd(km.get("delta_usd")) is not None:
+        L.append("OpenRouter key ledger (`GET /credits` before and after the round): moved $%.4f; the per-response "
+                 "cost fields of its channels sum to $%.4f. A delta above that is usually search fees; far above, "
+                 "another process on the same key."
+                 % (_usd(km.get("delta_usd")), _usd(km.get("summed_from_responses_usd")) or 0.0))
+        L.append("")
+    L.append("The total is a floor, not the bill: subscriptions and free tiers are not billed per call%s."
+             % ("" if has_billing else "; this record carries no billing class per channel (written before "
+                                       "R205 И-2), so a metered channel without a figure cannot be named"))
+    L.append("")
+    return L
+
+
 def render(d):
     L = []
     inv = d.get("invocation") or {}
@@ -350,6 +407,9 @@ def render(d):
              "tokens and tool-call counts; the agy channels report everything; the OpenRouter "
              "channels report tokens but not tool calls.")
     L.append("")
+
+    # ---- R205 И-2: the money, before the tokens - the paid part of the round on the page a reader opens.
+    L += _money_section(d)
 
     # ---- R146 И-4: tokens per model. Igor 2026-10-08 asked to see, per model, how much it was
     # given and how much it produced. The vendor meters below never answered that: a CLI agent

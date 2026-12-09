@@ -2503,6 +2503,10 @@ def stamp_reading_fields(results):
         # block said «read EVERY file».
         if isinstance(_r, dict) and "never_read" not in _r:
             _r["never_read"] = _registry_default(_cn, "never_read", None) is True
+        # R205 И-2: the registry's billing class (`cost`: metered / subscription / free / ...) for REPORT.md's money
+        # section - it names a metered channel that came back without a $ figure instead of leaving it out silently.
+        if isinstance(_r, dict) and "billing" not in _r:
+            _r["billing"] = _registry_default(_cn, "cost", None)
     return results
 
 
@@ -2572,10 +2576,17 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
         # `answer_copy`) - the same answer as the table's file, not a second opinion to compare against.
         copy_of = {str(_r.get("answer_copy")).lower(): _cn for _cn, _r in (results or {}).items()
                    if isinstance(_r, dict) and _r.get("answer_copy")}
-        files, sidecars, attempts = [], [], []
+        files, sidecars, attempts, twins, _names = [], [], [], [], set()
         for fn, p in _answer_files(outdir):          # R193 И-3: + the plain answers in .never-read/
             if not fn.endswith(".md") or fn in skip:
                 continue
+            # R205 И-2: one name, one row. t374 (2026-12-07) had NVNEMOTRON3ULTRA.md in the run folder AND in
+            # `.never-read/` (the end-of-round writer ignored that folder - _final_answer_path), and HANDOFF printed its
+            # row, its note, the «never» list and the resume block's exclusion twice.
+            if fn.lower() in _names:
+                twins.append(fn)
+                continue
+            _names.add(fn.lower())
             # R144 И-7 (H18): the harness's own quote check of an answer (B-9 sidecar) is neither an
             # answer nor a foreign file; v1.108.0 listed it as both.
             if fn.lower().endswith(".quote-verify.md"):
@@ -2660,6 +2671,8 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
                                 and not _answer_on_disk(outdir, str(r["answer_file"])))
 
         L = ["# Handoff — what this round produced, and what reading it costs", "",
+             # R205 И-2: the reading rule at the TOP - the /compact block at the end used to be the only place naming it.
+             *([_reading_rule_text("handoff", len(readable), est), ""] if readable else []),
              "**Which files exist** was read off the filesystem — a directory listing of `%s` "
              "taken after the run, never a projection of what the harness believed it wrote. "
              "Round 46 lost 317 KB of reviews to a hand-built list and this file exists so that "
@@ -2705,6 +2718,9 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
             L += ["🔴 **On disk but claimed by no channel record:** %s. Something wrote into this "
                   "folder that this run did not produce, or a record lost its file name."
                   % ", ".join("`%s`" % o for o in orphans), ""]
+        if twins:
+            L += ["📎 **Listed once, found twice:** %s - the same answer-file name in the run folder and in `%s/`; "
+                  "the row above is the run folder's copy." % (", ".join("`%s`" % x for x in twins), NEVER_READ_DIR), ""]
         if sidecars:
             _sc = ".quote-verify.md"
             L += ["📎 **Harness sidecars, not answers:** %s - the harness's own check of the quotes "
@@ -2797,7 +2813,8 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
               "",
               "The table above is sorted by `read`: **1** = frontier reasoners — open these "
               "first; **2** = mid tier; **3** = flash-class and measured-weak voices — open "
-              "them only if context room remains (the tiers are `read_order` in "
+              "them last; if the context runs out first, they wait for the next prompt, never a skim (the tiers "
+              "are `read_order` in "
               "`channels.json`; re-tier there as models rotate). Read the answers yourself "
               "rather than delegating to sub-agents: a sub-agent starts with none of this "
               "session's context and returns a summary, and the value of a panel is the "
@@ -2836,7 +2853,8 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
               "",
               "If the session that ordered this round is already large, reading %s tokens of "
               "reviews into it is how a panel gets paid for and then not read. The harness does "
-              "not know how full that context is and does not guess. If it is tight: run "
+              "not know how full that context is and does not guess. If it is large, or it launched the panel "
+              "after other work (the rule at the top of this file): run "
               "`/compact`, then send the block below — it is self-contained."
               % f"~{est:,}".replace(",", " "),
               "",
@@ -2856,14 +2874,18 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
                "колонке `read` не открывай, не отдавай суб-агенту и не учитывай ни в одном подсчёте "
                "(`never_read` в channels.json, правило оператора). Не собирай список руками: он в HANDOFF.md."
                % (", ".join("`%s`" % f["file"] for f in unread), len(readable), f"{est:,}".replace(",", " "))),
-              "Порядок — колонка `read` в таблице HANDOFF.md: сначала 1 (умные), потом 2; "
-              "тройки (flash-класс) — только если остался бюджет контекста. Читай сам, "
+              "Порядок — колонка `read` в таблице HANDOFF.md: сначала 1 (умные), потом 2, "
+              "тройки (flash-класс) последними. Читай сам, "
               "суб-агентам чтение не отдавай.",
               "Строку со ★ прочитай САМ в любом случае — это обязательный минимум, даже "
               "если больше ни на что не хватит контекста.",
               "Читай ВЕСЬ ответ целиком — не только ответы на вопросы брифа, но и блок "
               "UNASKED и всё иное, что пишут модели. Самая ценная находка часто приходит "
               "именно там, а не в прямых ответах.",
+              "Целиком = каждый файл до маркера конца: раздел, grep, фильтр скриптом или дайджест — это НЕ "
+              "прочитано. Не хватает контекста на всё — не ужимай: после каждого файла пиши в READING.md "
+              "(в папке раунда) заголовок `## <ФАЙЛ>.md` и находки, а остальное читай в следующем промте после "
+              "/compact.",
               "По каждой находке: принял / отклонил с доказательством / в бэклог. "
               "Совпадения между каналами считай отдельно от одиночных мнений.",
               ("Маркер конца ответа: %s. Файл без него на последней строке — неполный."
@@ -2895,7 +2917,8 @@ def write_handoff(outdir, results, marker=None, brief=None, panel=None, started=
                    (" (%s)" % ", ".join(_over)) if _over else "",
                    ("; declared TRUNCATED-BY-LIMIT: " + ", ".join(_trunc)) if _trunc else ""))
         log("  Reading order: the HANDOFF.md table is sorted smart-first (read 1 -> 3); read "
-            "the answers yourself, 3s only if context room remains. A ★ row is the mandatory "
+            "the answers yourself, each WHOLE, 3s last - out of room, the rest waits for the next prompt "
+            "(R205 И-2). A ★ row is the mandatory "
             "minimum - read it yourself even when nothing else fits.")
         log("  The manifest and a ready-to-paste resume prompt are in %s"
             % os.path.join(os.path.abspath(outdir), "HANDOFF.md"))
@@ -2980,6 +3003,38 @@ def _dur(s):
     return ("%dh %02dm" % (s // 3600, s % 3600 // 60)) if s >= 3600 else ("%dm %02ds" % (s // 60, s % 60))
 
 
+# R205 И-2 (2026-12-08): ONE home for the reading rule PROGRESS.md and HANDOFF.md print ABOVE their lists. On 2026-12-07
+# a session read a panel while it ran, in the prompt that launched it, by digest («вердикты + UNASKED»), and stopped at
+# 5 of 14 when the operator wrote the words quoted below: PROGRESS.md (R193) offered «READ NOW» with no condition on the
+# reader's context, and HANDOFF.md named /compact only at its end. The harness still cannot see how full a reader's
+# context is (write_handoff's docstring); it puts the rule where the reader decides, with the price in tokens.
+READING_RULE_QUOTE = "«Второе мнение читай в след. промте, а не экономно сейчас»"
+
+
+def _reading_rule_text(where, n_files, tokens, n_running=0):
+    """The reading rule as one paragraph: every answer WHOLE, in a prompt with room for all of them; a section / a
+    filter / a digest is not reading; the prompt that launched the panel after other work, or a large context, defers
+    to the next prompt; out of room mid-way, the rest waits - defer, never shrink. `where`: "progress" (PROGRESS.md,
+    voices may still run) or "handoff" (HANDOFF.md, the round ended); `tokens` in HANDOFF's estimate (CHARS_PER_TOKEN)."""
+    tok = "~%s tokens" % f"{int(tokens or 0):,}".replace(",", " ")
+    if where == "progress":
+        head = ("🔴 **Read every answer WHOLE, in a prompt that has room for all of them** - unread now: %d file(s), "
+                "%s%s." % (n_files, tok, (", and %d voice(s) still running" % n_running) if n_running else ""))
+        nxt = ("end it, `/compact`, and read in the next one (`orchestrate.py --progress <this folder>` there shows "
+               "what is unread)")
+    else:
+        head = ("🔴 **Read every answer file WHOLE, in a prompt that has room for all of them: %d file(s), %s.**"
+                % (n_files, tok))
+        nxt = "`/compact`, then send the block at the end of this file and read in the next prompt"
+    conds = ["it launched the panel after other work", "your context is already large"] + (
+        ["this prompt will end before the running voices do"] if n_running else [])
+    when = "if " + (", if ".join(conds[:-1]) + (", or if " if len(conds) > 2 else " or if ") + conds[-1])
+    return (head + " A section, a grep or script filter, or a digest of an answer is NOT reading it - READING.md gets a "
+            "`## <FILE>.md` heading only for a file read to its end. Do not start in this prompt %s: %s. Context "
+            "running out mid-way: stop, and the rest waits for the next prompt. Defer, never shrink (the operator, "
+            "2026-12-08: %s)." % (when, nxt, READING_RULE_QUOTE))
+
+
 def render_progress(snap, read=(), now=None, alive=None):
     """PROGRESS.md text from a progress snapshot. `read` = upper-cased file names with a READING.md heading; `alive`
     = whether the harness pid runs (None: not checked). Shared by the harness and `--progress` / `--wait`."""
@@ -3014,8 +3069,12 @@ def render_progress(snap, read=(), now=None, alive=None):
     if snap.get("phase") and not ended:
         L.append(str(snap["phase"]))
     L.append("")
+    if todo or (running and not stopped and not ended):
+        # R205 И-2 (2026-12-08): the reading rule ABOVE the list it governs (one home: _reading_rule_text).
+        L += [_reading_rule_text("progress", len(todo), sum(int(r.get("bytes") or 0) for r in todo) // CHARS_PER_TOKEN,
+                                 0 if (stopped or ended) else len(running)), ""]
     if todo:
-        L.append("READ NOW (smart-first, ★ first): " + ", ".join(
+        L.append("TO READ, each file WHOLE (smart-first, ★ first): " + ", ".join(
             "%s%s (~%.1fK tok%s)" % ("★ " if r.get("must_read") else "", r.get("file"), (r.get("bytes") or 0) / 4000.0,
                                      ", PARTIAL" if r.get("state") == "partial" else "") for r in todo))
     elif ended:
@@ -3058,9 +3117,10 @@ def render_progress(snap, read=(), now=None, alive=None):
         size = ("%d B ~%.1fK tok" % (r["bytes"], r["bytes"] / 4000.0)) if (shown and r.get("bytes")) else ""
         rd = "yes" if shown and str(r.get("file") or "").upper() in read else ""
         L.append("| %s | %s | %s | %s | %s |" % (voice, r.get("file") if shown else "-", state, size, rd))
-    L += ["", "How to read while it runs (R193): read each READ NOW file yourself, smart-first; after each one append "
-          "`## <FILE>.md` + your findings (accepted / rejected / backlog, UNASKED) to READING.md in this folder - it "
-          "survives /compact, and `--progress` counts it as read. A FAILED voice will not answer (its fallback row, "
+    L += ["", "How to read (R193; the rule above, 2026-12-08): in the reading prompt, read each TO READ file yourself, "
+          "WHOLE, smart-first; after each one append `## <FILE>.md` + your findings (accepted / rejected / backlog, "
+          "UNASKED) to READING.md in this folder - it survives /compact, and `--progress` counts it as read; a file "
+          "you only skimmed gets no heading. A FAILED voice will not answer (its fallback row, "
           "if any, is that voice now). Every conclusion says how many voices it rests on. Next event: "
           "`orchestrate.py --wait <this folder>`; the state at any time: `orchestrate.py --progress <this folder>`.",
           ""]
@@ -3229,6 +3289,16 @@ def _channel_answer_path(outdir, cname, reg):
     return os.path.join(outdir, base)
 
 
+def _final_answer_path(outdir, cname, rec, reg):
+    """R205 И-2: where the end-of-round writer puts a channel's answer - the place _channel_answer_path gave its
+    dispatcher: `.never-read/` for a never_read channel (the registry's field, or the record's stamp), else the run
+    folder. Until R205 И-2 that writer used the run folder for every channel, so a never-read answer had two copies:
+    HANDOFF listed it twice and a plain copy lay in the run folder until the round's end (t374, 2026-12-07)."""
+    if (isinstance(rec, dict) and rec.get("never_read") is True) or _never_read(reg, cname):
+        return os.path.join(_never_read_dir(outdir), cname.upper() + ".md")
+    return os.path.join(outdir, cname.upper() + ".md")
+
+
 def _answer_files(outdir):
     """(name, path) of the answer-shaped files of a run folder: its top-level `*.md`, then the plain `*.md` in
     `.never-read/` (R193 И-3: a never_read answer lives there; HANDOFF names it as never to be opened)."""
@@ -3298,18 +3368,24 @@ def _hide_never_read(outdir, results):
                   % (f, type(e).__name__))
     if not moved:
         return moved
+    # R205 И-2: the count is what the folder HOLDS, not how many moves ran - t374 compressed two copies of one answer
+    # onto one .gz name and said «4 file(s)» over 3.
+    try:
+        n_disk = len(os.listdir(hid))
+    except OSError:
+        n_disk = len(moved)
     try:
         ho = os.path.join(outdir, "HANDOFF.md")
         if os.path.isfile(ho):
             with open(ho, "a", encoding="utf-8") as fh:
                 fh.write("\n🙈 **never_read (%s): %d file(s) in `%s/` - written there from the first byte, gzip-compressed "
                          "and hidden at the end of the round.** Do not open, grep or decompress them - the operator's "
-                         "rule; they are not part of this round's reading.\n" % (", ".join(names), len(moved),
+                         "rule; they are not part of this round's reading.\n" % (", ".join(names), n_disk,
                                                                                   NEVER_READ_DIR))
     except Exception as e:                               # noqa: BLE001
         print("  ⚠ never_read: %s/ written, but HANDOFF could not say so (%s)" % (NEVER_READ_DIR, type(e).__name__))
     print("  🙈 never_read: %d file(s) of %s in %s/ (gzip, hidden) - do not open them"
-          % (len(moved), ", ".join(names), NEVER_READ_DIR))
+          % (n_disk, ", ".join(names), NEVER_READ_DIR))
     return moved
 
 
@@ -18762,7 +18838,9 @@ def main():
                     ".md holds it RAW. ROTATE it - deleting the file does not un-send the review."
                     % ", ".join(_known))
         if r.get("text"):
-            _answer_path = os.path.join(a.out, name.upper() + ".md")
+            # R205 И-2: a never_read channel's answer is written where its dispatcher wrote it - `.never-read/`
+            # (R193 И-3, from the first byte); this line put a second copy into the run folder (t374, 2026-12-07).
+            _answer_path = _final_answer_path(a.out, name, r, reg)
             # 🔴 `newline="\n"` ADDED R49. Without it Python translates every \n to \r\n on
             # Windows and nowhere else, so the SAME model output lands on disk as two different
             # byte strings depending on which machine ran the panel - different sizes, different
@@ -19384,8 +19462,11 @@ def main():
         return 0 if ok_count else 1
 
     _hide_never_read(a.out, results)     # R193 И-2: LAST - every reader of the answer files above has run
-    log("Now report, per channel: accepted / rejected with proof / where they disagreed. "
-        "The disagreement is the product.")
+    # R205 И-2: the round's last console line no longer says «now» - the launching session reads it, and the reading
+    # belongs in a prompt with room for every answer whole (the rule at the top of HANDOFF.md).
+    log("Read the answers WHOLE in a prompt with room for all of them (the rule at the top of HANDOFF.md: if this "
+        "prompt launched the panel after other work, /compact first and read in the next one), then report per "
+        "channel: accepted / rejected with proof / where they disagreed. The disagreement is the product.")
     _release_notice()
     return 0 if ok_count else 1
 

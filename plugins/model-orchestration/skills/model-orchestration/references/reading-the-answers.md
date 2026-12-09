@@ -80,7 +80,7 @@ Both are mechanism now, not advice:
   truncation — re-run just those channels with `--answer-cap 0` when it matters.
 - **`read_order`** (per channel in `channels.json`: 1 frontier reasoners, 2 mid,
   3 flash-class + measured-weak) sorts the `HANDOFF.md` table, so the table **is** the reading
-  order. Open the 3s only if context room remains. It is advice to the READER only — dispatch
+  order. Open the 3s last; out of room, they wait for the next prompt (never a skim). It is advice to the READER only — dispatch
   never consults it, and no vendor ever sees it.
 - The resume prompt and the run's own tail both now carry the same protocol line, because the
   strongest placement this project has measured is the instruction at the decision point.
@@ -150,7 +150,9 @@ Mechanism:
   `--wait-timeout` (540 s). Both read files only. In Claude Code run `--wait` with `run_in_background` - the session
   is woken when it returns; an agent without that runs it in the foreground with a tool timeout of 10 min or more.
 
-The reading loop: `--wait` -> read every READ NOW file smart-first -> append its heading + findings to READING.md ->
+The reading loop, in the prompt AFTER the launch (R205 И-2: the prompt that launched the panel after other work, or a
+large context, does not start it - defer, never shrink): `--wait` -> read every TO READ file WHOLE, smart-first (a
+section, a grep or a digest is not reading it) -> append its heading + findings to READING.md ->
 `--wait` again, until ROUND ENDED. Every interim conclusion says how many voices it rests on. A voice still RUNNING
 2 h after the launch (the operator's example; PROGRESS flags it): give the synthesis on the voices you have, name the
 missing one and its limit time, and when it lands read it and say what it changes (agrees / new / contradicts). A

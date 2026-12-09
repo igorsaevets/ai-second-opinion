@@ -8105,6 +8105,168 @@ def _r139_live_session_change(before, after):
     return False, " (changed top-level keys: %s)" % sorted(keys)
 
 
+def suite_r205_i2_reading_and_money():
+    """R205 И-2 (2026-12-08). On 2026-12-07 a session read a panel while it ran, in the prompt that launched it, by
+    digest («вердикты + UNASKED»), and stopped at 5 of 14 when the operator wrote «Второе мнение читай в след. промте, а
+    не экономно сейчас»; PROGRESS.md offered «READ NOW» with no condition and HANDOFF.md named /compact only at its end.
+    The same audit found HANDOFF listing the Nemotron answer twice («4 file(s)» over 3) and REPORT.md printing no money.
+      (a) [fix] render_progress prints the reading rule ABOVE the list (WHOLE; a digest is not reading; the launching
+          prompt / a large context defers; the operator's words; the price) and the list is TO READ, not READ NOW;
+          (a2) [guard] a round with everything read and nothing running prints no rule;
+      (b) [fix] write_handoff prints the rule before its table with the file count; the resume block says a digest is
+          not reading and defers to the next prompt; the 3s are read last, not «only if context room remains»;
+      (c) [fix] write_handoff lists a never-read answer found twice (run folder + .never-read/) ONCE - one row, one
+          note, one name in the «never» line and in the resume block's exclusion - and says it was found twice;
+      (d) [fix] the end-of-round writer's path: a never_read channel -> .never-read/, any other -> the run folder; main
+          uses the helper and the old run-folder literal is gone;
+      (e) [fix] _hide_never_read's HANDOFF line counts the files the folder holds (two copies of one answer -> 1 .gz);
+      (f) [fix] report's Money section: each priced channel, the total, FAILED-but-billed, the estimate label, the
+          metered channels with no figure, the unverified subscription figure (not counted), the OpenRouter ledger;
+          (f2) a record with no billing class says so; a round with no figure says so; render() places it before
+          the tokens table;
+      (g) [fix] stamp_reading_fields stamps `billing` from the registry's `cost`."""
+    section("R205 И-2. Read every answer whole, in the next prompt; HANDOFF lists a never-read answer once; REPORT money")
+    import orchestrate as o
+    import report as rp
+    now = 1_800_000_000.0
+    rpr = getattr(o, "render_progress", None)
+    snap = {"state": "running", "seq": 3, "started": now - 600, "updated": now, "pid": 1,
+            "rows": [{"name": "aa", "file": "AA.md", "state": "answered", "read_order": 1, "start": now - 600,
+                      "end": now - 300, "bytes": 12000},
+                     {"name": "bb", "file": "BB.md", "state": "running", "start": now - 600, "limit_s": 3600}]}
+    txt = rpr(snap, read=set(), now=now) if callable(rpr) else ""
+    lines = txt.splitlines()
+    i_rule = next((i for i, ln in enumerate(lines) if "Read every answer WHOLE" in ln), -1)
+    i_list = next((i for i, ln in enumerate(lines) if ln.startswith("TO READ")), -1)
+    rule = lines[i_rule] if i_rule >= 0 else ""
+    check(0 <= i_rule < i_list and "READ NOW" not in txt and "digest" in rule and "/compact" in rule
+          and "launched the panel after other work" in rule and "~3 000 tokens" in rule and "1 file(s)" in rule
+          and ", or if this prompt will end before the running voices do:" in rule
+          and "1 voice(s) still running" in rule and "экономно сейчас" in rule and "AA.md" in lines[i_list],
+          "R205 И-2 (a) [fix] PROGRESS.md: the reading rule (WHOLE, a digest is not reading, the launching prompt / a "
+          "large context defers, the operator's words, the price) stands ABOVE the TO READ list; READ NOW is gone",
+          txt[:700].replace("\n", " | "))
+    done = {"state": "ended", "seq": 9, "started": now - 600, "updated": now, "pid": 1,
+            "rows": [{"name": "aa", "file": "AA.md", "state": "answered", "start": now - 600, "end": now - 300,
+                      "bytes": 12000}]}
+    txt2 = rpr(done, read={"AA.MD"}, now=now) if callable(rpr) else ""
+    check(callable(rpr) and "Read every answer WHOLE" not in txt2 and "ROUND ENDED" in txt2,
+          "R205 И-2 (a2) [guard] a round with every answer read and nothing running prints no rule",
+          txt2[:300].replace("\n", " | "))
+
+    d = tempfile.mkdtemp(prefix="r205i2-ho-")
+    Path(d, "AA.md").write_text("answer A\nEND-MARK\n", encoding="utf-8")
+    Path(d, "CC.md").write_text("answer C\nEND-MARK\n", encoding="utf-8")
+    res = {"aa": {"answer_file": "AA.md", "seconds": 5, "ok": True, "read_order": 1},
+           "cc": {"answer_file": "CC.md", "seconds": 5, "ok": True, "read_order": 3}}
+    o.write_handoff(d, res, marker="END-MARK", panel="cheap")
+    t = Path(d, "HANDOFF.md").read_text(encoding="utf-8") if Path(d, "HANDOFF.md").is_file() else ""
+    i_r, i_t = t.find("Read every answer file WHOLE"), t.find("| read | channel")
+    head = t[i_r:i_t] if 0 <= i_r < i_t else ""
+    check(bool(head) and "2 file(s)" in head and "digest" in head and "/compact" in head
+          and "after other work or if your context is already large:" in head
+          and "экономно сейчас" in head and "дайджест" in t and "следующем промте" in t
+          and "only if context room remains" not in t and "только если остался бюджет" not in t
+          and "they wait for the next prompt" in t and "последними" in t,
+          "R205 И-2 (b) [fix] HANDOFF.md: the rule before the table (count, digest, /compact, the operator's words); "
+          "the resume block says a digest is not reading and defers; the 3s are read last, not dropped",
+          (head or t[:400])[:500].replace("\n", " | "))
+    shutil.rmtree(d, ignore_errors=True)
+
+    d2 = tempfile.mkdtemp(prefix="r205i2-twin-")
+    os.makedirs(os.path.join(d2, ".never-read"))
+    Path(d2, "NVX.md").write_text("x" * 300, encoding="utf-8")
+    Path(d2, ".never-read", "NVX.md").write_text("x" * 200, encoding="utf-8")
+    Path(d2, "AA.md").write_text("answer A\nEND-MARK\n", encoding="utf-8")
+    res2 = {"nvx": {"answer_file": "NVX.md", "seconds": 5, "ok": True, "never_read": True,
+                    "reading_note": "NEVER read this channel's answer."},
+            "aa": {"answer_file": "AA.md", "seconds": 5, "ok": True, "read_order": 1}}
+    o.write_handoff(d2, res2, marker="END-MARK")
+    t2 = Path(d2, "HANDOFF.md").read_text(encoding="utf-8") if Path(d2, "HANDOFF.md").is_file() else ""
+    l2 = t2.splitlines()
+    rows = [ln for ln in l2 if ln.startswith("| never |")]
+    notes = [ln for ln in l2 if ln.startswith("⚠ `NVX.md`")]
+    never_line = next((ln for ln in l2 if ln.startswith("🚫")), "")
+    resume = next((ln for ln in l2 if "КРОМЕ" in ln), "")
+    check(len(rows) == 1 and len(notes) == 1 and never_line.count("NVX.md") == 1 and resume.count("NVX.md") == 1
+          and "Listed once, found twice" in t2 and "**1 answer file(s)," in t2,
+          "R205 И-2 (c) [fix] HANDOFF.md lists a never-read answer found in the run folder AND in .never-read/ once - "
+          "one row, one note, once in the «never» line and in the resume block's exclusion - and says it was twice",
+          repr({"rows": len(rows), "notes": len(notes), "never": never_line.count("NVX.md"),
+                "resume": resume.count("NVX.md"), "twice": "Listed once, found twice" in t2}))
+    shutil.rmtree(d2, ignore_errors=True)
+
+    fap = getattr(o, "_final_answer_path", None)
+    d3 = tempfile.mkdtemp(prefix="r205i2-fap-")
+    regx = {"channels": {"nvx": {"never_read": True}, "aa": {}}}
+    got = ((fap(d3, "nvx", {}, regx), fap(d3, "nvy", {"never_read": True}, None), fap(d3, "aa", {}, regx))
+           if callable(fap) else ())
+    want = (os.path.join(d3, ".never-read", "NVX.md"), os.path.join(d3, ".never-read", "NVY.md"),
+            os.path.join(d3, "AA.md"))
+    osrc = Path(HERE, "orchestrate.py").read_text(encoding="utf-8")
+    check(got == want and osrc.count("_answer_path = _final_answer_path(a.out, name, r, reg)") == 1
+          and '_answer_path = os.path.join(a.out, name.upper() + ".md")' not in osrc,
+          "R205 И-2 (d) [fix] the end-of-round writer puts a never_read channel's answer into .never-read/ (registry "
+          "field or record stamp) and any other into the run folder; main calls the helper, the old literal is gone",
+          repr(got))
+    shutil.rmtree(d3, ignore_errors=True)
+
+    d4 = tempfile.mkdtemp(prefix="r205i2-hide-")
+    os.makedirs(os.path.join(d4, ".never-read"))
+    Path(d4, "NVX.md").write_text("y" * 100, encoding="utf-8")
+    Path(d4, ".never-read", "NVX.md").write_text("y" * 90, encoding="utf-8")
+    Path(d4, ".never-read", "NVX.quote-verify.md").write_text("> y", encoding="utf-8")
+    Path(d4, "HANDOFF.md").write_text("# handoff\n", encoding="utf-8")
+    moved = o._hide_never_read(d4, {"nvx": {"never_read": True}})
+    held = sorted(os.listdir(os.path.join(d4, ".never-read")))
+    h4 = Path(d4, "HANDOFF.md").read_text(encoding="utf-8")
+    check(len(moved) == 3 and len(held) == 2 and "2 file(s) in `.never-read/`" in h4 and "3 file(s)" not in h4,
+          "R205 И-2 (e) [fix] the never-read HANDOFF line counts the files the folder holds - two copies of one "
+          "answer compress onto one .gz: 2 file(s), not the 3 moves",
+          repr({"moved": moved, "held": held, "line": [ln for ln in h4.splitlines() if "file(s)" in ln][:1]}))
+    shutil.rmtree(d4, ignore_errors=True)
+
+    pay = {"channels": {
+        "g": {"model": "grok-x", "ok": True, "usd": 0.1057, "billing": "metered", "seconds": 40},
+        "m": {"model": "mimo-x", "ok": False, "usd": 0.05, "billing": "metered", "seconds": 90},
+        "r": {"model": "relay-x", "ok": True, "usd": 0.02, "usd_estimated": True, "billing": "metered", "seconds": 9},
+        "q": {"model": "qwen-x", "ok": True, "usd": None, "billing": "metered", "seconds": 30},
+        "s": {"model": "sub-x", "ok": True, "billing": "subscription", "seconds": 30,
+              "usd_reported_unverified": 0.33},
+        "f": {"model": "free-x", "ok": True, "billing": "free", "seconds": 30}},
+        "openrouter_key_meter": {"delta_usd": 0.17, "summed_from_responses_usd": 0.155}}
+    ms_fn = getattr(rp, "_money_section", None)
+    ms = "\n".join(ms_fn(pay)) if callable(ms_fn) else ""
+    nofig = ms.split("no figure came back", 1)[-1][:60] if "no figure came back" in ms else ""
+    check("| **total** | **0.1757** |" in ms and "`m` · mimo-x | 0.0500 (FAILED - spent anyway)" in ms
+          and "an estimate: list price" in ms and "`q`" in nofig and "`s`" not in nofig and "`f`" not in nofig
+          and "`s` $0.3300" in ms and "moved $0.1700" in ms and "$0.1550" in ms and "a floor, not the bill" in ms
+          and "no billing class" not in ms,
+          "R205 И-2 (f) [fix] REPORT money: each priced channel, the total (a floor), FAILED-but-billed, the estimate, "
+          "the metered channel with no figure, the unverified subscription figure, the OpenRouter ledger",
+          ms[:900].replace("\n", " | "))
+    old = "\n".join(ms_fn({"channels": {"g": {"model": "grok-x", "ok": True, "usd": 0.1}}})) if callable(ms_fn) else ""
+    none = "\n".join(ms_fn({"channels": {"s": {"ok": True, "billing": "subscription"}}})) if callable(ms_fn) else ""
+    try:
+        full = rp.render({"channels": pay["channels"], "plan": {}})
+    except Exception as exc:                                    # noqa: BLE001
+        full = "RAISED %r" % exc
+    i_m, i_tk = full.find("## Money"), full.find("## Tokens per model")
+    check("no billing class" in old and "| **total** | **0.1000** |" in old
+          and "No channel reported a cost this round." in none and 0 <= i_m < i_tk,
+          "R205 И-2 (f2) [fix] a record with no billing class says it cannot name a metered channel without a figure; "
+          "a round with no figure says so; render() places the money before the tokens table",
+          repr({"old": old[:160], "none": none[:120], "money_at": i_m, "tokens_at": i_tk, "full": full[:120]}))
+
+    regc = json.load(open(os.path.join(HERE, "channels.json"), encoding="utf-8")).get("channels") or {}
+    pick = next((n for n, c in sorted(regc.items()) if isinstance(c, dict) and c.get("cost")), None)
+    res7 = {pick: {}} if pick else {}
+    o.stamp_reading_fields(res7)
+    check(bool(pick) and res7[pick].get("billing") == regc[pick]["cost"],
+          "R205 И-2 (g) [fix] stamp_reading_fields stamps `billing` = the registry's `cost` (here %s)" % pick,
+          repr(res7)[:200])
+
+
 def suite_r206_i2_r139_attribution():
     """R206 И-2 (2026-12-08): R139's proof that the run left the user's settings.json alone no longer goes red on a
     LIVE session's /model (measured: run 3, another project's /model at 08:25:17Z inside the run) - and still goes red
@@ -8354,7 +8516,8 @@ def main():
                   suite_r203_i9_geminiseat_explicit_only,
                   suite_r204_i2_directory_permissions,
                   suite_r204_i3_opencode_review, suite_r204_i4_notice_and_kimi,
-                  suite_r206_i2_r139_attribution,
+                  suite_r204_i9_editions,
+                  suite_r206_i2_r139_attribution, suite_r205_i2_reading_and_money,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
                   suite_r169_agy_argon,
@@ -26322,6 +26485,240 @@ def suite_r204_i4_notice_and_kimi():
           "[guard] (h) the tools-ON contract set is unchanged (kimicli runs only under bypass)")
 
 
+def suite_r204_i9_editions():
+    """R204 И-9 (2026-12-09), Igor: «вырезанный обход сделай только для версий для антропика, и кто еще будет
+    придираться, а публичный в github kit и у меня не вырезать». The strict-store build is a separate EDITION
+    (`package.py --edition directory`, edition.py, editions/directory/): this source and the public kit keep every
+    feature, and the directory build strips its files and fails on a gate token. Pins both halves: what the
+    directory edition removes, and that the source / public side still has it."""
+    section("R204 И-9 two editions: the directory build strips, the source and the public kit keep")
+    import copy
+    import importlib
+    import json as _json
+    import shutil
+    import tempfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.isfile(os.path.join(here, "package.py")):
+        # a built kit tree: the edition tooling is the author's build code and must not ship
+        check(not os.path.exists(os.path.join(here, "edition.py"))
+              and not os.path.exists(os.path.join(here, "editions")),
+              "R204 И-9 (kit) the edition tooling (edition.py, editions/) is not shipped")
+        return
+    pkg_src = open(os.path.join(here, "package.py"), encoding="utf-8").read()
+    ed = None
+    try:
+        sys.path.insert(0, here)
+        ed = importlib.import_module("edition")
+        ed = importlib.reload(ed)
+    except Exception as exc:                  # noqa: BLE001 - the negative control has no edition.py
+        check(False, "R204 И-9 (a) [fix] edition.py imports", repr(exc)[:160])
+    have = ed is not None and os.path.realpath(getattr(ed, "HERE", "")) == os.path.realpath(here)
+    check(have and "edition.py" not in pkg_src.split("COPY_DIRS")[0].split("COPY_FILES")[1]
+          and '"editions"' not in pkg_src,
+          "R204 И-9 (a) [fix] edition.py is the source's build tooling, listed in no shipped set")
+    check('"--edition", choices=("public", "directory"), default="public"' in pkg_src,
+          "R204 И-9 (b) [fix] package.py --edition public|directory, public by default")
+    if not have:
+        for name in ("(c) drift pin clean", "(d) drift pin fires", "(e) SKILL.md transform", "(f) transform fails closed",
+                     "(g) gate", "(h) registry"):
+            check(False, "R204 И-9 %s [fix]" % name, "edition.py missing")
+    else:
+        check(ed.drift() == [], "R204 И-9 (c) [fix] update_check.py and its directory overlay agree on every shared name",
+              repr(ed.drift()))
+        tmp = tempfile.mkdtemp(prefix="r204i9-")
+        try:
+            full = open(os.path.join(here, "update_check.py"), encoding="utf-8").read()
+            rew = set(ed._transforms()["update_check_overlay"]["rewritten"])
+            ov_names = ed._top_names(open(os.path.join(ed.ED_DIR, "update_check.py"), encoding="utf-8").read())
+            import ast as _ast
+            tree = _ast.parse(full)
+            fn = next(n for n in tree.body if isinstance(n, _ast.FunctionDef) and n.name in ov_names
+                      and n.name not in rew)
+            lines = full.splitlines(keepends=True)
+            first = fn.body[0]
+            lines.insert(first.lineno - 1, " " * first.col_offset + "pass\n")
+            mut = os.path.join(tmp, "update_check.py")
+            open(mut, "w", encoding="utf-8", newline="").write("".join(lines))
+            check(ed.drift(full_path=mut) == [fn.name],
+                  "R204 И-9 (d) [fix] the drift pin fires on a fix that lands in one copy only",
+                  "mutated %s -> %r" % (fn.name, ed.drift(full_path=mut)))
+            live_md = open(os.path.join(here, "SKILL.md"), encoding="utf-8").read()
+            t_md = ed.transformed("SKILL.md", live_md)
+            check(bool(ed._TOK.search(live_md)) and not ed._TOK.search(t_md),
+                  "R204 И-9 (e) [fix] SKILL.md: the full text keeps its gate words, the directory text has none",
+                  "live %d / directory %d" % (len(ed._TOK.findall(live_md)), len(ed._TOK.findall(t_md))))
+            try:
+                ed.transformed("SKILL.md", "no anchor here\n")
+                closed = False
+            except ed.EditionError:
+                closed = True
+            check(closed, "R204 И-9 (f) [fix] a hunk whose anchor is gone stops the directory build")
+            g = os.path.join(tmp, "g")
+            os.makedirs(g)
+            open(os.path.join(g, "ok.md"), "w", encoding="utf-8").write("plain text\n")
+            quiet = ed.gate(g) == []
+            open(os.path.join(g, "x.md"), "w", encoding="utf-8").write("line one\na Bypass here\n")
+            open(os.path.join(g, "y.py"), "w", encoding="utf-8").write('argv = ["--auto"]\n')
+            open(os.path.join(g, "kimicli_note.txt"), "w", encoding="utf-8").write("x\n")
+            hits = ed.gate(g)
+            check(quiet and ("x.md", 2, "bypass") in hits and ("y.py", 1, '"--auto"') in hits
+                  and ("kimicli_note.txt", 0, "kimicli") in hits and len(hits) == 3,
+                  "R204 И-9 (g) [fix] the gate is quiet on clean text and names file:line for a word, an argv "
+                  "switch and a file name", repr(hits))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        reg = _json.load(open(os.path.join(here, "channels.json"), encoding="utf-8"))
+        kimis = sorted(n for n, c in reg["channels"].items() if isinstance(c, dict)
+                       and c.get("kind") in ("kimicli", "musecode"))
+        r2 = copy.deepcopy(reg)
+        dropped = ed.registry_strip(r2)
+        n_bp2 = sum(1 for c in r2["channels"].values() if isinstance(c, dict) and "bypass_permissions" in c)
+        left = [k for c in r2["channels"].values() if isinstance(c, dict) for k in c
+                if k.startswith("_") and ed._TOK.search(k)]
+        # SUPERSEDED R204 И-10: И-9 kept the field until D1 removed its reader; D1 is in the build now (strip_py)
+        check(ed.registry_excluded(reg) == kimis and bool(dropped) and n_bp2 == 0 and not left,
+              "R204 И-9 (h) [fix] directory registry: every kimicli and musecode channel out; token annotations and "
+              "the bypass_permissions field dropped (R204 И-10: D1 strips the code that read it)",
+              "excluded %s, dropped %d, bypass fields left %d" % (kimis, len(dropped), n_bp2))
+        # R204 И-10 (k): the strip evaluates the owner's opt-in to False on a synthetic module, and it still runs
+        syn = ("CLI_BYPASS_SAFETY_PROMPT = 'X'\n"
+               "def _with_bypass_safety(brief, bypass):\n    return CLI_BYPASS_SAFETY_PROMPT + brief if bypass else brief\n"
+               "def cli_bypass_active(name, args, reg):\n    return True\n"
+               "def call_x(brief, bypass=False):\n"
+               "    # the bypass comment goes\n"
+               "    cmd = ['x'] + (['--dangerously-skip-permissions'] if bypass else [])\n"
+               "    if bypass:\n        cmd.append('--yolo')\n    else:\n        cmd.append('--sandbox')\n"
+               "    return _with_bypass_safety(brief, bypass), cmd\n"
+               "def main():\n    return call_x('b', bypass=bool(cli_bypass_active('c', None, {})))\n")
+        spec = dict(getattr(ed, "PY_STRIP", {}), files={"syn.py": {"delete_defs": ("CLI_BYPASS_SAFETY_PROMPT", "_with_bypass_safety",
+                                                                   "cli_bypass_active")}})
+        try:
+            out_k, _log = ed.strip_py("syn.py", syn, {"codex"}, spec)
+            ns = {}
+            exec(compile(out_k, "syn.py", "exec"), ns)
+            res = ns["main"]()
+            ok_k = not ed._TOK.search(out_k) and res == ("b", ["x", "--sandbox"])
+        except Exception as e:                                                     # noqa: BLE001
+            ok_k, res = False, repr(e)[:160]
+        check(ok_k, "R204 И-10 (k) [fix] the strip folds the opt-in to False: no token left, the module runs the "
+              "restrictive branch", "result %r" % (res,))
+        # (l) the real shipped modules strip to zero gate hits and compile
+        kinds = {c.get("kind") for c in reg["channels"].values() if isinstance(c, dict) and c.get("kind")}
+        left_l = {}
+        for fn in ("orchestrate.py", "routing.py", "doctor.py", "report.py", "citecheck.py"):
+            try:
+                o_l, _lg = ed.strip_py(fn, open(os.path.join(here, fn), encoding="utf-8", newline="").read(), kinds)
+                n_l = sum(1 for ln in o_l.splitlines() if ed._TOK.search(ln) or ed._ARGV.search(ln))
+            except Exception as e:                                                 # noqa: BLE001
+                n_l = repr(e)[:120]
+            if n_l:
+                left_l[fn] = n_l
+        check(not left_l, "R204 И-10 (l) [fix] orchestrate / routing / doctor / report / citecheck strip to 0 gate "
+              "hits and compile", "left %s" % left_l)
+        # (m) a replacement whose original moved fails closed (its pin)
+        bad_spec = dict(getattr(ed, "PY_STRIP", {}), files={"doctor.py": {"replace_body": (("check_agy_permissions",
+                                                                              "0000000000000000", "pass\n"),)}})
+        try:
+            ed.strip_py("doctor.py", open(os.path.join(here, "doctor.py"), encoding="utf-8").read(), kinds, bad_spec)
+            ok_m = False
+        except Exception as e:                                                     # noqa: BLE001
+            ok_m = isinstance(e, ed.EditionError) and "pin" in str(e)
+        check(ok_m, "R204 И-10 (m) [fix] a pinned replacement whose source moved stops the build")
+        # (n) an unknown site is never hidden: the token stays for the gate
+        try:
+            o_n, _lg = ed.strip_py("n.py", "def f():\n    bypass_mode = 1\n    return bypass_mode\n", set(), dict(
+                ed.PY_STRIP, files={}))
+        except Exception:                                                          # noqa: BLE001
+            o_n = ""
+        check(bool(ed._TOK.search(o_n)), "R204 И-10 (n) [fix] a bypass site of an unknown shape survives the strip "
+              "and the gate sees it")
+        # (o) the plugin README of the directory edition (D11)
+        rd = os.path.join(here, "editions", "directory", "README.md")
+        rtxt = open(rd, encoding="utf-8").read() if os.path.isfile(rd) else ""
+        check(len(rtxt.split()) >= 40 and not ed._TOK.search(rtxt) and "never" in rtxt,
+              "R204 И-10 (o) [fix] the directory README: >= 40 words, no gate token, says what it never does",
+              "%d words" % len(rtxt.split()))
+        # (p) R204 И-11 (Igor 09.12 «Ветка directory»): the `directory` branch root - only the kept entries of the
+        # public build survive, editions/directory/root is laid over, PRIVACY goes through strip_md, plugin.json
+        # links to the branch, the CI gate is generated, and the WHOLE tree gates to 0 (the gate script skipped)
+        import subprocess as _sp
+        tmp_p = tempfile.mkdtemp(prefix="r204i11p_")
+        ok_p, why_p, rc_q = False, "", []
+        try:
+            for n in (".claude-plugin", "plugins/model-orchestration/.claude-plugin", ".github/workflows", "tools"):
+                os.makedirs(os.path.join(tmp_p, *n.split("/")), exist_ok=True)
+            readme_p = "full kit, with its yolo option\n"
+            for n, body in (("LICENSE", "MIT\n"), (".gitattributes", "* text=auto\n"), (".gitignore", "x\n"),
+                            (".editorconfig", "root = true\n"), ("README.md", readme_p), ("TECHNICAL.md", "bypass\n"),
+                            ("install.sh", "echo\n"), (".github/workflows/selftest.yml", "x\n"),
+                            ("tools/check.py", "x = 1\n"), (".claude-plugin/marketplace.json", "{}\n"),
+                            ("PRIVACY.md", "# Privacy\n\nKept paragraph.\n\nA reflexive bypass paragraph.\n"),
+                            ("plugins/model-orchestration/.claude-plugin/plugin.json",
+                             '{"documentationUrl": "https://github.com/igorsaevets/ai-second-opinion#readme", '
+                             '"privacyPolicyUrl": "https://github.com/igorsaevets/ai-second-opinion/blob/main/'
+                             'PRIVACY.md"}\n')):
+                with open(os.path.join(tmp_p, *n.split("/")), "w", encoding="utf-8") as fh:
+                    fh.write(body)
+            ed.apply_directory_root(tmp_p)
+            top = sorted(os.listdir(tmp_p))
+            with open(os.path.join(tmp_p, "plugins", "model-orchestration", ".claude-plugin", "plugin.json"),
+                      encoding="utf-8") as fh:
+                pj = fh.read()
+            with open(os.path.join(tmp_p, "PRIVACY.md"), encoding="utf-8") as fh:
+                priv = fh.read()
+            hits_p = ed.gate(tmp_p, skip=(ed.GATE_SCRIPT,))
+            ok_p = (not hits_p and "TECHNICAL.md" not in top and "install.sh" not in top
+                    and not os.path.exists(os.path.join(tmp_p, ".github", "workflows", "selftest.yml"))
+                    and not os.path.exists(os.path.join(tmp_p, "tools", "check.py"))
+                    and os.path.isfile(os.path.join(tmp_p, ".github", "workflows", "gate.yml"))
+                    and os.path.isfile(os.path.join(tmp_p, "SECURITY.md"))
+                    and "/tree/directory#readme" in pj and "/blob/directory/PRIVACY.md" in pj
+                    and "Kept paragraph" in priv and "reflexive" not in priv)
+            why_p = "top %s, %d hit(s)" % (top, len(hits_p))
+            # (q) the generated CI gate: 0 on the clean tree, 3 on a planted token, 4 on a .py that does not compile
+            gs = os.path.join(tmp_p, *ed.GATE_SCRIPT.split("/"))
+            rd_p = os.path.join(tmp_p, "README.md")
+            with open(rd_p, encoding="utf-8") as fh:
+                clean_readme = fh.read()
+            rc_q.append(_sp.run([sys.executable, gs, tmp_p], capture_output=True, text=True).returncode)
+            with open(rd_p, "a", encoding="utf-8") as fh:
+                fh.write("\nthe yolo switch\n")
+            rc_q.append(_sp.run([sys.executable, gs, tmp_p], capture_output=True, text=True).returncode)
+            with open(rd_p, "w", encoding="utf-8") as fh:
+                fh.write(clean_readme)
+            with open(os.path.join(tmp_p, "plugins", "broken.py"), "w", encoding="utf-8") as fh:
+                fh.write("def f(:\n")
+            rc_q.append(_sp.run([sys.executable, gs, tmp_p], capture_output=True, text=True).returncode)
+        except Exception as e:                                                     # noqa: BLE001
+            why_p = why_p or repr(e)[:160]
+            rc_q.append(repr(e)[:80])
+        finally:
+            shutil.rmtree(tmp_p, ignore_errors=True)
+        check(ok_p, "R204 И-11 (p) [fix] the directory branch root: full-kit docs and CI gone, own README / SECURITY / "
+              "gate workflow laid over, PRIVACY stripped, plugin.json links to the branch, the tree gates to 0", why_p)
+        check(rc_q == [0, 3, 4], "R204 И-11 (q) [fix] the generated CI gate exits 0 clean / 3 on a token / 4 on a "
+              ".py that does not compile", "rc %r" % (rc_q,))
+        # (r) the branch's own documents
+        rt = {}
+        for n in ("README.md", "SECURITY.md"):
+            pr = os.path.join(here, "editions", "directory", "root", n)
+            rt[n] = open(pr, encoding="utf-8").read() if os.path.isfile(pr) else ""
+        check(all(rt.values()) and not any(ed._TOK.search(t) for t in rt.values())
+              and "ai-second-opinion#readme" in rt["README.md"] and "security/advisories/new" in rt["SECURITY.md"],
+              "R204 И-11 (r) [fix] the branch README / SECURITY: no gate token, the README points at the full kit, "
+              "SECURITY at the private advisory form")
+    uc = open(os.path.join(here, "update_check.py"), encoding="utf-8").read()
+    md = open(os.path.join(here, "SKILL.md"), encoding="utf-8").read()
+    check("def cmd_install_hook" in uc and "def heal_settings_file" in uc and '"--apply"' in uc
+          and "patch_agy_permissions" in md,
+          "R204 И-9 (i) [fix] the source keeps the full update cycle and the agy line (Igor: «у меня не вырезать»)")
+    files_part = pkg_src.split("COPY_FILES = [")[1].split("]")[0]
+    check(all(n in files_part for n in ('"patch_agy_permissions.py"', '"patch_codex_firecrawl.py"', '"selftest.py"',
+                                        '"update_check.py"'))
+          and '"plugin-hooks.json"' in pkg_src and '"_OUT/CHANGELOG.md"' in pkg_src,
+          "R204 И-9 (j) the public kit still ships the patch scripts, selftest, the update cycle, hooks and CHANGELOG")
+
+
 def suite_r203_i9_geminiseat_explicit_only():
     """R203 И-9 (2026-12-02). Igor after R203 И-8 Hydrogen 3/3 OK / Neon 0/1 OK + Google thread/472086168 «known issue»:
     «с neon не переключать. Исключи тогда из дефолта cheap панели». geminiseat is now explicit_only in channels.json;
@@ -27644,7 +28041,7 @@ def suite_r193_read_while_running():
           PROGRESS.md already show the fast voices ANSWERED, the first one FAILED with its error, the slow one RUNNING;
           (a2) at the end the file says ended, no row runs;
       (b) [fix] HANDOFF.md does not count READING.md (the reader's notes, written during the round) as an answer;
-      (c) [fix] `--progress RUN_DIR` offers the unread answers (READ NOW); rc 2 and a plain message without progress.json;
+      (c) [fix] `--progress RUN_DIR` offers the unread answers (TO READ, R205 И-2); rc 2 and a plain message without progress.json;
       (d) [fix] `--wait`: READY at once while an answer is unread, ROUND ENDED once READING.md names them all, HARNESS NOT
           RUNNING for a running round whose pid is gone, TIMEOUT otherwise;
       (e) [fix] render_progress: a never_read row is neither named nor offered nor counted as readable, ★ first, a round
@@ -27726,10 +28123,12 @@ def suite_r193_read_while_running():
         "    'answered': sum(r.get('state') == 'answered' for r in rows),\n"
         "    'failed': [r.get('reason') for r in rows if r.get('state') == 'failed'],\n"
         "    'running': sum(r.get('state') == 'running' for r in rows),\n"
-        "    'md_ok': all(x in SEEN.get('md', '') for x in ('READ NOW', 'FAILED', 'RUNNING since')),\n"
+        "    'md_ok': all(x in SEEN.get('md', '') for x in ('TO READ', 'FAILED', 'RUNNING since')),\n"
         "    'final_state': fin.get('state'), 'final_running': sum(r.get('state') == 'running' for r in frows),\n"
         "    'final_answered': [r.get('file') for r in frows if r.get('state') == 'answered'],\n"
-        "    'handoff': bool(ho), 'handoff_reading': 'READING.md' in ho}))\n"
+        # R205 И-2: HANDOFF's prose now names the notes file on purpose (the reading rule, the resume block); a FILE
+        # HANDOFF lists - a table row, an orphan - is named in backticks, so the pin reads that form.
+        "    'handoff': bool(ho), 'handoff_reading': '`READING.md`' in ho}))\n"
     )
     pf = Path(tempfile.gettempdir()) / "orch_selftest_r193_live.py"
     pf.write_text(probe, encoding="utf-8")
@@ -27766,8 +28165,8 @@ def suite_r193_read_while_running():
 
     out = res.get("out") or tempfile.mkdtemp(prefix="r193-none-")
     rc_p, txt_p = _cli("--progress", out)
-    check(rc_p == 0 and "# Round progress - ENDED" in txt_p and "READ NOW" in txt_p,
-          "R193 (c) [fix] --progress RUN_DIR prints the round's state and offers the unread answers (READ NOW)",
+    check(rc_p == 0 and "# Round progress - ENDED" in txt_p and "TO READ" in txt_p,
+          "R193 (c) [fix] --progress RUN_DIR prints the round's state and offers the unread answers (TO READ)",
           "rc=%r %s" % (rc_p, txt_p[:200].replace("\n", " | ")))
     rc_m, txt_m = _cli("--progress", os.path.join(out, "no-such-run"))
     check(rc_m == 2 and "NO LIVE PROGRESS" in txt_m,
@@ -27812,7 +28211,7 @@ def suite_r193_read_while_running():
                        {"name": "slowx", "file": "SLOWX.md", "state": "running", "start": now - 3 * 3600,
                         "limit_s": 6000}]}
     txt_e = rp(snap_e, read=set(), now=now) if callable(rp) else ""
-    rn = next((ln for ln in txt_e.splitlines() if ln.startswith("READ NOW")), "")
+    rn = next((ln for ln in txt_e.splitlines() if ln.startswith("TO READ")), "")
     check(callable(rp) and "NVX.md" not in txt_e and "never read 1" in txt_e and "Answered 2 of 3" in txt_e
           and 0 <= rn.find("★ STAR.md") < rn.find("SMART.md") and "Over 2 h" in txt_e
           and "slowx" in txt_e.split("Over 2 h", 1)[-1][:120],
