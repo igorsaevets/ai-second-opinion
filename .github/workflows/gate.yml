@@ -15,12 +15,18 @@ permissions:
 
 jobs:
   gate:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.13"]
+        # 3.9 runs on the previous Ubuntu LTS: ubuntu-latest is Ubuntu 26.04 and setup-python has no 3.9 build for it
+        # (the full kit's selftest workflow carries the same pair; measured red here on the first push, run 48394409686).
+        include:
+          - os: ubuntu-24.04
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.13"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
