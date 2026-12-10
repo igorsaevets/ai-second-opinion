@@ -4580,6 +4580,19 @@ def _opencode_bypass(name, args, reg):
     return True if bp is None else bool(bp)
 
 
+def _directive_rides(kind, name, slot, args, reg):
+    """R204 И-14: does this channel's brief carry the SAFETY DIRECTIVE? The resolver its dispatcher uses: musecode
+    prepends it on every run; an opencode channel, a Kimi CLI and a relay agent go by _opencode_bypass (a missing field
+    is the author's True; a Kimi CLI refuses to start without it); every other CLI by cli_bypass_active. main()'s
+    _note_sent records what is SENT - it read cli_bypass_active alone, which answers None for opencode, Kimi CLI and
+    Muse Code, so the directive was left out of the size of every such run that carried it."""
+    if kind == "musecode":
+        return True
+    if kind in ("opencode", "kimicli") or (_relay_agent_plan(name, (slot or {}).get("provider"), reg) or {}).get("run"):
+        return _opencode_bypass(name, args, reg)
+    return bool(cli_bypass_active(name, args, reg))
+
+
 def channel_may_read_keys(name, reg):
     """May this channel's CLI read key and credential files (auth.json, .env*, ~/.ssh, CLI configs) here?
 
@@ -7562,7 +7575,10 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
     `Unrecognized flag: --variant in command opencode run`.
     """
     binary = opencode_bin()
-    text_in = ((system.strip() + "\n\n---\n\n") if system else "") + brief
+    # R204 И-14: the SAFETY DIRECTIVE rides the brief whenever this run gets --auto - R88's rule for every bypassed CLI,
+    # a relay agent run through opencode included. Until 1.130.0 no opencode run carried it: R88 took `opencode run`
+    # for a CLI with no switch of its own, and R204 И-3 made --auto a per-channel opt-in without moving the directive.
+    text_in = _with_bypass_safety(((system.strip() + "\n\n---\n\n") if system else "") + brief, bypass)
 
     base_model = model or "opencode/muse-spark-1.3-contributor-free"
     if effort:
@@ -7949,9 +7965,14 @@ def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
     if effort:
         env["CLAUDE_CODE_EFFORT_LEVEL"] = effort
 
+    # R204 И-13: the permissions word follows the flag above. «permissions BYPASSED» was printed on every run, also
+    # under dontAsk (the kit's default since 1.129.0): a security claim the run contradicted.
     log("  [%s] Claude Code CLI on the claude.ai login (API-key vars scrubbed); brief via stdin "
-        "(%d chars), effort=%s, fallback=%s, permissions BYPASSED, max_turns=%d"
-        % (name, len(text_in), effort or "default", fallback_model or "none", turns))
+        "(%d chars), effort=%s, fallback=%s, %s, max_turns=%d"
+        % (name, len(text_in), effort or "default", fallback_model or "none",
+           ("permissions BYPASSED (--permission-mode bypassPermissions)" if bypass else
+            "permissions: dontAsk, only %s pre-approved (no shell, no file writes)" % ", ".join(CLAUDECLI_REVIEW_TOOLS)),
+           turns))
     t0 = time.time()
     try:
         # R168 И-4 (E-316): the whole tree stops at the timeout - see call_opencode.
@@ -8483,12 +8504,16 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
     env.update(mem_env)
 
     try:
+        # R204 И-13: the approval mode follows the flags above. «--yolo auto-approve» was printed on every run, also
+        # in plan mode (the kit's default since 1.129.0).
         log("  [%s] Qwen Code CLI (qwen3.8-max via BAILIAN_TOKEN_PLAN_API_KEY); "
-            "brief via stdin (%d chars), effort=%s (vendor-side), --yolo auto-approve, "
+            "brief via stdin (%d chars), effort=%s (vendor-side), %s, "
             "max_turns=%d, tool calls<=%d, no sub-agents, wall=%ds + at least %ds to salvage, all "
             "inside %ds, session %s"
-            % (name, len(text_in), effort or "default", turns, calls_cap, run_secs, salvage_secs,
-               wall_secs, sid[:8]))
+            % (name, len(text_in), effort or "default",
+               ("--yolo auto-approve (every tool, no prompts)" if bypass else
+                "plan mode (--approval-mode plan): web_fetch and web_search only, no shell, no file edits"),
+               turns, calls_cap, run_secs, salvage_secs, wall_secs, sid[:8]))
         t0 = time.time()
         timed_out = False
         try:
@@ -8662,8 +8687,11 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
                 dnames = sorted({str(d.get("tool_name", "?")) for d in denials if isinstance(d, dict)})
                 # Under --yolo this list should be empty; a non-empty entry means a local hook or
                 # settings.json tool deny-list refused a call — the review ran without it.
-                note.append("%d tool call(s) DENIED under --yolo (%s) — a hook or local deny-list "
-                            "intercepted; review ran without them" % (len(denials), ", ".join(dnames)))
+                # R204 И-13: in plan mode (no opt-in) a denial is the review's own fence, and the note says so.
+                note.append(("%d tool call(s) DENIED under --yolo (%s) — a hook or local deny-list "
+                             "intercepted; review ran without them" if bypass else
+                             "%d tool call(s) DENIED in plan mode (%s) — outside the review's web tools; "
+                             "review ran without them") % (len(denials), ", ".join(dnames)))
 
         if recovered and not text:
             text = recovered
@@ -16386,6 +16414,67 @@ def _tools_full(kind, name, args, reg):
     return kind in TOOLS_ALWAYS_FULL_KINDS or bool(cli_bypass_active(name, args, reg))
 
 
+def _attach_tools_note(plan, args, reg):
+    """R204 И-13: the attachments line's sentence on who may write. A CLI reviewer has its shell and edit tools ON
+    when _tools_full says so for THIS run (the same answer picks the contract in its brief). The old line called
+    opencode and the Kimi CLI always-on (opencode is a deny-by-default reviewer since R204 И-3 unless opted in) and
+    gave cclopus46 its shell and edit tools (dontAsk with the review tools since R204 И-2). mimocli gets no permission
+    flag without the opt-in, so its own default decides - not measured, and said so. Returns (the channels with the
+    tools ON, the sentence)."""
+    on, mimo = [], []
+    for cn, p in (plan or {}).items():
+        kind = p.get("kind")
+        if not p.get("enabled") or kind not in REFS_KINDS:
+            continue
+        if _tools_full(kind, cn, args, reg):
+            on.append(cn)
+        elif kind == "mimocli":
+            mimo.append(cn)
+    on.sort()
+    mimo.sort()
+    text = (("Shell and edit tools ON in this run: %s - for them read-only is the brief's rule, not a fence; the "
+             "other CLI reviewers run their restricted mode" % ", ".join(on)) if on else
+            "Every CLI reviewer of this run runs its restricted mode")
+    if mimo:
+        text += (", except mimocli (%s): it gets no permission flag, so what its run allows is the CLI's own "
+                 "default (not measured)" % ", ".join(mimo))
+    return on, text + "."
+
+
+def _bypass_plan_lines(plan, args, reg, task_mode=False):
+    """R204 И-13: the plan's `permissions:` lines - one per planned channel whose run is bypassed, decided by the
+    resolver its dispatcher uses, then the directive line; [] when no run is bypassed. An opencode channel, a Kimi CLI
+    and a relay agent go by _opencode_bypass (a missing field is the author's True); main()'s old loop read only
+    cli_bypass_active, which answers None for them, so a bypassed opencode run was never named. R204 И-14: call_opencode
+    (a relay agent run through opencode too) prepends the SAFETY DIRECTIVE under bypass like every other CLI, and
+    call_kimicli on every run, so the directive line claims it for each run it names."""
+    lines = []
+    for cn, p in (plan or {}).items():
+        if not p.get("enabled"):
+            continue
+        kind = p.get("kind")
+        field = cli_bypass_active(cn, args, reg)
+        agent = kind in ("opencode", "kimicli") or bool(
+            (_relay_agent_plan(cn, p.get("provider"), reg) or {}).get("run"))
+        if not (_opencode_bypass(cn, args, reg) if agent else field):
+            continue
+        src = ("no bypass_permissions field: the author's default" if field is None
+               else "--all-bypass" if getattr(args, "all_bypass", False)
+               else "--bypass-permissions" if cn in (getattr(args, "bypass_permissions", None) or [])
+               else "registry (channels.json)")
+        lines.append("  [%s] PERMISSIONS BYPASSED (source: %s)%s"
+                     % (cn, src, " + workdir tripwire ARMED" if kind == "agy" else ""))
+    if not lines:
+        return []
+    if task_mode:
+        lines.append("  --task: the TASK DIRECTIVE replaces the review safety directive - a CLI "
+                     "may delete files it made in its OWN workdir; see TASK MODE below.")
+    else:
+        lines.append("  safety directive: no-delete + three-step ritual (BACKUP -> REASONING -> DELETE), injected "
+                     "into the brief of every run above. See kit/SECURITY.md 'Bypass opt-in'.")
+    return lines
+
+
 def _attach_refs(atts, att_dirs, skipped=None, tools_full=False, task=False):
     """The attachment section CLI channels receive: absolute paths plus the read-only contract.
 
@@ -17544,21 +17633,11 @@ def main():
         # misleading - the smoke run against `--only codex` showed [cclopus46] BYPASSED even
         # though cclopus46 was not in the run. Only announce bypass for channels the dispatcher
         # is about to launch.
-        _bypass_lines, _bypass_bad = [], []
-        for _cn, _p in (plan or {}).items():
-            if not _p.get("enabled"):
-                continue
-            _by = cli_bypass_active(_cn, a, reg)
-            if _by is None:
-                continue    # channel has no bypass_permissions field (opencode) - not applicable
-            if _by:
-                _src = ("--all-bypass" if getattr(a, "all_bypass", False)
-                        else "--bypass-permissions" if (getattr(a, "bypass_permissions", None)
-                                                        or []) and _cn in a.bypass_permissions
-                        else "registry (channels.json)")
-                _tw = " + workdir tripwire ARMED" if _p.get("kind") == "agy" else ""
-                _bypass_lines.append("  [%s] PERMISSIONS BYPASSED (source: %s)%s"
-                                     % (_cn, _src, _tw))
+        # R204 И-13: the lines come from _bypass_plan_lines - it asks each channel's DISPATCH resolver (an opencode
+        # channel, a Kimi CLI and a relay agent go by _opencode_bypass, where a missing field is the author's True,
+        # and this loop skipped them); since R204 И-14 every run it names carries the SAFETY DIRECTIVE.
+        _bypass_lines = _bypass_plan_lines(plan, a, reg, task_mode)
+        _bypass_bad = []
         for _n in (getattr(a, "bypass_permissions", None) or []):
             _slot = (reg or {}).get("channels", {}).get(_n)
             if not _slot or "bypass_permissions" not in _slot:
@@ -17567,12 +17646,6 @@ def main():
             log("permissions:")
             for _l in _bypass_lines:
                 log(_l)
-            if task_mode:
-                log("  --task: the TASK DIRECTIVE replaces the review safety directive - a CLI "
-                    "may delete files it made in its OWN workdir; see TASK MODE below.")
-            else:
-                log("  safety directive: no-delete + three-step ritual (BACKUP -> REASONING -> "
-                    "DELETE), injected into the brief. See kit/SECURITY.md 'Bypass opt-in'.")
         if _bypass_bad:
             log("  warning: --bypass-permissions named channel(s) with no bypass_permissions "
                 "field in channels.json: %s. Ignored. Names known to take the flag: %s"
@@ -17641,17 +17714,17 @@ def main():
             % (len(atts), _att_chars,
                ("; %d folder(s), scanning..." % len(att_dirs)) if att_dirs else ""))
         # R154: built from REFS_KINDS - the hard-coded «codex, agy, grok build» outlived five more kinds.
+        # R204 И-13: which reviewer has its shell and edit tools ON comes from this run's plan (_attach_tools_note).
+        _tools_on, _tools_line = _attach_tools_note(plan, a, reg)
         log("  CLI channels of the kinds %s receive ABSOLUTE PATHS%s and read from this disk "
             "themselves, told to change nothing; they may consult surrounding material. Every other "
-            "channel (API, hermes, musecode) receives the file(s) INLINE. codex, agy and grok build are "
-            "read-only unless bypass is on; %s always run their shell and edit tools, so for them "
-            "read-only is the brief's rule, not a fence."
-            % (", ".join(REFS_KINDS), " (of a VETTED COPY for folders)" if att_dirs else "",
-               ", ".join(k for k in REFS_KINDS if k in TOOLS_ALWAYS_FULL_KINDS)))
+            "channel (API, hermes, musecode) receives the file(s) INLINE. %s"
+            % (", ".join(REFS_KINDS), " (of a VETTED COPY for folders)" if att_dirs else "", _tools_line))
         log("  🔴 refs mode TRUSTS the attached material: a hostile document can steer a CLI "
             "reviewer's read tools (grok build's read_file is not bounded by its cwd - "
-            "measured) - and on cclopus46 its shell and edit tools as well. Attach material "
-            "you authored or trust; send foreign documents inline in the brief instead.")
+            "measured)%s. Attach material you authored or trust; send foreign documents inline in "
+            "the brief instead." % ((" - and the shell and edit tools of %s as well" % ", ".join(_tools_on))
+                                    if _tools_on else ""))
         if a.attach_budget > 0 and _att_chars > a.attach_budget:
             _est_tok = _att_chars * 10 // 35
             log("🔴 Inline attachment content (%d chars ≈ %dK tokens at 3.5 c/t) "
@@ -18048,7 +18121,7 @@ def main():
                               | {sd for sd, _d in _snap_pairs})
                        if use_refs else None)
         _note_sent(cname, _system_for(system, p),
-                   _with_bypass_safety(cbrief, cli_bypass_active(cname, a, reg)))
+                   _with_bypass_safety(cbrief, _directive_rides(kind, cname, p, a, reg)))
         if kind == "http":
             return _rex.submit(
                 call_http_reviewer, cbrief, _system_for(system, p),
@@ -18248,7 +18321,7 @@ def main():
                                   | {sd for sd, _d in _snap_pairs})
                            if use_refs else None)
             _note_sent(cname, _system_for(system, p),
-                       _with_bypass_safety(cbrief, cli_bypass_active(cname, a, reg)))
+                       _with_bypass_safety(cbrief, _directive_rides(kind, cname, p, a, reg)))
             if task_mode:
                 os.makedirs(task_dirs[cname], exist_ok=True)
                 task_before[cname] = _dir_manifest(task_dirs[cname])

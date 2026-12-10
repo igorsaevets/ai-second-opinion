@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.130.1 — 2026-12-10
+
+- **A run log states a permission bypass only when one is on.** Since 1.129.0 Claude Code and Qwen Code run their
+  restricted modes unless you opt in, yet every run still logged «permissions BYPASSED (--permission-mode
+  bypassPermissions)» and «--yolo auto-approve». The log now names the mode that ran: Claude Code's `dontAsk` with the
+  read and web tools pre-approved, Qwen's plan mode; Qwen's note on denied tool calls names the mode that denied them.
+- **The plan's `permissions:` block names every run that bypasses**, asked of the same resolver its dispatcher uses: an
+  opted-in opencode voice, Kimi CLI or relay voice was missing from it. The attachments line names the reviewers whose
+  shell and edit tools are on in this run, instead of «opencode, kimicli always run their shell and edit tools».
+- **An opted-in opencode voice, and a relay voice run through opencode, get the safety directive** (do not delete; if a
+  deletion is needed: a backup, the reasoning, then the deletion) like every other channel run with a bypass, as
+  SECURITY.md says; until 1.130.0 they got none. The kit ships every opencode voice with the opt-in off, so a default
+  run is unchanged. The size of what each channel was sent, in its record, now counts the directive where it rides (it
+  was left out of a bypassed opencode or Kimi CLI run and out of every Muse Code run).
+- New selftest suites: `suite_r204_i13_log_lines`, `suite_r204_i14_opencode_directive`.
+
 ## 1.130.0 — 2026-12-09
 
 - **A separate edition for Claude's plugin directory, on the `directory` branch.** The directory judges a plugin

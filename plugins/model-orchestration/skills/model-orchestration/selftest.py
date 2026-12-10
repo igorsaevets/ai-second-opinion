@@ -8516,7 +8516,7 @@ def main():
                   suite_r203_i9_geminiseat_explicit_only,
                   suite_r204_i2_directory_permissions,
                   suite_r204_i3_opencode_review, suite_r204_i4_notice_and_kimi,
-                  suite_r204_i9_editions,
+                  suite_r204_i9_editions, suite_r204_i13_log_lines, suite_r204_i14_opencode_directive,
                   suite_r206_i2_r139_attribution, suite_r205_i2_reading_and_money,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
@@ -12381,7 +12381,7 @@ R138_GOLDEN_BEFORE = {
     "mimo.input": "8cdd557f5221d42a",
     "opencode.argv": "8239e533b7bd61d0",
     "opencode.cwd": "<TMP>",
-    "opencode.input": "5701b4262ff20506",
+    "opencode.input": "d7cf66bf01148fc5",  # R204 И-14: the SAFETY DIRECTIVE under bypass (was 5701b4262ff20506)
     "with_bypass_safety.False": "b1762f76a9b4b006",
     "with_bypass_safety.True": "495e91d0be92daa6",
 }
@@ -26483,6 +26483,239 @@ def suite_r204_i4_notice_and_kimi():
         check(True, "[fix] (g) source-only arm (package.py text) checked in the source tree")
     check(tuple(o.TOOLS_ALWAYS_FULL_KINDS) == ("opencode", "kimicli"),
           "[guard] (h) the tools-ON contract set is unchanged (kimicli runs only under bypass)")
+
+
+def suite_r204_i13_log_lines():
+    """R204 И-13 (2026-12-10): a run-log or plan line states a bypass only when one is on. (a) call_claudecli's log
+    line said «permissions BYPASSED» on every run, also under dontAsk; (b) call_qwencli's said «--yolo auto-approve»
+    in plan mode too, and (c) its denial note said «under --yolo»; (d) the attachments line called opencode / the Kimi
+    CLI always-on and gave cclopus46 its shell and edit tools - _attach_tools_note asks _tools_full over the run's
+    plan; (e) the plan's `permissions:` block skipped every opencode / Kimi CLI / relay agent (cli_bypass_active
+    answers None for them) - _bypass_plan_lines asks the dispatcher's resolver and names the runs that carry no SAFETY
+    DIRECTIVE; (f) main() calls both. Labels with [fix] fail on the pre-И-13 orchestrate.py (NC)."""
+    import argparse
+    import inspect
+    import orchestrate as o
+    section("R204 И-13. Run-log and plan lines say a bypass only when one is on")
+    MARK = "R204-I13-MARK"
+
+    class _P:
+        def __init__(self, stdout):
+            self.stdout, self.stderr, self.returncode = stdout, "", 0
+
+    good = {"result": "answer body\n" + MARK, "is_error": False, "terminal_reason": "completed",
+            "num_turns": 1, "total_cost_usd": 0.0, "usage": {"input_tokens": 1, "output_tokens": 2},
+            "modelUsage": {"claude-opus-4-7": {"contextWindow": 1000000}}, "permission_denials": []}
+
+    def _claude_lines(bypass):
+        real, buf = o.subprocess.run, io.StringIO()
+        o.subprocess.run = lambda cmd, **k: _P(json.dumps(good))
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                    o.call_claudecli("brief body", MARK, os.path.join(d, "out.md"), model="claude-opus-4-7",
+                                     bypass=bypass)
+        finally:
+            o.subprocess.run = real
+        return [ln for ln in buf.getvalue().splitlines() if "Claude Code CLI on the claude.ai login" in ln]
+
+    c_off, c_on = _claude_lines(False), _claude_lines(True)
+    check(len(c_off) == 1 and "BYPASSED" not in c_off[0] and "dontAsk" in c_off[0],
+          "[fix] R204 И-13 (a) claudecli without the opt-in: its log line says dontAsk, never «BYPASSED»",
+          repr(c_off[:1])[:300])
+    check(len(c_on) == 1 and "permissions BYPASSED" in c_on[0],
+          "R204 И-13 (a) control: claudecli with the opt-in still logs «permissions BYPASSED»", repr(c_on[:1])[:300])
+
+    def _qwen_run(bypass):
+        saved = (o.subprocess.run, o._qwencli_panel_home, o.qwen_bin, o._qwencli_result_obj,
+                 getattr(o, "QWENCLI_DEFAULT_SYSTEM_SETTINGS", None))
+        buf, res = io.StringIO(), {}
+        with tempfile.TemporaryDirectory() as d:
+            home = os.path.join(d, "home")
+            os.makedirs(home)
+            o._qwencli_panel_home = lambda: home
+            o.qwen_bin = lambda: "qwen"
+            o.QWENCLI_DEFAULT_SYSTEM_SETTINGS = {sys.platform: os.path.join(d, "no-system-settings.json")}
+            o._qwencli_result_obj = lambda raw: {
+                "type": "result", "subtype": "success", "is_error": False, "result": "answer\n" + MARK,
+                "num_turns": 1, "permission_denials": [{"tool_name": "run_shell_command"}]}
+            o.subprocess.run = lambda cmd, **k: _P("{}")
+            try:
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                    res = o.call_qwencli("brief", MARK, os.path.join(d, "q.md"), model="qwen3.8-max",
+                                         timeout="45m", bypass=bypass)
+            except Exception as exc:                                   # noqa: BLE001 - reported below
+                res = {"error": "raised %r" % (exc,)}
+            finally:
+                o.subprocess.run, o._qwencli_panel_home, o.qwen_bin, o._qwencli_result_obj = saved[:4]
+                if saved[4] is not None:
+                    o.QWENCLI_DEFAULT_SYSTEM_SETTINGS = saved[4]
+        return ([ln for ln in buf.getvalue().splitlines() if "Qwen Code CLI (" in ln],
+                json.dumps(res, default=str, ensure_ascii=False))
+
+    q_off, r_off = _qwen_run(False)
+    q_on, r_on = _qwen_run(True)
+    check(len(q_off) == 1 and "--yolo" not in q_off[0] and "plan mode" in q_off[0],
+          "[fix] R204 И-13 (b) qwencli without the opt-in: its log line says plan mode, never «--yolo»",
+          repr(q_off[:1])[:300])
+    check(len(q_on) == 1 and "--yolo auto-approve" in q_on[0],
+          "R204 И-13 (b) control: qwencli with the opt-in still logs «--yolo auto-approve»", repr(q_on[:1])[:300])
+    check("DENIED in plan mode" in r_off and "under --yolo" not in r_off,
+          "[fix] R204 И-13 (c) qwencli's denial note without the opt-in names plan mode, not «--yolo»", r_off[:400])
+    check("DENIED under --yolo" in r_on,
+          "R204 И-13 (c) control: with the opt-in the denial note still says «under --yolo»", r_on[:400])
+
+    ns = argparse.Namespace(all_bypass=False, bypass_permissions=[])
+    ns_b = argparse.Namespace(all_bypass=False, bypass_permissions=["ocB"])
+    reg = {"channels": {
+        "ocA": {"kind": "opencode"},                                  # no field: the author's default, on
+        "ocB": {"kind": "opencode", "bypass_permissions": False},     # the kit's value
+        "cx": {"kind": "codex", "bypass_permissions": False},
+        "mm": {"kind": "mimocli", "bypass_permissions": False},
+        "cc": {"kind": "claudecli", "bypass_permissions": True},
+        "ccoff": {"kind": "claudecli", "bypass_permissions": False}}}
+    plan = {n: {"enabled": True, "kind": s["kind"]} for n, s in reg["channels"].items()}
+    kit_plan = {n: plan[n] for n in ("ocB", "cx", "ccoff")}
+
+    fa = getattr(o, "_attach_tools_note", None)
+    on1, t1 = fa(plan, ns, reg) if fa else (None, "")
+    on2, t2 = fa(kit_plan, ns, reg) if fa else (None, "")
+    on3, _t3 = fa(kit_plan, ns_b, reg) if fa else (None, "")
+    check(on1 == ["cc", "ocA"] and "ON in this run: cc, ocA" in t1 and "except mimocli (mm)" in t1
+          and "always run" not in t1,
+          "[fix] R204 И-13 (d) the attachments sentence names the reviewers whose shell and edit tools are ON in THIS "
+          "run (ocA without the field, cc by its registry) and the mimocli caveat", t1[:300])
+    check(on2 == [] and "restricted mode" in t2 and "ON in this run" not in t2,
+          "[fix] R204 И-13 (d) no opt-in anywhere (the kit's values): every CLI reviewer in its restricted mode",
+          t2[:300])
+    check(on3 == ["ocB"], "[fix] R204 И-13 (d) --bypass-permissions ocB turns ocB's tools ON in the sentence",
+          repr(on3))
+
+    fb = getattr(o, "_bypass_plan_lines", None)
+    j1 = "\n".join(fb(plan, ns, reg) if fb else [])
+    j2 = "\n".join(fb(kit_plan, ns_b, reg) if fb else [])
+    check("[ocA] PERMISSIONS BYPASSED (source: no bypass_permissions field" in j1
+          and "[cc] PERMISSIONS BYPASSED (source: registry" in j1 and "[ocB]" not in j1 and "[cx]" not in j1
+          and "[mm]" not in j1 and "injected into the brief of every run above" in j1 and "not for" not in j1,
+          "[fix] R204 И-13 (e) the permissions lines name the opencode run without the field (the author's default) "
+          "beside the claudecli the registry opts in; R204 И-14: the directive line claims it for every run named",
+          j1[:500])
+    check("[ocB] PERMISSIONS BYPASSED (source: --bypass-permissions)" in j2
+          and "injected into the brief of every run above" in j2 and "safety directive: none" not in j2,
+          "[fix] R204 И-13 (e) only an opencode channel opted in: its line, and (R204 И-14) the directive is "
+          "injected into its brief too", j2[:500])
+    check(fb is None or fb(kit_plan, ns, reg) == [],
+          "R204 И-13 (e) control: no opt-in and no missing field -> no permissions lines", "")
+
+    src_main = inspect.getsource(o.main)
+    src_all = inspect.getsource(o)
+    check("_bypass_plan_lines(plan, a, reg, task_mode)" in src_main and "_attach_tools_note(plan, a, reg)" in src_main
+          and "always run their shell and edit tools" not in src_all and "on cclopus46 its shell" not in src_all,
+          "[fix] R204 И-13 (f) main() prints both helpers' lines; the two old always-on claims are gone", "")
+
+
+def suite_r204_i14_opencode_directive():
+    """R204 I-14 (2026-12-10): an opted-in opencode run - and a relay agent run through opencode - carries the SAFETY
+    DIRECTIVE like every other bypassed CLI (R88), as kit/SECURITY.md says; until 1.130.0 call_opencode sent none.
+    (a) call_opencode under bypass sends the directive first, (b) without bypass none; (c) _directive_rides answers
+    what each dispatcher sends and both _note_sent calls ask it; (d) the directory edition folds it (source only);
+    (e) SECURITY.md names the opencode and relay runs (where the tree carries it)."""
+    import inspect
+    import os
+    import tempfile
+    import orchestrate as o
+    section("R204 И-14. an opted-in opencode run carries the SAFETY DIRECTIVE; the sent size follows the dispatcher")
+    seen = []
+    names = ("opencode_bin", "_opencode_version", "neutral_cwd", "_opencode_child_env", "_opencode_review_guard",
+             "_opencode_firecrawl_guard", "_opencode_supports_archived", "_opencode_billing_line", "_run_tree")
+    real = {n: getattr(o, n) for n in names}
+
+    def _tree(cmd, **kw):
+        seen.append((list(cmd), kw.get("input") or ""))
+        raise FileNotFoundError("stub")
+
+    out = os.path.join(tempfile.gettempdir(), "r204-i14-oc.md")
+    try:
+        o.opencode_bin = lambda: "oc"
+        o._opencode_version = lambda b: (2, 0, 0)
+        o.neutral_cwd = lambda: tempfile.gettempdir()
+        o._opencode_child_env = lambda name, model, binary, ncwd: ({}, {"standalone": False, "note": None})
+        o._opencode_review_guard = lambda env, info, binary: env
+        o._opencode_firecrawl_guard = lambda env, info, binary: env
+        o._opencode_supports_archived = lambda b: False
+        o._opencode_billing_line = lambda name, model: "stub billing"
+        o._run_tree = _tree
+        for bp in (True, False):
+            o.call_opencode("BRIEF-I14", "M", out, system="SYS-I14", name="ocI14", bypass=bp)
+    finally:
+        for n, f in real.items():
+            setattr(o, n, f)
+    ins = [s[1] for s in seen]
+    check(len(ins) == 2 and ins[0].startswith(o.CLI_BYPASS_SAFETY_PROMPT) and "SYS-I14" in ins[0]
+          and ins[0].rstrip().endswith("BRIEF-I14") and "--auto" in seen[0][0],
+          "[fix] R204 И-14 (a) call_opencode under bypass (--auto) sends the SAFETY DIRECTIVE first, then the system "
+          "layer and the brief", repr([i[:70] for i in ins]))
+    check(len(ins) == 2 and "SAFETY DIRECTIVE" not in ins[1] and ins[1].startswith("SYS-I14")
+          and "--auto" not in seen[1][0],
+          "R204 И-14 (b) control: without bypass (no --auto) the brief carries no directive", repr(ins[1:2])[:200])
+
+    fr = getattr(o, "_directive_rides", None)
+
+    class _A:
+        all_bypass = False
+        bypass_permissions = []
+
+    class _B(_A):
+        bypass_permissions = ["ocB"]
+
+    reg = {"channels": {
+        "ocA": {"kind": "opencode"},
+        "ocB": {"kind": "opencode", "bypass_permissions": False},
+        "km": {"kind": "kimicli"},
+        "mc": {"kind": "musecode"},
+        "cx": {"kind": "codex", "bypass_permissions": True},
+        "cxoff": {"kind": "codex", "bypass_permissions": False},
+        "ht": {"kind": "http"}}}
+    got = {n: (fr(s["kind"], n, s, _A(), reg) if fr else None) for n, s in reg["channels"].items()}
+    gotb = fr("opencode", "ocB", reg["channels"]["ocB"], _B(), reg) if fr else None
+    check(got == {"ocA": True, "ocB": False, "km": True, "mc": True, "cx": True, "cxoff": False, "ht": False}
+          and gotb is True,
+          "[fix] R204 И-14 (c) _directive_rides = what each dispatcher sends: opencode / Kimi CLI by _opencode_bypass "
+          "(no field = the author's True, false = none, --bypass-permissions wins), musecode always, codex by its "
+          "field, an http voice never", repr(got) + " ocB+flag=" + repr(gotb))
+    src_all = inspect.getsource(o)
+    check(src_all.count("_with_bypass_safety(cbrief, _directive_rides(kind, cname, p, a, reg))") == 2
+          and "_with_bypass_safety(cbrief, cli_bypass_active(" not in src_all,
+          "[fix] R204 И-14 (c) both _note_sent calls in main() ask _directive_rides, never cli_bypass_active alone",
+          "")
+
+    here = os.path.dirname(os.path.abspath(o.__file__))
+    if os.path.isfile(os.path.join(here, "package.py")):           # the source tree: edition.py lives here only
+        try:
+            import importlib                       # not `import edition`: the kit's import-closure check would
+            ps = importlib.import_module("edition").PY_STRIP   # demand a module the kit does not ship (R204 И-9)
+            ok = ("_directive_rides" in ps["false_calls"]
+                  and "_directive_rides" in ps["files"]["orchestrate.py"]["delete_defs"])
+        except Exception as exc:                                      # noqa: BLE001
+            ok, ps = False, repr(exc)
+        check(ok, "[fix] R204 И-14 (d) the directory edition folds _directive_rides to False and deletes it (source)",
+              repr(ps)[:200] if not ok else "")
+    sec, d = None, here
+    for _ in range(5):
+        for rel in (os.path.join("kit", "SECURITY.md"), "SECURITY.md"):
+            if os.path.isfile(os.path.join(d, rel)):
+                sec = os.path.join(d, rel)
+                break
+        if sec:
+            break
+        d = os.path.dirname(d)
+    if sec:
+        txt = open(sec, encoding="utf-8").read()
+        i = txt.find("**The safety-directive prompt.**")
+        para = txt[i:i + 600] if i >= 0 else ""
+        check("opencode" in para and "relay" in para and "The dispatcher passes `bypass=` only" not in txt,
+              "[fix] R204 И-14 (e) SECURITY.md: the safety-directive paragraph names the opted-in opencode and relay "
+              "runs; the stale «dispatcher passes bypass= only» sentence is gone", sec)
 
 
 def suite_r204_i9_editions():

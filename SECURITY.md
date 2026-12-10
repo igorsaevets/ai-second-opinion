@@ -173,8 +173,8 @@ channel launches with its vendor's own bypass flag:
 | `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree` (and, on by default since 1.120.0, `ocspark12go` / `ocspark13go` where opencode lists the OpenCode Go models) | opencode | (until 1.128.0 no field — `opencode run --auto` ran everything; since 1.129.0 the field ships false and the voice runs fenced, above) | — |
 
 Until 1.128.0 `opencode` was excluded: the harness ran `opencode run --auto`, so there was no
-per-channel switch. Since 1.129.0 `--auto` is passed only under the opt-in. The dispatcher passes `bypass=` only
-to the channels that carry the field.
+per-channel switch. Since 1.129.0 `--auto` is passed only under the opt-in, and since 1.130.1 the safety directive
+below rides with it.
 
 **What bypass means on the machine that runs the call.** Every shell command, every file edit
 anywhere, every web fetch runs without a prompt. On `agy`, `cclopus46` and, since v1.100.0, `grokbuild`
@@ -215,7 +215,8 @@ model's answer is reported as a loud warning in the run's `notes`. The tripwire 
 after the fact, not a fence.
 
 **The safety-directive prompt.** Every channel run with bypass gets a two-rule safety block
-prepended to its brief:
+prepended to its brief — an opted-in opencode voice and a relay voice run through opencode since 1.130.1 (until
+1.130.0 they got none); the Kimi CLI and Muse Code channels get it on every run:
 
 - **Rule 1 — self-configure before you act.** Declare in the first 2–4 sentences which files or
   paths the model intends to read, write or modify, and which it will not touch. Never modify or

@@ -2,6 +2,22 @@
 
 This copy inside the plugin holds the newest releases only: Anthropic's plugin directory does not inspect a file of 256 KiB or more, and the whole history is larger. The full file is `CHANGELOG.md` at the repository root: https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md
 
+## 1.130.1 — 2026-12-10
+
+- **A run log states a permission bypass only when one is on.** Since 1.129.0 Claude Code and Qwen Code run their
+  restricted modes unless you opt in, yet every run still logged «permissions BYPASSED (--permission-mode
+  bypassPermissions)» and «--yolo auto-approve». The log now names the mode that ran: Claude Code's `dontAsk` with the
+  read and web tools pre-approved, Qwen's plan mode; Qwen's note on denied tool calls names the mode that denied them.
+- **The plan's `permissions:` block names every run that bypasses**, asked of the same resolver its dispatcher uses: an
+  opted-in opencode voice, Kimi CLI or relay voice was missing from it. The attachments line names the reviewers whose
+  shell and edit tools are on in this run, instead of «opencode, kimicli always run their shell and edit tools».
+- **An opted-in opencode voice, and a relay voice run through opencode, get the safety directive** (do not delete; if a
+  deletion is needed: a backup, the reasoning, then the deletion) like every other channel run with a bypass, as
+  SECURITY.md says; until 1.130.0 they got none. The kit ships every opencode voice with the opt-in off, so a default
+  run is unchanged. The size of what each channel was sent, in its record, now counts the directive where it rides (it
+  was left out of a bypassed opencode or Kimi CLI run and out of every Muse Code run).
+- New selftest suites: `suite_r204_i13_log_lines`, `suite_r204_i14_opencode_directive`.
+
 ## 1.130.0 — 2026-12-09
 
 - **A separate edition for Claude's plugin directory, on the `directory` branch.** The directory judges a plugin
@@ -303,19 +319,6 @@ Gemini 4 Argon on the standard panel, Gemini 3.1 Pro off, and «don't use openro
 - On a machine with every key and CLI the cheap panel stays 6 models, the standard panel is 12 (was 11), «CLI only» 5, «CLI only, standard panel» 7 (was 6); `python routing.py` prints yours. Without the agy CLI the standard plan still lists `agy4argon`, which fails at dispatch with «binary not found»; Argon has no other transport in the kit.
 - The two fixes above came from Gemini 4 Argon's first review (of the 1.113.8 release brief); it refuted the brief's planted false claim, as the six voices before it did.
 
-## 1.114.0 — 2026-10-24
-
-Free NVIDIA voices, a paid MiMo Flash only where opencode is missing, and timeouts that hold.
-
-- **Step 5 Preview joins the cheap panel, free on NVIDIA's endpoint.** With opencode and an `NVIDIA_NIM_API_KEY` it runs as an opencode agent (`ocstep5previewnv`), without opencode as an API call (`nvstep5preview`); one voice either way. The key is free (build.nvidia.com; INSTALL.md, «NVIDIA»). Without it the plan says «NVIDIA_NIM_API_KEY not set (a free key: build.nvidia.com)» and the voice ends at once, spending nothing.
-- **Nemotron 3 Ultra runs first on NVIDIA's free API** (`nvnemotron3ultra`) when the key is set, then through opencode (`ocnemotron3ultrafree`), then OpenRouter's free copy on the standard panel.
-- **MiMo v2.6 Flash without opencode: a PAID OpenRouter copy** (`ormimo26flash`, $0.14 / $0.28 per 1M tokens, about $0.006 a review; its first live call took 1.9 s and $0.0003). The plan marks it PAID. It is `twin_only`: where opencode is installed it never takes the voice, not when you skip the free copy, not with `--only openrouter` or "without opencode", not on a day the free allowance is spent; name it to pay for it. Until 1.113.9 a machine without opencode lost this voice.
-- **The plan names what is missing.** A group with no member that can run here lists each member's gap («opencode CLI not found», a key with its hint) instead of «its key or CLI is missing».
-- **An API voice's `timeout` bounds the whole call**, inside the read (headers within 300 s, the per-read limit re-armed to the time left, a 300 s stall limit on NVIDIA); a cut answer is kept as partial and never retried automatically. On 1.113.8 one read ran 60 minutes under a 20-minute timeout.
-- **A CLI agent's `timeout` stops its whole process tree** (opencode, mimo, Claude Code). Until 1.113.9 only the launcher (`opencode.CMD` on Windows) was stopped: in our free panel on 2026-10-24 a Step 5 agent held the round 3,980 s against its 1,200 s timeout.
-- **opencode on NVIDIA**: opencode reads `NVIDIA_API_KEY`; the tool copies your `NVIDIA_NIM_API_KEY` into that name in the opencode process only, and the plan's billing line names opencode's own `nvidia` provider and the key.
-- On a machine with every key and CLI the cheap panel is 6 models (was 5), the standard panel 11 (was 10), «CLI only» 5 (was 4); `python routing.py` prints yours. `nvglm53flash` (GLM 5.3 Flash on NVIDIA's free API) ships off, after the opencode GLM in its group.
-
 ## Older releases
 
-178 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).
+179 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).
