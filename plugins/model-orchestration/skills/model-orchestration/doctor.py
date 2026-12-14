@@ -369,7 +369,7 @@ def check_codex_sandbox(r, mod, binary):
     if not exe:
         r.warn("codex sandbox", "no pwsh found at all",
                "codex falls back to another shell; if reviews come back empty, install "
-               "PowerShell 7 outside WindowsApps and re-run this check")
+               "PowerShell 7 outside WindowsApps and check again")
         return
     # 🔴 THE SENTINEL IS ASSEMBLED BY THE SHELL, NEVER WRITTEN IN THE COMMAND. The first version of
     # this check ran `-Command "echo SANDBOX_OK"` and looked for SANDBOX_OK in the output - and it
@@ -377,7 +377,7 @@ def check_codex_sandbox(r, mod, binary):
     # line back at you, and the command line contains the sentinel. The probe was reading its own
     # input as the program's answer. Caught by a negative control, which is the only thing that
     # could have caught it: every positive run agreed with it.
-    say = "[string]::Join('_','SANDBOX','OK')"
+    say = "'SANDBOX'+'_OK'"
     try:
         p = subprocess.run([binary, "sandbox", exe, "-NoProfile", "-Command", say],
                            capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -399,7 +399,7 @@ def check_codex_sandbox(r, mod, binary):
            "Store package does not help. Use the MSI, or the ZIP package with its contents in "
            "~/pwsh7 (no admin, nothing machine-wide changes) - Microsoft's install guide: "
            "https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows "
-           "- then re-run. Codex's shell tool is dead until then and reviews will burn the full "
+           "- then check again. Codex's shell tool is dead until then and reviews will burn the full "
            "timeout."
            if store else
            "codex's shell tool cannot run commands; reviews will burn the full timeout")
@@ -855,15 +855,18 @@ def main():
     # The daily release check runs from HERE because doctor is the one command every install method
     # tells the user to run. It is stamped (24 h), so this costs at most one request a day to GitHub's
     # tags API; the same check runs at the end of a real orchestrate round. It only reports: what it
-    # prints names the newer version and how this install updates - the user's own step; this
-    # edition downloads nothing and runs nothing it fetched. A network failure is silent by design
-    # (its docstring).
-    try:
-        uc = os.path.join(HERE, "update_check.py")
-        if os.path.isfile(uc):
-            subprocess.call([sys.executable, uc, "--check"])
-    except OSError:
-        pass
+    # prints names the newer version and how this install updates - the user's own step. It is
+    # loaded in-process, as orchestrate.py loads it at the end of a round; a failure is silent by
+    # design (its docstring).
+    uc = os.path.join(HERE, "update_check.py")
+    if os.path.isfile(uc):
+        try:
+            spec = importlib.util.spec_from_file_location("_update_check_for_doctor", uc)
+            ucm = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(ucm)
+            ucm.cmd_check(argparse.Namespace(force=False, verbose=False))
+        except (Exception, SystemExit):                  # noqa: BLE001 - silent by design
+            pass
     # Exit code semantics, corrected 2026-07-31. This used to be min(worst, 1), which printed
     # "READY" and then exited 1 - a status line contradicting its own exit code, which is the
     # thing this project keeps saying is worse than no status line at all. It also made a partial
