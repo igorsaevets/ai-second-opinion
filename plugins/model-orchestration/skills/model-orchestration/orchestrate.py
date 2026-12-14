@@ -1152,8 +1152,8 @@ def sandbox_shell_dir():
     The cause is not the sandbox: `cmd.exe` and a non-Store `powershell.exe` both spawn fine under
     it. It is that PowerShell 7 was installed from the **Microsoft Store**, and a WindowsApps
     package is ACL-locked to its own package identity, so a lowered/impersonated token gets
-    ACCESS_DENIED. `winget install Microsoft.PowerShell` does NOT help - its default installer for
-    that id is the msix, i.e. the same package.
+    ACCESS_DENIED. A package-manager install that picks that same Store
+    package does NOT help either.
 
     Reproduced three ways under `codex sandbox`: Store pwsh -> error 5; `powershell.exe` 5.1 -> ok;
     a plain-ZIP PowerShell 7 in a user folder -> ok. So the fix is any pwsh outside WindowsApps,
@@ -4444,6 +4444,8 @@ def _system_for(system, slot):
 
 
 
+
+
 def channel_may_read_keys(name, reg):
     """May this channel's CLI read key and credential files (auth.json, .env*, ~/.ssh, CLI configs) here?
 
@@ -6916,12 +6918,12 @@ def _opencode_version(binary):
     return _OC_VERSION[binary]
 
 
-# R153 И-5 (H4): kit README/INSTALL said `npm install -g opencode-ai`; on 2026-10-16 that package is opencode
+# R153 И-5 (H4): kit README/INSTALL named the npm package `opencode-ai`; on 2026-10-16 that package is opencode
 # 1.19.2 - the v1 line. v2 is `@opencode/cli`. Measured on v1 in a sandbox (runs/r153-t107-kimi-mimo/i4/
 # oc_v1_probe.py): the harness's `-m <provider/model>#<variant>` call exits 1 in 1.5 s («UnknownError»), the
 # same model without `#` answers, and `run --standalone` does not exist.
-OC_V1_FIX = ("this harness speaks opencode v2: run `npm uninstall -g opencode-ai`, then "
-             "`npm install -g @opencode/cli` (v1 installed another way: remove it that way)")
+OC_V1_FIX = ("this harness speaks opencode v2: remove the `opencode-ai` package (that is v1) the way it was installed, then "
+             "install v2 as opencode's docs say: https://opencode.ai/docs")
 
 
 def _opencode_limit(cname, reg=None):
@@ -7598,8 +7600,10 @@ def call_claudecli(brief, marker, outfile, model=None, effort=None, system=None,
         env["CLAUDE_CODE_EFFORT_LEVEL"] = effort
 
     log("  [%s] Claude Code CLI on the claude.ai login (API-key vars scrubbed); brief via stdin "
-        "(%d chars), effort=%s, fallback=%s, dontAsk with the review tools only, max_turns=%d"
-        % (name, len(text_in), effort or "default", fallback_model or "none", turns))
+        "(%d chars), effort=%s, fallback=%s, %s, max_turns=%d"
+        % (name, len(text_in), effort or "default", fallback_model or "none",
+           ("permissions: dontAsk, only %s pre-approved (no shell, no file writes)" % ", ".join(CLAUDECLI_REVIEW_TOOLS)),
+           turns))
     t0 = time.time()
     try:
         # R168 И-4 (E-316): the whole tree stops at the timeout - see call_opencode.
@@ -8072,11 +8076,12 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
 
     try:
         log("  [%s] Qwen Code CLI (qwen3.8-max via BAILIAN_TOKEN_PLAN_API_KEY); "
-            "brief via stdin (%d chars), effort=%s (vendor-side), plan mode (web tools only), "
+            "brief via stdin (%d chars), effort=%s (vendor-side), %s, "
             "max_turns=%d, tool calls<=%d, no sub-agents, wall=%ds + at least %ds to salvage, all "
             "inside %ds, session %s"
-            % (name, len(text_in), effort or "default", turns, calls_cap, run_secs, salvage_secs,
-               wall_secs, sid[:8]))
+            % (name, len(text_in), effort or "default",
+               ("plan mode (--approval-mode plan): web_fetch and web_search only, no shell, no file edits"),
+               turns, calls_cap, run_secs, salvage_secs, wall_secs, sid[:8]))
         t0 = time.time()
         timed_out = False
         try:
@@ -8248,8 +8253,8 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
             denials = result_obj.get("permission_denials") or []
             if isinstance(denials, list) and denials:
                 dnames = sorted({str(d.get("tool_name", "?")) for d in denials if isinstance(d, dict)})
-                note.append("%d tool call(s) DENIED in plan mode (%s) — a hook or local deny-list "
-                            "intercepted; review ran without them" % (len(denials), ", ".join(dnames)))
+                note.append(("%d tool call(s) DENIED in plan mode (%s) — outside the review's web tools; "
+                             "review ran without them") % (len(denials), ", ".join(dnames)))
 
         if recovered and not text:
             text = recovered
@@ -12157,8 +12162,13 @@ Then the literal end marker you were given. If you were given none, end with RES
 
 
 def agy_permission_preflight():
-    """The directory edition changes no global agy settings: every review run carries its own
-    permission file (_agy_run_fence), so there is nothing global to check."""
+    """The directory edition changes no global agy settings. An agy that takes `--settings` gets a
+    permission file of its own in every review run (_agy_run_fence); an older agy runs on the user's
+    own agy settings, and this says so."""
+    if agy_bin() and not agy_settings_flag_ready():
+        return ("this agy has no --settings flag - a review run cannot carry its own permission file, so it "
+                "runs on your own agy permission settings, where an MCP server with a shell or write tools "
+                "stays reachable; update agy")
     return None
 
 
@@ -12209,7 +12219,7 @@ def agy_bin():
 
 
 def opencode_bin():
-    """opencode CLI (opencode.ai) v2 — npm install -g @opencode/cli (the `opencode-ai` package is v1, R153 И-5).
+    """opencode CLI (opencode.ai) v2 — the npm package @opencode/cli (the `opencode-ai` package is v1, R153 И-5).
 
     Free Spark 1.3 Contributor needs no API key (the opencode/ model prefix is free).
     Installed via npm globally; on Windows the binary is opencode.cmd in the npm dir.
@@ -12221,7 +12231,7 @@ def opencode_bin():
 
 
 def mimo_bin():
-    """MiMo Code CLI (Xiaomi) — npm install -g @mimo-ai/cli.
+    """MiMo Code CLI (Xiaomi) — the npm package @mimo-ai/cli.
 
     Binary is `mimo` (or `mimo.exe` on Windows), installed to ~/.mimocode/bin/.
     Probed 2026-09-22: v0.1.14, NDJSON output identical to opencode (step_start/text/step_finish).
@@ -12233,7 +12243,7 @@ def mimo_bin():
 
 
 def claudecli_bin():
-    """Claude Code CLI (Anthropic) — npm install -g @anthropic-ai/claude-code.
+    """Claude Code CLI (Anthropic) — the npm package @anthropic-ai/claude-code.
 
     Uses the logged-in subscription (OAuth/keychain), NOT an API key. --bare kills
     subscription auth, so it is never used here. Installed via npm globally; on Windows
@@ -12248,7 +12258,7 @@ def claudecli_bin():
 
 
 def qwen_bin():
-    """Qwen Code CLI (Alibaba) — install script from qwen-code-assets.oss-cn-hangzhou.aliyuncs.com.
+    """Qwen Code CLI (Alibaba) — installed as its README says: https://github.com/QwenLM/qwen-code
 
     Uses Alibaba Cloud Token Plan subscription via BAILIAN_TOKEN_PLAN_API_KEY, read from
     ~/.qwen/settings.json env block. OpenAI-compatible endpoint:
@@ -12305,7 +12315,7 @@ def kimi_bin():
     the vendor's script (github.com/MoonshotAI/kimi-code README) puts ONE binary at
     ~/.kimi-code/bin/kimi(.exe) and adds that folder to the user PATH, which only a NEW terminal
     sees - hence the explicit path below (R143 И-3: nvkimik3 OK in 59 s on that binary with an
-    empty Kimi home); npm install -g @moonshot-ai/kimi-code gives `kimi.cmd` on Windows.
+    empty Kimi home); the npm package @moonshot-ai/kimi-code gives `kimi.cmd` on Windows.
 
     kimik3free routes through config.toml (AIHubMix); nvkimik3 routes by env (`env_model`) and
     needs no config.toml at all.
@@ -13524,8 +13534,8 @@ def channel_preflight(want, outdir, kinds=None, plan=None):
             yield ("%s: Claude Code CLI present (%s); subscription auth, no API key"
                    % (c, b))
         else:
-            yield ("%s: Claude Code CLI NOT FOUND. Install: npm install -g "
-                   "@anthropic-ai/claude-code" % c)
+            yield ("%s: Claude Code CLI NOT FOUND. Install it as Anthropic's setup guide says: "
+                   "https://code.claude.com/docs/en/setup" % c)
     for c in sorted(by_kind.get("qwencli", [])):
         # R128 FINDING H (agy38flash): channel_preflight() printed a generic "binary not found"
         # for qwen (via the CLI_RESOLVERS loop above) with no install hint. Mirror the
@@ -13541,9 +13551,8 @@ def channel_preflight(want, outdir, kinds=None, plan=None):
                 yield ("%s: Qwen Code CLI present (%s); its settings declare the model - your Qwen subscription "
                        "(e.g. Alibaba Model Studio Token Plan / Coding Plan) pays" % (c, b))
         else:
-            yield ("%s: Qwen Code CLI NOT FOUND. Install: npm install -g "
-                   "@qwen-code/qwen-code (or Alibaba install script at "
-                   "qwen-code-assets.oss-cn-hangzhou.aliyuncs.com); then put "
+            yield ("%s: Qwen Code CLI NOT FOUND. Install it as its README says: "
+                   "https://github.com/QwenLM/qwen-code - then put "
                    "BAILIAN_TOKEN_PLAN_API_KEY in ~/.qwen/settings.json env block" % c)
 
 
@@ -14527,8 +14536,9 @@ def _agy_once(brief, marker, workdir, outfile, model=None, effort="high", timeou
                      "is usually the model working around a tool that had already broken."
                      % (len(ev["error_seq"]) - 1, ev["error_seq"][0][1], ev["error_seq"][0][0]))
         warn.append("PERMISSION DENIAL KILLED THE RUN: %s. If it is the FIRST error, the tool the model "
-                    "reached for is outside this review's fence: each agy review gets its own permission "
-                    "file, and nothing global is changed.%s" % (denial[0] if denial else "see stderr", first))
+                    "reached for is outside this review's fence: an agy that takes --settings gets a "
+                    "permission file of its own for each review, an older one runs on your own agy "
+                    "settings; nothing global is changed.%s" % (denial[0] if denial else "see stderr", first))
     if marker and not _marker_on_last_line(text, marker):
         # 🔴 SAY WHY, NOT JUST WHAT. Until 2026-08-07 this was the whole message, and its stock
         # advice ("re-run alone, or lower --tier") pointed at a timeout. The round-25 agy36flash
@@ -15269,6 +15279,35 @@ def _tools_full(kind, name, args, reg):
     return kind in TOOLS_ALWAYS_FULL_KINDS
 
 
+def _attach_tools_note(plan, args, reg):
+    """R204 И-13: the attachments line's sentence on who may write. A CLI reviewer has its shell and edit tools ON
+    when _tools_full says so for THIS run (the same answer picks the contract in its brief). The old line called
+    opencode and the Kimi CLI always-on (opencode is a deny-by-default reviewer since R204 И-3 unless opted in) and
+    gave cclopus46 its shell and edit tools (dontAsk with the review tools since R204 И-2). mimocli gets no permission
+    flag without the opt-in, so its own default decides - not measured, and said so. Returns (the channels with the
+    tools ON, the sentence)."""
+    on, mimo = [], []
+    for cn, p in (plan or {}).items():
+        kind = p.get("kind")
+        if not p.get("enabled") or kind not in REFS_KINDS:
+            continue
+        if _tools_full(kind, cn, args, reg):
+            on.append(cn)
+        elif kind == "mimocli":
+            mimo.append(cn)
+    on.sort()
+    mimo.sort()
+    text = (("Shell and edit tools ON in this run: %s - for them read-only is the brief's rule, not a fence; the "
+             "other CLI reviewers run their restricted mode" % ", ".join(on)) if on else
+            "Every CLI reviewer of this run runs its restricted mode")
+    if mimo:
+        text += (", except mimocli (%s): it gets no permission flag, so what its run allows is the CLI's own "
+                 "default (not measured)" % ", ".join(mimo))
+    return on, text + "."
+
+
+
+
 def _attach_refs(atts, att_dirs, skipped=None, tools_full=False, task=False):
     """The attachment section CLI channels receive: absolute paths plus the read-only contract.
 
@@ -15389,13 +15428,12 @@ def _write_vetted_snapshot(pairs, writes):
 
 
 def _release_notice():
-    """R86: the kit's weekly release check, at the END of a real round and nowhere earlier.
+    """R86: the kit's release check (daily since R136), at the END of a real round and nowhere earlier.
     --dry-run returned long before this is reached, so a preflight never touches the network.
-    The stamp (168 h), the ETag, the 3 s timeout and every kill switch live in update_check.py;
-    this only prints what it returns - a notice that names the version and the ONE command
-    that applies it. R139 И-3/И-4: pending_notice also RE-POINTS a session-start hook whose
-    Python is gone (settings.json is written then, and the note says so); it never deletes
-    an entry from here. Never raises: a finished round must not turn into a crash over a
+    The stamp (24 h), the ETag, the 3 s timeout and every kill switch live in update_check.py;
+    this only prints what it returns - a notice that names the version and how this
+    install updates (the user's own step). In this edition pending_notice writes no settings
+    file and downloads nothing. Never raises: a finished round must not turn into a crash over a
     version check, and a machine without network must not notice this line exists."""
     try:
         import importlib.util as _ilu
@@ -16423,17 +16461,17 @@ def main():
             % (len(atts), _att_chars,
                ("; %d folder(s), scanning..." % len(att_dirs)) if att_dirs else ""))
         # R154: built from REFS_KINDS - the hard-coded «codex, agy, grok build» outlived five more kinds.
+        # R204 И-13: which reviewer has its shell and edit tools ON comes from this run's plan (_attach_tools_note).
+        _tools_on, _tools_line = _attach_tools_note(plan, a, reg)
         log("  CLI channels of the kinds %s receive ABSOLUTE PATHS%s and read from this disk "
             "themselves, told to change nothing; they may consult surrounding material. Every other "
-            "channel (API, hermes, musecode) receives the file(s) INLINE. codex, agy and grok build are "
-            "read-only; %s always run their shell and edit tools, so for them "
-            "read-only is the brief's rule, not a fence."
-            % (", ".join(REFS_KINDS), " (of a VETTED COPY for folders)" if att_dirs else "",
-               ", ".join(k for k in REFS_KINDS if k in TOOLS_ALWAYS_FULL_KINDS)))
+            "channel (API, hermes, musecode) receives the file(s) INLINE. %s"
+            % (", ".join(REFS_KINDS), " (of a VETTED COPY for folders)" if att_dirs else "", _tools_line))
         log("  🔴 refs mode TRUSTS the attached material: a hostile document can steer a CLI "
             "reviewer's read tools (grok build's read_file is not bounded by its cwd - "
-            "measured) - and on cclopus46 its shell and edit tools as well. Attach material "
-            "you authored or trust; send foreign documents inline in the brief instead.")
+            "measured)%s. Attach material you authored or trust; send foreign documents inline in "
+            "the brief instead." % ((" - and the shell and edit tools of %s as well" % ", ".join(_tools_on))
+                                    if _tools_on else ""))
         if a.attach_budget > 0 and _att_chars > a.attach_budget:
             _est_tok = _att_chars * 10 // 35
             log("🔴 Inline attachment content (%d chars ≈ %dK tokens at 3.5 c/t) "

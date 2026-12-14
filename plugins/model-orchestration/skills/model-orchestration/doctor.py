@@ -395,16 +395,25 @@ def check_codex_sandbox(r, mod, binary):
            "cannot spawn %s - %s" % (exe, out.strip().splitlines()[0][:150] if out.strip() else
                                      "no output"),
            "PowerShell 7 from the Microsoft Store cannot be launched under codex's sandbox "
-           "(CreateProcessAsUserW error 5). `winget install Microsoft.PowerShell` will NOT fix it "
-           "- its default installer for that id is the same msix. Install the MSI, or unzip "
-           "PowerShell-*-win-x64.zip into ~/pwsh7 (no admin, nothing machine-wide changes), then "
-           "re-run. Codex's shell tool is dead until then and reviews will burn the full timeout."
+           "(CreateProcessAsUserW error 5), and a package-manager install that picks that same "
+           "Store package does not help. Use the MSI, or the ZIP package with its contents in "
+           "~/pwsh7 (no admin, nothing machine-wide changes) - Microsoft's install guide: "
+           "https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows "
+           "- then re-run. Codex's shell tool is dead until then and reviews will burn the full "
+           "timeout."
            if store else
            "codex's shell tool cannot run commands; reviews will burn the full timeout")
 
 
 def check_agy_permissions(r, mod):
-    r.ok("agy permissions", "every agy review run carries its own permission file (the MCP servers outside the review set, the shell and the metered tools denied); this edition changes no global agy settings")
+    problem = mod.agy_permission_preflight()
+    if problem:
+        r.warn("agy permissions", problem.split(" - ")[0][:160], problem.split(" - ", 1)[-1])
+        return
+    if not mod.agy_bin():
+        r.ok("agy permissions", "agy is not installed here; this edition changes no global agy settings")
+        return
+    r.ok("agy permissions", "this agy takes --settings: every agy review run carries its own permission file (the MCP servers outside the review set, the shell and the metered tools denied); this edition changes no global agy settings")
 
 
 def check_pii_gate(r, mod):
@@ -843,12 +852,12 @@ def main():
         print("NOT READY. Fix the [FAIL] lines above first.")
     print('  python "%s" --brief BRIEF.md --marker DONE-01 --out reviews --dry-run'
           % os.path.join(HERE, "orchestrate.py"))
-    # R58/R86: the daily release check runs from HERE because doctor is the one command every
-    # install method tells the user to run (INSTALL.md §After installing). It is stamped
-    # (24 h since R136), so this costs a network call at most once a day; the same check runs from the
-    # plugin's SessionStart hook and at the end of a real orchestrate round. Anything it emits
-    # is a normal print to stdout, ending in the ONE command that applies the update
-    # (`update_check.py --apply`); a network failure is silent by design (its docstring).
+    # The daily release check runs from HERE because doctor is the one command every install method
+    # tells the user to run. It is stamped (24 h), so this costs at most one request a day to GitHub's
+    # tags API; the same check runs at the end of a real orchestrate round. It only reports: what it
+    # prints names the newer version and how this install updates - the user's own step; this
+    # edition downloads nothing and runs nothing it fetched. A network failure is silent by design
+    # (its docstring).
     try:
         uc = os.path.join(HERE, "update_check.py")
         if os.path.isfile(uc):

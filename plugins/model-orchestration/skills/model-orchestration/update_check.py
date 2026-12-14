@@ -14,10 +14,10 @@ orchestrate.py calls pending_notice() at the end of a real round and prints what
 
 What it never does (R204 I-8, 2026-12-09): download a release, run code it fetched, or write a
 settings file - Claude Code's or any other tool's. Updating is the user's step: /plugin for a plugin
-install, the installer (install.ps1 / install.sh, which run upgrade.py and keep the user's
-settings) for a script install, `git pull` for a checkout. `--hook` stays as a no-op for the
-session-start entry older script installs added to Claude Code's settings; INSTALL.md says how to
-delete that entry by hand.
+install, `agy plugin install` again for an Antigravity install, `git pull` for a checkout, and the
+newer release in its place for a copied folder (the user's settings live outside it). `--hook` is
+accepted and does nothing, for the session-start entry the full kit's script installs up to 1.129.x
+added to Claude Code's settings; the full kit's INSTALL.md says how to delete that entry by hand.
 
 Kill switches: the variables named by DISABLE_ENV, NO_UPDATE_NOTIFIER_ENV and CI_ENV below.
 """
@@ -274,11 +274,11 @@ def _user_agent():
 
 # ------------------------------------------------------------------- network
 
-def _http_get(url, headers=None, timeout=NETWORK_TIMEOUT_SECONDS, dest=None, max_bytes=None):
-    """The ONE outbound choke point. Returns (status, lower-cased headers, body) — body is bytes,
-    or the byte count written when `dest` is a path (the archive is streamed, never held in
-    memory). A 304 comes back as (304, headers, b""). Everything else that goes wrong raises
-    NetError; callers decide whether that is silent (the daily check) or printed (--status)."""
+def _http_get(url, headers=None, timeout=NETWORK_TIMEOUT_SECONDS, max_bytes=None):
+    """The ONE outbound choke point. Returns (status, lower-cased headers, body bytes); a 304 comes
+    back as (304, headers, b""). Everything else that goes wrong raises NetError; callers decide
+    whether that is silent (the daily check) or printed (--status). R204 I-15b: this edition has no
+    download-to-file path - its one request is the tags API call, read into memory under max_bytes."""
     h = {"User-Agent": _user_agent()}
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
@@ -287,22 +287,10 @@ def _http_get(url, headers=None, timeout=NETWORK_TIMEOUT_SECONDS, dest=None, max
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
             status = getattr(resp, "status", None) or resp.getcode()
             hdrs = {k.lower(): v for k, v in resp.headers.items()}
-            if dest is None:
-                body = resp.read((max_bytes + 1) if max_bytes else -1)
-                if max_bytes and len(body) > max_bytes:
-                    raise NetError("response larger than %d bytes: %s" % (max_bytes, url))
-                return status, hdrs, body
-            total = 0
-            with open(dest, "wb") as f:
-                while True:
-                    chunk = resp.read(65536)
-                    if not chunk:
-                        break
-                    total += len(chunk)
-                    if max_bytes and total > max_bytes:
-                        raise NetError("download larger than %d bytes: %s" % (max_bytes, url))
-                    f.write(chunk)
-            return status, hdrs, total
+            body = resp.read((max_bytes + 1) if max_bytes else -1)
+            if max_bytes and len(body) > max_bytes:
+                raise NetError("response larger than %d bytes: %s" % (max_bytes, url))
+            return status, hdrs, body
     except urllib.error.HTTPError as exc:
         if exc.code == 304:
             return 304, {k.lower(): v for k, v in (exc.headers or {}).items()}, b""
@@ -391,7 +379,8 @@ def install_kind(here=None):
               Claude Code owns that folder and its version bookkeeping, so the update goes
               through `claude plugin update`.
       git     an unpacked git checkout (Method 4): `git pull` is the update; refused.
-      tree    a script or manual install (any other folder): download + upgrade.py.
+      tree    any other folder (a copied folder, another tool's plugin folder): the newer
+              release in its place.
     Returns (kind, info)."""
     here = os.path.abspath(here or HERE)
     if os.path.isfile(os.path.join(here, "package.py")):
@@ -420,9 +409,9 @@ def _how_to_update_lines():
         return ["To update this git checkout: git -C \"%s\" pull" % info["root"]]
     if kind == "dev":
         return ["Development tree: releases are built here, nothing to update."]
-    return ["To update this script install: run the installer again (install.ps1 on Windows, install.sh "
-            "on macOS / Linux; it keeps your settings) - https://github.com/%s/%s/blob/main/INSTALL.md"
-            % (GITHUB_OWNER, GITHUB_REPO)]
+    return ["To update this copy: install the newer release in its place, the way you installed this one "
+            "(in Antigravity: `agy plugin install` with the same address); your settings live outside it - "
+            "https://github.com/%s/%s/tree/directory" % (GITHUB_OWNER, GITHUB_REPO)]
 
 
 def format_full_message(local, latest):
@@ -521,7 +510,7 @@ def pending_notice():
 def do_local_delta():
     """LOCAL-ONLY. Compares HERE/VERSION to stamp['installed_version']. NO network.
     Fires exactly once after the installed copy changed underneath us (Claude Code updated the
-    plugin, or the installer / upgrade.py ran). Returns (action, msg)."""
+    plugin, or a newer release replaced this copy). Returns (action, msg)."""
     if is_check_disabled():
         return ("disabled", None)
     local = read_local_version()
@@ -574,10 +563,10 @@ def cmd_check(args):
 
 
 def cmd_hook(args):
-    """Kept as a no-op for the session-start entry that script installs up to 1.129.x added to
-    Claude Code's settings. It prints nothing, fetches nothing and writes nothing (R204 I-8); the
-    update check runs at the end of a real round instead. The entry can be deleted by hand -
-    INSTALL.md says where."""
+    """Accepted and does nothing, for the session-start entry the full kit's script installs up to
+    1.129.x added to Claude Code's settings. It prints nothing, fetches nothing and writes nothing
+    (R204 I-8); the update check runs at the end of a real round instead. The entry can be deleted
+    by hand - the full kit's INSTALL.md says where."""
     return 0
 
 
@@ -672,7 +661,7 @@ def main():
     ap.add_argument("--check", action="store_true",
                     help="daily check, respecting the stamp (default)")
     ap.add_argument("--hook", action="store_true",
-                    help="no-op kept for older session-start entries (see INSTALL.md)")
+                    help="accepted and does nothing (the full kit's older session-start entry)")
     ap.add_argument("--force", action="store_true",
                     help="--check: ignore the stamp")
     ap.add_argument("--verbose", "-v", action="store_true",
