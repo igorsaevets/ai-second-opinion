@@ -17,16 +17,49 @@ this text ever disagree, **the code is right and this file is a bug** — please
 
 There is no backend, no telemetry, no analytics, no crash reporting, no licence check and no
 account. The author receives nothing when you run this. Everything happens on your machine and
-between your machine and the vendors whose channels you enable — plus one request the kit makes on
-its own: a version check against `api.github.com` at most once a day (GitHub sees your IP and the
-request, not what you review; the User-Agent carries no version). `python update_check.py
---show-what-would-be-sent` prints it; `MODEL_ORCH_UPDATE_CHECK=0` switches it off.
+between your machine and the vendors whose channels you enable, plus these requests the scripts
+make themselves:
 
-The only files written are inside the run's own output folder: the answers each channel returned,
-and the report about them. Nothing is uploaded anywhere. One exception: when that folder's path
-holds non-ASCII letters, a CLI that cannot open such a path works in a copy of its subfolder
-under your temp folder, swept after three days; a brief Kimi reads from a file is deleted from
-there (and from the output folder) as soon as its run ends.
+- **A release check** at most once a day, against GitHub's public tags API (`api.github.com`).
+  GitHub sees your IP and the request, not what you review; the User-Agent carries no version.
+  `python update_check.py --show-what-would-be-sent` prints it; `MODEL_ORCH_UPDATE_CHECK=0`
+  switches it off.
+- **Pages a model asks for.** Some API channels can ask to read a web page during a review; the
+  scripts fetch it from your machine, public web addresses only.
+- **Cited links.** After a review the citation check requests each web address the answers cite
+  (public addresses only), and it may look a Federal Register document number up in that site's
+  public API. `--no-citecheck` turns it off.
+- **Your OpenRouter credit total.** When a review runs an OpenRouter channel, the scripts read your
+  account's credit total before and after the run, with your OpenRouter key, to report what the
+  run cost.
+- **`doctor.py --online`**, and only with that flag, reads OpenRouter's model list (with your
+  OpenRouter key) and its public list of each model's providers.
+
+These requests carry a web address and, to OpenRouter, your key. None of them carries your brief
+or an answer, though an address a model chose may hold words from the brief.
+
+The files it writes stay on your machine; none is uploaded anywhere:
+
+- **The run's own output folder:** the answers each channel returned, and the report about them
+  (more under "Your data, your machine" below).
+- **Working folders under your temp folder.** The command-line reviewers start in a neutral folder
+  there or in their own working folder, and when the output folder is inside a project those
+  working folders go there too, so a reviewer does not load that project's instruction files; a
+  later run removes the ones older than three days. When the output folder's path holds non-ASCII
+  letters, a CLI that cannot open such a path works in a copy of its subfolder under your temp
+  folder, swept after three days; a brief Kimi reads from a file is deleted from there (and from
+  the output folder) as soon as its run ends.
+- **Its own files in `~/.claude/`** (the default place): `model-orchestration.local.json` (your
+  settings, written only by `orchestrate.py --new-channel` and by `upgrade.py`, which carries your
+  edits over), `model-orchestration.accepted.json` (written by `routing.py --accept-settings`),
+  `model-orchestration.update-check.json` (the release check's record: when it last checked, the
+  installed version and the newest it saw), `model-orchestration.shipped.json` (written by
+  `upgrade.py`: the released channel list, to tell your changes from the release's), and
+  `model-orchestration.rounds/` and `model-orchestration.quota-state.json`, both described under
+  "Your data, your machine" below.
+- **`upgrade.py`**, when you run it, copies the folder it replaces to `<folder>.bak.<time>` first;
+  when that folder sits in a `skills` folder, the copy goes to a `model-orchestration.backups`
+  folder beside the `skills` folder, which keeps the newest three.
 
 ## What DOES leave your machine, and to whom
 

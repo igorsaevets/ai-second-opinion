@@ -7,7 +7,10 @@ a plan, a document or a piece of code, with a check that each reviewer actually 
 
 Local Python scripts in this folder. They call the command-line tools and HTTP APIs that you have installed and
 signed into yourself (for example Codex, Antigravity, Grok Build, Qwen Code, opencode, or a provider's API with your
-own key). Nothing runs in the background and nothing starts on its own: a review runs only when you ask for one.
+own key). Nothing starts on its own: a review runs only when you ask for one. Each review starts one small watcher
+process of its own, detached from your terminal: it waits for that review to end, stops the command-line tools and
+opencode sessions the review left running if it was stopped before it finished, and exits. It waits 26 hours at most;
+`MODEL_ORCH_ROUNDS=off` turns it off.
 
 ## What it sends, and to whom
 
@@ -41,14 +44,26 @@ receives.
 
 ## What it writes
 
-Only its own files: the run folder with the answers and a report, its own settings file in your home folder, and the
-release check's date stamp (`~/.claude/model-orchestration.update-check.json`).
+Only its own files, all on your machine:
+
+- **The run folder** you name: the answers, the report and the run's progress.
+- **Working folders under your temp folder** for the command-line tools: a neutral starting folder, and, when the run
+  folder is inside a project, the tools' working folders, so a tool does not load that project's instruction files (a
+  later run removes the ones older than three days).
+- **In `~/.claude/`** (the default place): `model-orchestration.local.json` (your settings, written only by
+  `orchestrate.py --new-channel` and `upgrade.py`), `model-orchestration.accepted.json` (written by
+  `routing.py --accept-settings`), `model-orchestration.update-check.json` (the release check's record),
+  `model-orchestration.rounds/` (one small file per review, kept a week, so `--rounds` can list reviews and clean up
+  a stopped one; `MODEL_ORCH_ROUNDS=off` turns it off), `model-orchestration.quota-state.json` (written when
+  opencode's free allowance refused a voice) and `model-orchestration.shipped.json` (written by `upgrade.py`).
+- **`upgrade.py`**, when you run it, keeps backups of the copy it replaced: the newest three, in a
+  `model-orchestration.backups` folder beside the plugin's `skills` folder.
 
 ## What it never does
 
 It changes no permission or sandbox setting of Claude Code or of any other tool, writes no other tool's settings,
 installs no hooks, and never turns off a tool's permission prompts. Each Antigravity review gets its own permission
-file inside that run's folder when its `agy` takes `--settings` (an older `agy` runs on your own agy settings, and
+file in its working folder for that run when its `agy` takes `--settings` (an older `agy` runs on your own agy settings, and
 the doctor says so); nothing global is changed.
 
 This edition and its documents: https://github.com/igorsaevets/ai-second-opinion/tree/directory. The full kit, with
