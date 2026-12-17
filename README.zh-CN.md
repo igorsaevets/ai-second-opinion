@@ -20,7 +20,7 @@
 
 每份评审回答的末尾都有一节 **UNASKED（你没问的）**：模型在这里写下错误的前提、风险、更好的替代方案或下一步值得核实的事——只写它认为站得住脚的重要内容，没有就直说没有。最有价值的发现往往就来自这一节。
 
-把同一份文档**同时发给多个相互独立的 AI 模型**：GPT、Gemini、Grok、Kimi、Qwen、DeepSeek、GLM、MiMo、Muse Spark、NVIDIA Nemotron，手动开启后还会加上 Claude。你会拿回：
+把同一份文档**同时发给多个相互独立的 AI 模型**：GPT、Gemini、Grok、Kimi、Qwen、DeepSeek、GLM、MiMo、Muse Ember、NVIDIA Nemotron，手动开启后还会加上 Claude。你会拿回：
 
 - 每个模型发现了什么、建议怎么做；
 - 它的 UNASKED 一节：你没问到、但重要的事；
@@ -68,14 +68,14 @@
 | 你准备的 | 它带来的 | 费用（以各厂商页面为准） |
 |---|---|---|
 | [OpenRouter](https://openrouter.ai) 密钥 `OPENROUTER_API_KEY`（[怎么设置](INSTALL.md#openrouter--openrouter_api_key)） | 付费席位：标准档里的 Kimi K3、GLM 5.3，以及没有 Qwen Code CLI 时的 Qwen 3.8 Max；没有免费路线时的付费备用路线；只在点名时运行的 DeepSeek V4 Pro、Grok 4.20 Reasoning 等 | 按 token 付费；充值时 OpenRouter 收 5.5% 手续费 |
-| [opencode](https://opencode.ai/docs) CLI：`npm install -g @opencode/cli` | 免费席位 MiMo v2.6 Flash（小米）和 GLM 5.3 Flash（Z.ai / 智谱），共用一份每日免费额度；有 [OpenCode Go](https://opencode.ai/docs/go) 套餐时，这两个再加上两个 Muse Spark、DeepSeek V4.1 Flash 和 Hy4（腾讯混元）都优先走套餐（Spark 和 DeepSeek 需要先在 OpenCode 控制台改一项设置，见英文 README） | 免费模型免费；Go 套餐每月 $10 |
+| [opencode](https://opencode.ai/docs) CLI：`npm install -g @opencode/cli` | 免费席位 MiMo v2.6 Flash（小米）和 GLM 5.3 Flash（Z.ai / 智谱），共用一份每日免费额度；有 [OpenCode Go](https://opencode.ai/docs/go) 套餐时，这两个再加上 Muse Ember 1.1、DeepSeek V4.1 Flash 和 Hy4（腾讯混元）都优先走套餐（DeepSeek 需要先在 OpenCode 控制台改一项设置，见英文 README） | 免费模型免费；Go 套餐每月 $10 |
 | NVIDIA 密钥 `NVIDIA_NIM_API_KEY`（[怎么设置](INSTALL.md#nvidia--nvidia_nim_api_key)） | NVIDIA 官方接口上的免费席位：DeepSeek V4.1 Flash 和 Nemotron 3 Ultra | 免费（约每分钟 40 次请求） |
-| Antigravity CLI（`agy`），用 Google 账号登录，并**运行一次** `patch_agy_permissions.py`，否则回答是空的（[说明](INSTALL.md#antigravity-cli-gemini)） | Gemini 4 Neon（自 1.129.0 起是两档共用的 Gemini 声音；Google 已于 2026-11-30 从 Antigravity 下架 Gemini 3.8 Flash）；Gemini 4 Hydrogen 和 Carbon 按名运行 | Gemini 4 需要 Google AI Pro 或 Ultra 订阅；你的账号不提供该模型时，这个声音不会启动，计划会写明 |
+| Antigravity CLI（`agy`），用 Google 账号登录，并**运行一次** `patch_agy_permissions.py`，否则回答是空的（[说明](INSTALL.md#antigravity-cli-gemini)） | Gemini 4 Neon（标准档的 Gemini 声音；1.129.0–1.130.1 期间经济档也用它；Google 已于 2026-11-30 从 Antigravity 下架 Gemini 3.8 Flash）；Gemini 4 Hydrogen 和 Carbon 按名运行 | Gemini 4 需要 Google AI Pro 或 Ultra 订阅；你的账号不提供该模型时，这个声音不会启动，计划会写明 |
 | Grok Build CLI，运行 `grok login`（[说明](INSTALL.md#grok-build-cli)） | 带实时网页搜索的 Grok 4.6 | xAI 账号或套餐 |
 | Codex CLI，用 ChatGPT 账号登录（[说明](INSTALL.md#codex-cli)） | 标准档里的 GPT-6.1 Sol | ChatGPT 套餐 |
 | [Qwen Code](https://github.com/QwenLM/qwen-code) CLI，设置里指定 `qwen3.8-max` | 标准档里的 Qwen 3.8 Max，走你自己的 Qwen 登录 | 你的 Qwen 套餐或 API 密钥 |
 | 可选：带订阅的 Claude Code（[说明](INSTALL.md#claude-code-cli-claude-opus--off-by-default)） | 点名时运行 Claude Opus 4.7（“only opus 4.7”） | Claude 付费套餐 |
-| 可选：Meta 密钥 `MODEL_API_KEY`（[说明](INSTALL.md#spark--model_api_key)） | 直接从 Meta 调用 Muse Spark 1.2 Contributor | 每 100 万 token：输入 $0.10 / 输出 $0.20（Contributor 档） |
+| 可选：Meta 密钥 `MODEL_API_KEY`（[说明](INSTALL.md#ember--model_api_key)） | 直接从 Meta 调用 Muse Ember 1.1 | 每 100 万 token：输入 $0.07 / 输出 $0.35（Standard 档） |
 
 想知道自己机器上有什么：运行 `python doctor.py`。它列出找到的密钥和程序，但从不打印密钥本身：只显示有 / 没有以及长度。
 
@@ -87,9 +87,9 @@
 
 | 你说 | 会运行什么 |
 |---|---|
-| **"second opinion"**（例如 "give me a second opinion on this file"） | **经济档评审团**（cheap，默认）：9 个模型 |
+| **"second opinion"**（例如 "give me a second opinion on this file"） | **经济档评审团**（cheap，默认）：7 个模型（1.130.1 之后 Gemini 4 Neon 回到标准档） |
 | "second opinion, CLI only" | 只运行经济档里的 CLI 智能体 |
-| "standard panel" 或 "all models"（参数 `--panel standard`） | **标准档评审团**：13 个模型 = 经济档（自 1.129.0 起已含 Gemini 4 Neon）+ GPT-6.1 Sol、Kimi K3、Qwen 3.8 Max、GLM 5.3 |
+| "standard panel" 或 "all models"（参数 `--panel standard`） | **标准档评审团**：12 个模型 = 经济档 + Gemini 4 Neon、GPT-6.1 Sol、Kimi K3、Qwen 3.8 Max、GLM 5.3 |
 | "only codex"、"only qwen"、"only gpt 6.1 sol"（参数 `--only codex`） | 只运行点名的那一个 |
 | "only codex 6.2 sol"、"only gpt 6.2 astra" | 用你的 Codex CLI 运行 GPT-6.2 Sol 或 GPT-6.2 Astra（effort 从 low 到 max，不含 Ultra），和每次 Codex 调用一样使用 Standard 服务等级，计划里会写明。从 1.128.0 起，单独的 "astra" 不再指代任何模型（GPT-6 和 GPT-6.2 都有 Astra）：请写 "6.2 astra" 或 "gpt-6 astra" |
 | "only gemini 4 carbon"、"only opus 4.7"、"add deepseek v4 pro" | 只在点名时才运行的模型：单独运行（only）或加入经济档（add） |
@@ -101,25 +101,24 @@
 
 每个席位就是一个模型。*运行于*：模型在哪个程序里工作——**CLI 智能体**指厂商提供、由你装在自己电脑上的智能体（opencode、Antigravity CLI、Grok Build、Codex CLI、Qwen Code、Muse Code、Claude Code），走你的订阅或免费额度，自己搜索网页、打开页面；**API 调用**是本工具用你的密钥调用厂商 API（OpenRouter、NVIDIA、Meta），页面由本工具打开，所以报告知道哪些页面真的被读过。路线不可用或失败时，有备用路线的席位会换下一条路线；付费的一步会在计划里标成 PAID。每个模型都以该路线接受的最高推理强度运行。
 
-### 经济档（cheap，默认）：9 个模型
+### 经济档（cheap，默认）：7 个模型
 
 | 模型 | 运行于 | 付费方式 |
 |---|---|---|
-| Muse Spark 1.2 Contributor（Meta） | opencode（Go 套餐） | Go 套餐；否则 Meta 密钥或 OpenRouter（付费） |
-| Muse Spark 1.3 Contributor（Meta） | opencode（Go 套餐） | Go 套餐；否则 OpenRouter（付费） |
+| Muse Ember 1.1（Meta） | opencode（Go 套餐） | Go 套餐；Meta 密钥；否则 OpenRouter（付费）。opencode 的免费副本（`ocember11free`）默认关闭，只在点名时运行 |
 | MiMo v2.6 Flash（小米） | opencode | Go 套餐或免费；没有 opencode 时 OpenRouter（付费） |
 | DeepSeek V4.1 Flash（深度求索） | opencode（Go 套餐） | Go 套餐；NVIDIA 免费；否则 OpenRouter（付费） |
 | GLM 5.3 Flash（Z.ai / 智谱） | opencode | Go 套餐或免费；NVIDIA 免费；否则 OpenRouter（付费） |
 | Nemotron 3 Ultra（NVIDIA） | NVIDIA API | 免费 |
 | Hy4（腾讯混元） | opencode（Go 套餐） | Go 套餐；没有套餐时不运行 |
-| Gemini 4 Neon（Google） | Antigravity CLI | Google AI Pro 或 Ultra 订阅 |
 | Grok 4.6（xAI） | Grok Build CLI | xAI 账号或套餐 |
 
-### 标准档（standard）：13 个模型 = 经济档 + 4 个
+### 标准档（standard）：12 个模型 = 经济档 + 5 个
 
 | 模型 | 运行于 | 付费方式 |
 |---|---|---|
 | GPT-6.1 Sol（OpenAI） | Codex CLI | ChatGPT 套餐，不额外付费 |
+| Gemini 4 Neon（Google） | Antigravity CLI | Google AI Pro 或 Ultra 订阅 |
 | Qwen 3.8 Max（阿里巴巴 / 通义千问） | Qwen Code CLI | 你的 Qwen 套餐；没有 CLI 时 OpenRouter（付费，每次约 $0.59） |
 | Kimi K3（月之暗面） | OpenRouter | 付费，每次约 $1.38 |
 | GLM 5.3（Z.ai / 智谱） | OpenRouter | 付费，每次约 $0.19 |
@@ -199,13 +198,13 @@ Citation existence check (no vendor cost; fetches the cited pages directly):
 
 按我们 2026 年 9–10 月的运行：
 
-- **经济档**——在订阅、套餐和免费路线上不会动用你 OpenRouter 密钥上的钱；只有这些路线在你机器上跑不了（例如没有 Go 套餐时的两个 Muse Spark），或付费副本作为备用路线回答时，密钥上才花钱（我们实测单次调用费用从 $0.0003 到约 $0.01）；
+- **经济档**——在订阅、套餐和免费路线上不会动用你 OpenRouter 密钥上的钱；只有这些路线在你机器上跑不了（例如没有 opencode 和 Meta 密钥时的 Muse Ember），或付费副本作为备用路线回答时，密钥上才花钱（我们实测单次调用费用从 $0.0003 到约 $0.013）；
 - **标准档**——只用 OpenRouter 时每次约 $2.5（其中 Kimi K3 约 $1.38），另加订阅；
 - **只用 CLI**——密钥上 $0，只用订阅。
 
 每次运行结束时，工具都会打印这次的准确金额；`--dry-run` 在花钱之前打印计划。**不需要全都准备，也不该一开始就全都准备。** 缺一个密钥或一个 CLI 是正常情况，不是错误。
 
-**有些通道便宜，是因为它们的数据条款。** Muse Spark 的 *Contributor* 档以及免费档（Nemotron、MiMo Flash 等的免费副本）上，厂商可能把提示词和回答用于训练或改进模型。这是一笔明码标价的交换，[PRIVACY.md](PRIVACY.md) 逐个点名了厂商，工具也会在花钱**之前**在计划里打印每个通道的数据政策——以打印出来的那一行为准。不希望某份文档被用于训练时，在那次运行中用 `--skip` 去掉这些通道（英文 README 的“What it costs, honestly”一节有完整清单）。
+**有些通道便宜，是因为它们的数据条款。** 免费档（Nemotron、MiMo Flash 等的免费副本）上，厂商可能把提示词和回答用于训练或改进模型。Muse Ember 1.1 是 Standard 档，Meta 不会将其用于训练。这是一笔明码标价的交换，[PRIVACY.md](PRIVACY.md) 逐个点名了厂商，工具也会在花钱**之前**在计划里打印每个通道的数据政策——以打印出来的那一行为准。不希望某份文档被用于训练时，在那次运行中用 `--skip` 去掉这些通道（英文 README 的”What it costs, honestly”一节有完整清单）。
 
 **不要在团队里共用一个 API 密钥。** 费用记在密钥主人名下，无法追溯是谁用的，吊销它会让所有人同时断线。一人一个密钥——这正是为什么它是你克隆到本地的仓库，而不是你要登录的服务。
 
@@ -318,7 +317,7 @@ Perplexity 给你一个带来源的综合答案。这里给你几个独立的答
 不贵。经济档大多走订阅和免费路线；标准档只用 OpenRouter 时每次约 $2.5（我们 2026 年 9–10 月运行的中位数）。工具会在每次运行结束时打印准确金额，见[“费用”](#费用)。
 
 **我的文档会被拿去训练吗？**<br>
-取决于你启用的通道：Contributor 档和免费档上，厂商可能用它训练模型。工具会在花钱之前，把每个通道的数据政策打印在计划里；不希望被训练的文档，用 `--skip` 去掉这些通道即可。工具本身没有服务器，不收集任何东西。
+取决于你启用的通道：免费档上，厂商可能用它训练模型（Muse Ember 1.1 是 Standard 档，不用于训练）。工具会在花钱之前，把每个通道的数据政策打印在计划里；不希望被训练的文档，用 `--skip` 去掉这些通道即可。工具本身没有服务器，不收集任何东西。
 
 ## 发现 bug？想要新功能？想合作？
 

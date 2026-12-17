@@ -162,7 +162,7 @@ then falls back to default. Ф2 decides which are worth the code.
 * `GROUND_LLM_VERIFY=<channel>` — for AMBIGUOUS quotes only, send a
   mini-prompt to a cheap channel: "Given this body and quote, classify
   as verbatim / paraphrase / wrong-URL / fabricated. Answer 1 letter."
-  Cost per AMBIGUOUS quote: ~$0.0005 on orspark13cont. Vendor dep.
+  Cost per AMBIGUOUS quote: ~$0.0005 on orember11. Vendor dep.
 
 * `GROUND_WAYBACK=1` — for F candidates, look up the URL on
   web.archive.org near the fetch date. Rescues F → PAGE-UPDATED for

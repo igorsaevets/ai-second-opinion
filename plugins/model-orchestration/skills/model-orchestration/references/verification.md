@@ -104,6 +104,8 @@ the *text* check; none asked the *practice* question, because I did not ask it e
 
 ### Reviewer signatures, measured across five rounds on one project
 
+(Measured on Muse Spark Contributor, retired 2026-12-16; Ember signatures not yet measured.)
+
 | Channel | Reliable at | Fails at | Handling |
 |---|---|---|---|
 | **Spark** | finding what nobody else finds | inventing plausible specifics around a real finding | take the finding, verify every detail separately |

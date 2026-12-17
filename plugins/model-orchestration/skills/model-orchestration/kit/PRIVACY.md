@@ -17,16 +17,66 @@ this text ever disagree, **the code is right and this file is a bug** — please
 
 There is no backend, no telemetry, no analytics, no crash reporting, no licence check and no
 account. The author receives nothing when you run this. Everything happens on your machine and
-between your machine and the vendors whose channels you enable — plus one request the kit makes on
-its own: a version check against `api.github.com` at most once a day (GitHub sees your IP and the
-request, not what you review; the User-Agent carries no version). `python update_check.py
---show-what-would-be-sent` prints it; `MODEL_ORCH_UPDATE_CHECK=0` switches it off.
+between your machine and the vendors whose channels you enable, plus these requests the scripts
+make themselves:
 
-The only files written are inside the run's own output folder: the answers each channel returned,
-and the report about them. Nothing is uploaded anywhere. One exception: when that folder's path
-holds non-ASCII letters, a CLI that cannot open such a path works in a copy of its subfolder
-under your temp folder, swept after three days; a brief Kimi reads from a file is deleted from
-there (and from the output folder) as soon as its run ends.
+- **A release check** at most once a day, against GitHub's public tags API (`api.github.com`).
+  GitHub sees your IP and the request, not what you review; the User-Agent carries no version.
+  `python update_check.py --show-what-would-be-sent` prints it; `MODEL_ORCH_UPDATE_CHECK=0`
+  switches it off.
+- **A release download**, only from the update commands of a script install: `python
+  update_check.py --apply`, or a session start while automatic updates are on
+  (`update_check.py --auto-update on`). It fetches this project's release archive from GitHub
+  (`github.com/<owner>/<repo>/archive/<commit>.zip`). A plugin install updates through Claude
+  Code instead (`claude plugin marketplace update`, then `claude plugin update`).
+- **Pages a model asks for.** Some API channels can ask to read a web page during a review; the
+  scripts fetch it from your machine, public web addresses only.
+- **Cited links.** After a review the citation check requests each web address the answers cite
+  (public addresses only), and it may look a Federal Register document number up in that site's
+  public API. `--no-citecheck` turns it off.
+- **Your OpenRouter credit total.** When a review runs an OpenRouter channel, the scripts read your
+  account's credit total before and after the run, with your OpenRouter key, to report what the
+  run cost.
+- **`doctor.py --online`**, and only with that flag, reads OpenRouter's model list (with your
+  OpenRouter key) and its public list of each model's providers.
+
+These requests carry a web address and, to OpenRouter, your key. None of them carries your brief
+or an answer, though an address a model chose may hold words from the brief.
+
+The files it writes stay on your machine; none is uploaded anywhere:
+
+- **The run's own output folder:** the answers each channel returned, and the report about them
+  (more under "Your data, your machine" below).
+- **Working folders under your temp folder.** The command-line reviewers start in a neutral folder
+  there or in their own working folder, and when the output folder is inside a project those
+  working folders go there too, so a reviewer does not load that project's instruction files; a
+  later run removes the ones older than three days. When the output folder's path holds non-ASCII
+  letters, a CLI that cannot open such a path works in a copy of its subfolder under your temp
+  folder, swept after three days; a brief Kimi reads from a file is deleted from there (and from
+  the output folder) as soon as its run ends.
+- **Its own files in `~/.claude/`** (the default place): `model-orchestration.local.json` (your
+  settings, written only by `orchestrate.py --new-channel` and by `upgrade.py`, which carries your
+  edits over), `model-orchestration.accepted.json` (written by `routing.py --accept-settings`),
+  `model-orchestration.update-check.json` (the release check's record: when it last checked, the
+  installed version and the newest it saw), `model-orchestration.shipped.json` (written by
+  `upgrade.py`: the released channel list, to tell your changes from the release's), and
+  `model-orchestration.rounds/` and `model-orchestration.quota-state.json`, both described under
+  "Your data, your machine" below.
+- **`upgrade.py`**, when you run it, copies the folder it replaces to `<folder>.bak.<time>` first;
+  when that folder sits in a `skills` folder, the copy goes to a `model-orchestration.backups`
+  folder beside the `skills` folder, which keeps the newest three.
+- **The update commands, when you run them:** `update_check.py --install-hook` adds one
+  SessionStart entry to Claude Code's `~/.claude/settings.json` (`--uninstall-hook` removes
+  it); `--auto-update on|off` records your choice - on a script install in
+  `model-orchestration.update-check.json`, plus that SessionStart entry when on; on a plugin
+  install as the `autoUpdate` field of this marketplace's entry in `settings.json`, the field
+  Claude Code's `/plugin` toggle writes. `update_check.py --apply` and `upgrade.py` switch
+  automatic updates on unless you decided before. `--apply` unpacks the archives it downloads
+  in `~/.claude/model-orchestration.updates/`.
+- **Two repair scripts, only when you (or your agent) run them:** `patch_agy_permissions.py`
+  edits the Antigravity CLI's own permission file (`~/.gemini/antigravity-cli/settings.json`)
+  and `patch_codex_firecrawl.py` adds a tool deny-list to the Codex CLI's `~/.codex/config.toml`;
+  each copies the file it changes to a `.bak` file beside it first.
 
 ## What DOES leave your machine, and to whom
 
@@ -73,23 +123,24 @@ channels, nothing is transmitted.
 ## Some channels are cheap because of their data terms
 
 Some tiers are discounted, or free, **in exchange for permission to train on what you send**. As
-published, the channels on such a tier are: `spark12cont` (Meta's Muse Spark 1.2 Contributor,
-reached directly), `orspark12cont` (the **same** contributor tier reached through OpenRouter — so the payload passes
-OpenRouter's own policy on the way to Meta's contributor terms), `orspark13cont` (Muse Spark 1.3 Contributor through OpenRouter, the same way), `ocspark12go` and `ocspark13go` (the same two contributor tiers on the OpenCode Go plan, which runs them only once the workspace setting «Allow paid endpoints that train on request data» is on), `ornemotron3ultra` (a free
-tier, which on OpenRouter requires the account-level prompt-training setting to be on), and the two free
-voices through opencode Zen, `ocmimo26flashfree` and `ocnemotron3ultrafree` (opencode's Zen page, read
+published, the channels on such a tier are: `ornemotron3ultra` (a free
+tier, which on OpenRouter requires the account-level prompt-training setting to be on), and the free
+voices through opencode Zen: `ocmimo26flashfree`, `ocnemotron3ultrafree` and the switched-off `ocember11free` (opencode's Zen page, read
 2026-10-23: during its free period MiMo's data may be used to improve the model; Nemotron runs on
 NVIDIA's trial terms, which log use to improve NVIDIA's products and ask for no personal or
-confidential data). The free
-Spark through the opencode CLI (`ocspark13free`) was one of them until opencode stopped serving it
-on 2026-10-17; since 1.113.3 it ships switched off.
+confidential data; Ember's free copy runs on opencode's free terms). Until 2026-12-16 this list also
+included five Muse Spark *Contributor* channels (`spark12cont`, `orspark12cont`, `orspark13cont`,
+`ocspark12go`, `ocspark13go`), where Meta used prompts for training; Meta retired the Spark Contributor
+tier on that date, and their replacement Muse Ember 1.1 runs on the *Standard* tier (not used for
+training). The free Spark through the opencode CLI (`ocspark13free`) was on this list too until
+opencode dropped it on 2026-10-17; it shipped switched off.
 
 This is not a defect and it is not hidden: each channel's data policy is printed in the plan before
 anything is spent — that printout, not the list above, is the current set — and it is the reason
 those channels cost almost nothing. If a brief should not be trained on, drop them for that run:
 
 ```
---skip ocspark12go ocspark13go spark12cont orspark12cont orspark13cont ornemotron3ultra ocmimo26flashfree ocnemotron3ultrafree
+--skip ornemotron3ultra ocmimo26flashfree ocnemotron3ultrafree ocember11free
 ```
 
 Assume retention on those tiers is permanent.

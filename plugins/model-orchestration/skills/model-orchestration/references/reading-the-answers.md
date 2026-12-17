@@ -97,9 +97,11 @@ model — 20K from *each* reviewer, not a pool. The meter in `HANDOFF.md` accord
 the operator: «читать ИИ самому самую умную, если запустил standart панель. А в cheap panel читать
 самому Spark». The floor under the smart-first protocol: whatever the context pressure, the
 ordering session itself reads at least the strongest voice — never delegated, never deferred.
-Mechanism: `must_read: true` on a channel in `channels.json` (currently `spark12cont`, which
-satisfies both halves of the instruction at once — it sits in both panels and is the
-measured-strongest voice in each). `write_handoff` sorts the ★ row first within its tier,
+Mechanism: `must_read: true` on a channel in `channels.json` (was `spark12cont` until
+Spark Contributor was retired on 2026-12-16; since then the Muse Ember 1.1 voices — `ocember11go`
+and its cascade twins `ember11`, `orember11`, `ocember11free` — Meta's one cheap voice, which sits
+in both panels as `spark12cont` did; whether Ember is also the strongest voice of either panel
+has not been measured). `write_handoff` sorts the ★ row first within its tier,
 prints the rule under the table and in the resume prompt, and the ★ answer is read before even
 a deferred round's telemetry report. Move the flag in the registry as models rotate.
 

@@ -170,7 +170,7 @@ channel launches with its vendor's own bypass flag:
 | `agy4neon` / `agy4hydrogen` / `agy4carbon` (`agy38flash`, `agy4argon`, `31pro`, `36flash` until 1.128.0) | agy 1.2.2 (Gemini 4: 1.4.7) | `--dangerously-skip-permissions` | `--sandbox` |
 | `cclopus46` | claude 2.1.270 | `--permission-mode bypassPermissions` (always on from v1.61.0 to 1.128.0; since 1.129.0 only under the opt-in) | — |
 | `cclopus47` (1.126.0) | claude 2.1.331 | `--permission-mode bypassPermissions` (always until 1.128.0; since 1.129.0 only under the opt-in) | — |
-| `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree` (and, on by default since 1.120.0, `ocspark12go` / `ocspark13go` where opencode lists the OpenCode Go models) | opencode | (until 1.128.0 no field — `opencode run --auto` ran everything; since 1.129.0 the field ships false and the voice runs fenced, above) | — |
+| `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree`, `ocember11go`, `ocember11free` | opencode | (until 1.128.0 no field — `opencode run --auto` ran everything; since 1.129.0 the field ships false and the voice runs fenced, above) | — |
 
 Until 1.128.0 `opencode` was excluded: the harness ran `opencode run --auto`, so there was no
 per-channel switch. Since 1.129.0 `--auto` is passed only under the opt-in, and since 1.130.1 the safety directive
@@ -194,7 +194,7 @@ key-file `--deny Read(...)` rules go to a free or contributor channel and to no 
 those rules, from Grok's own docs: while any Read rule is set, a shell command whose files Grok
 cannot tell is refused in an unattended run. The other CLIs carry no key-file rule today, whatever
 their cost; until they do, what keeps a free voice out of these files is not a mechanism: in the
-kit, the cheap panel's two free opencode voices (`ocmimo26flashfree`, `ocnemotron3ultrafree`) are
+kit, the cheap panel's free opencode voices (`ocmimo26flashfree`, `ocnemotron3ultrafree`; `ocember11free` when named) are
 not kept out of key files today, and neither is a Kimi Code CLI channel you switch on. Under
 `--task` the TASK DIRECTIVE follows the same answer: a free or contributor channel is told never to
 open credential files, any other may read one the task needs and never copy a key into a file or its

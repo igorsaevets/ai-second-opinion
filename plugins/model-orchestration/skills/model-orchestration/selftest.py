@@ -312,8 +312,10 @@ def suite_routing():
     # argument written down for PANELS and nobody carried it to groups. Naming the channel still
     # wakes it; the group word no longer does. So the expected set is the members that are
     # ENABLED, which is a registry fact and stays derived.
-    def group_of(word):
-        """Which channels does a human word expand to, AND actually run? From the registry."""
+    def group_of(word, r149=True):
+        """Which channels does a human word expand to, AND actually run? From the registry.
+        r149=False: the default-panel members only - for a caller that models R149's empty room itself (_kimi_expect,
+        with the R153 free-to-paid stop the generic fallback below does not copy)."""
         for g, v in _groups_raw.items():
             if word == g or word in (v.get("aliases") or []):
                 # 🔴 INTERSECTED WITH `ALL` (the DEFAULT PANEL's enabled set). A group word
@@ -322,7 +324,18 @@ def suite_routing():
                 # agy31pro despite it being panel:"standard" and the default panel being cheap.
                 # That was the --only/panel override bug (measured: agy31pro ran, hit expired
                 # OAuth, wasted 75s on a doomed auth prompt nobody could answer).
-                return GROUPS[g] & ALL
+                in_room = GROUPS[g] & ALL
+                if in_room or not r149:
+                    return in_room
+                # R208 (2026-12-14): R149's rule, routing.family_absent_from_panel - when the default panel holds NO
+                # voice of the family, the group word names the members that are on in some panel and not
+                # explicit_only (a one-voice group's explicit_only members too). Until R208 `agy` and `gemini` always
+                # had a cheap member (agy38flash, then agy4neon), so this helper never met the empty room for them;
+                # with Neon back in the standard panel `--only agy` / `--only gemini` still start it - the router did,
+                # this expectation said «nothing» (the first full run after the change: 3314/3319).
+                one = g in _routing.one_voice_groups(_RAW)
+                return {c for c in GROUPS[g] if c in ENABLED_ANY_PANEL
+                        and (one or not (_CHANS.get(c) or {}).get("explicit_only"))}
         raise AssertionError("no group answers to %r - this test names a word the registry lost"
                              % word)
 
@@ -399,7 +412,9 @@ def suite_routing():
 
     def _kimi_expect():
         """R153 И-5: what `--only kimi` starts in THIS tree, or "REFUSED" for the free-to-paid stop."""
-        on = group_of("kimi")
+        # R208: the room only. The fallback below is this function's own R149 (with the stop); group_of's generic one
+        # made the kit's case expect the paid Kimi the router refuses (full selftest run 2, trialB: enabled=-).
+        on = group_of("kimi", r149=False)
         if on:
             return cascaded(on)
         fb = {c for c in group_members_all("kimi") if c in ENABLED_ANY_PANEL
@@ -445,9 +460,10 @@ def suite_routing():
         # The group cases. Each expands to SEVERAL channels from one word.
         (["--only", "agy"], group_of("agy"), "--only agy (GROUP -> the subscription transport)"),
         (["--only", "gemini"], cascaded(group_of("gemini")), "--only gemini (GROUP -> the model family)"),
-        (["--only", "spark"], cascaded(group_of("spark")), "--only spark (GROUP -> both Spark)"),
+        (["--only", "ember"], cascaded(group_of("ember")), "--only ember (GROUP -> one Ember voice, R209)"),
+        (["--only", "spark"], {"spark11"}, "--only spark (R209: names Spark 1.1, the one Spark model left)"),
         (["--only", "cli"], cascaded(group_of("cli")), "--only cli (GROUP -> every CLI binary channel)"),
-        (["--skip", "spark"], cascaded(without(*group_of("spark"))), "--skip spark (GROUP)"),
+        (["--skip", "ember"], cascaded(without(*group_of("ember"))), "--skip ember (GROUP; R209: was spark)"),
         (["--skip", "cli"], cascaded(without(*group_of("cli"))), "--skip cli (GROUP)"),
         (["--skip", "codex", "agy"], cascaded(without("codex", *group_of("agy"))),
          "--skip codex + agy group"),
@@ -457,7 +473,7 @@ def suite_routing():
         (["--route", "не используй gemini"], cascaded(without(*group_of("gemini"))),
          "route: a plain negation still leaves the opt-in channel OFF"),
         (["--route", "кроме gemini"], cascaded(without(*group_of("gemini"))), "route: кроме gemini (GROUP)"),
-        (["--route", "не используй spark"], cascaded(without(*GROUPS["spark"])),
+        (["--route", "не используй ember"], cascaded(without(*GROUPS["ember"])),
          "route: RU negation of a GROUP"),
         (["--route", "only codex"], {"codex"}, "route: EN only"),
         (["--route", "только cli"], cascaded(group_of("cli")), "route: только cli (the Plugins ironmemo fix)"),
@@ -1000,6 +1016,8 @@ def suite_dispatch():
         "d['channels']['ghost'] = {'kind': 'https', 'enabled': True, 'label': 'Ghost',\n"
         "    'cost': 'cheap', 'model': 'nothing',\n"
         "    'models': {'nothing': {'aliases': ['nothing-model']}}, 'aliases': ['ghost']}\n"
+        # R208: agy4neon left the cheap panel; this copy puts it back so the default run holds one agy channel to raise.
+        "if 'agy4neon' in d['channels']: d['channels']['agy4neon']['panel'] = 'cheap'\n"
         "json.dump(d, open(REG, 'w', encoding='utf-8'), ensure_ascii=False)\n"
         "_load = routing.load_registry\n"
         "routing.load_registry = lambda path=None, overlay=True: _load(\n"
@@ -1038,7 +1056,8 @@ def suite_dispatch():
         if line:
             st = json.loads(line[len("RESULT2="):])
             # R114: agy31pro moved to standard panel. R206 (2026-12-07): agy38flash was
-            # deleted (the vendor dropped the model); agy4neon is the sole agy in cheap now.
+            # deleted (the vendor dropped the model). R208 (2026-12-14): agy4neon left cheap too - the
+            # probe's registry copy puts it back (above), so one agy channel runs and raises.
             check(st.get("agy4neon") is False,
                   "a channel that RAISES is recorded as a failed channel, not a traceback")
             check(st.get("ghost") is False,
@@ -1597,8 +1616,8 @@ def suite_tiers_and_grounding():
     # affect any finding» to «Remember this and keep it in mind. No answer to this note is
     # required». A future edit reverting to the old suppression wording must fail red here.
     import orchestrate as _orch
-    for name in ("spark13cont", "ornemotron3ultra"):
-        ch = reg["channels"][name]
+    for name in ("ocember11free", "ornemotron3ultra"):   # R209: spark13cont deleted - the free Ember carries it
+        ch = reg["channels"].get(name) or {}
         if not (ch.get("prompt_suffix") or {}).get("enabled"):
             continue
         slot = dict(ch)
@@ -1871,17 +1890,17 @@ def suite_settings_and_upgrade():
                             "orspark13cont": {"kind": "openrouter", "enabled": False}}}
     check(o._pick_ask_channel(_synth2, lambda ch: True) == "spark13cont",
           "a DISABLED candidate is never resolved to, even when its binary is present")
-    check(o._pick_ask_channel({}, lambda ch: True) == "spark13cont",
+    check(o._pick_ask_channel({}, lambda ch: True) == "ember11",
           "an empty registry still resolves - same never-raises stance as _free_extras")
     # The shipped registry itself, layout-aware: ocspark13free is always enabled;
     # orspark13cont is distribution=kit (enabled false locally). Derive the expectation
     # from the file under test rather than hard-coding either layout.
-    # R164 (2026-10-22): the --ask list is the Spark 1.2 Contributor voice now (ocspark12go, spark12cont,
-    # orspark12cont); the 1.3 Contributor channels are off and out of ask_default.
-    _oc = pristine["channels"].get("ocspark12go") or {}
-    _ors = pristine["channels"].get("orspark12cont") or {}
+    # R209 (2026-12-16): the --ask list is the Ember 1.1 voice (ocember11go, ocember11free, ember11, orember11);
+    # SUPERSEDED R164: «the Spark 1.2 Contributor voice» - Meta retired Spark Contributor.
+    _oc = pristine["channels"].get("ocember11go") or {}
+    _ors = pristine["channels"].get("orember11") or {}
     # With predicate rejecting both opencode and http kinds (simulating no binary, no META key):
-    _expect_no_oc_http = "orspark12cont" if _ors.get("enabled") else "ocspark12go"
+    _expect_no_oc_http = "orember11" if _ors.get("enabled") else "ocember11go"
     check(o._pick_ask_channel(pristine, lambda ch: ch.get("kind") not in ("opencode", "http"))
           == _expect_no_oc_http,
           "shipped registry: when both opencode and http are skipped, OR twin is the fallback",
@@ -3089,6 +3108,12 @@ def suite_panels():
     # Append at the bottom. Never edit or delete a line above: this is the record of what was
     # decided and why, and every defect in the list above came from a table that made deleting
     # history the tidiest-looking edit.
+    # R209 (2026-12-16): one reason for the nine Spark channels deleted together.
+    _R209_GONE = ("RETIRED - deleted from the registry (R209). Meta retired Spark Contributor on 2026-12-16 (API 404, "
+                  "opencode 410 ModelDeprecated «Use muse-ember-1.1 instead», OpenRouter served Standard under the "
+                  "contributor id). Igor: «Заменить на ember 1.1 в opencode»")
+    _R209_MC = (_R209_GONE + "; the Muse Code Sparks: «...уже нет цели сравнивать, что напрямую effort больше был, "
+                "то наверное тогда ее удаляем»")
     PANEL_EVENTS = [
         # (when, ADD|REMOVE, channel, why - who decided and on what evidence)
         ("R200 2026-11-29", "ADD", "geminiseat",
@@ -3326,6 +3351,30 @@ def suite_panels():
          "Igor R206: «сделаем neon дефолтом» - the cheap panel's Gemini voice after the vendor "
          "dropped 3.8 Flash. Subscription (the «Gemini Models» weekly bucket), xhigh ceiling; "
          "the browser twin geminiseat stays explicit_only (R203 И-9)."),
+        ("R208 2026-12-14", "REMOVE", "agy4neon",
+         "Igor R208: «в других чатах я говорю запусти второе мнение cli cheap и потом запускается и gemini, хотя по "
+         "дефолту не должно» - back to the standard panel (R195 И-2), as R203 И-9 ruled for the browser twin; its "
+         "words and the agy / gemini groups still start it. Census 08-14.12: 9 default cheap runs started it unnamed."),
+        ("R209 2026-12-16", "REMOVE", "spark13cont", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "orspark13cont", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "ocspark13free", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "ocspark13go", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "ocspark12go", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "spark12cont", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "orspark12cont", _R209_GONE),
+        ("R209 2026-12-16", "REMOVE", "mcspark13", _R209_MC),
+        ("R209 2026-12-16", "REMOVE", "mcspark12", _R209_MC),
+        ("R209 2026-12-16", "ADD", "ocember11go",
+         "Igor R209: «Заменить на ember 1.1 в opencode» - the one Meta voice of the cheap panel, on the opencode Go "
+         "plan (Ember costs $0.07 / $0.35 per 1M on Meta's API); a Go-plan death runs orember11 after the round."),
+        ("R209 2026-12-16", "ADD", "ocember11free",
+         "R209: the free Ember is a member of the Ember cascade, so it is in the cheap panel's books - OFF by default "
+         "(Igor 2026-10-22 «желательно 1 модель бесплатную или максимум 2»); it starts only by its own name."),
+        ("R209 2026-12-16", "ADD", "ember11",
+         "R209: the Ember voice on Meta's own key (MODEL_API_KEY) - the third link of the Ember cascade."),
+        ("R209 2026-12-16", "ADD", "orember11",
+         "R209: the Ember voice through OpenRouter (kit) - the last link of the cascade and the Go copy's run-time "
+         "fallback."),
     ]
     # The fold. Last event per channel wins; order is the file's order, which is why the list is
     # append-only. `ADDED_TO_CHEAP_SINCE` / `REMOVED_FROM_CHEAP_SINCE` keep their names because
@@ -3602,7 +3651,10 @@ def suite_panels():
     # DERIVED, not pinned to 6: the number moves the moment a channel is added or skipped, and
     # a test that froze it would go red against correct code - the failure this suite's own
     # complement rule exists to avoid.
-    want_v = len({CH[c]["vendor"] for c in cheap_live})
+    # R208: an explicit_only member (geminiseat: panel cheap, explicit_only) never starts unnamed, so its vendor is not
+    # in the plan's tally - the rule _panel_expect follows since R185. This passed only while agy4neon also put google
+    # in the default plan.
+    want_v = len({CH[c]["vendor"] for c in cheap_live if not CH[c].get("explicit_only")})
     check(("from %d vendor(s)" % want_v) in txt,
           "the plan counts VENDORS, not just channels",
           next((ln.strip() for ln in txt.splitlines() if "vendor(s)" in ln), "(no line)"))
@@ -5607,14 +5659,21 @@ def suite_r74_panel_fixes():
     reg = r.load_registry(overlay=False)
 
     # ---- (a) fallback_model is IN the plan ------------------------------------------------
-    # only=[...] so the check holds in BOTH worlds: the kit ships spark13cont disabled
-    # (distribution: local) and --only is the documented resurrection path.
-    plan = r.resolve(reg, only=["spark13cont"])
-    want_fb = (reg["channels"].get("spark13cont") or {}).get("fallback_model")
-    check(bool(want_fb), "the registry still declares the Spark HTTP fallback (precondition)")
-    check(plan.get("spark13cont", {}).get("fallback_model") == want_fb,
+    # only=[...] so the check holds in BOTH worlds: --only is the documented resurrection path for a channel that
+    # ships disabled. R209 (2026-12-16): spark13cont, the channel this named, is deleted (Meta retired Spark
+    # Contributor); the feature is not Spark's, so the first channel that declares a fallback_model carries it.
+    fbm_ch = next((n for n in sorted(reg["channels"]) if isinstance(reg["channels"][n], dict)
+                   and reg["channels"][n].get("fallback_model")), None)
+    want_fb = (reg["channels"].get(fbm_ch) or {}).get("fallback_model") if fbm_ch else None
+    check(bool(want_fb), "the registry still declares a fallback_model on some channel (precondition)", repr(fbm_ch))
+    try:
+        plan = r.resolve(reg, only=[fbm_ch]) if fbm_ch else {}
+        got_fb = plan.get(fbm_ch, {}).get("fallback_model")
+    except Exception as exc:                              # noqa: BLE001 - reported by the check below
+        got_fb = "RAISED " + repr(exc)[:160]
+    check(bool(want_fb) and got_fb == want_fb,
           "the PLAN carries fallback_model - the dispatcher reads p.get(), so this wiring is "
-          "the feature", repr(plan.get("spark13cont", {}).get("fallback_model")))
+          "the feature (%s)" % fbm_ch, repr(got_fb))
 
     # ---- (b) --skip beats a group --only --------------------------------------------------
     # apply_flags directly, not resolve(): the ORDERING of the two flags is the unit under
@@ -8440,7 +8499,7 @@ def main():
                   suite_r130_qwen_home_override,
                   suite_r144_qwen_salvage, suite_r144_i7_qwen_hotfix,
                   suite_r146_corrupted_output,
-                  suite_r146_i3_spark_go,
+                  suite_r209_ember,
                   suite_r146_i4_tokens,
                   suite_r148_i2_out_guard,
                   suite_r149_muse_wonder,
@@ -8517,6 +8576,8 @@ def main():
                   suite_r204_i2_directory_permissions,
                   suite_r204_i3_opencode_review, suite_r204_i4_notice_and_kimi,
                   suite_r204_i9_editions, suite_r204_i13_log_lines, suite_r204_i14_opencode_directive,
+                  suite_r204_i15b_directory_text, suite_r204_i15_stranger_registry_load,
+                  suite_r208_neon_not_in_default_cheap,
                   suite_r206_i2_r139_attribution, suite_r205_i2_reading_and_money,
                   suite_r168_i3_free_transports,
                   suite_r168_i4_panel_fixes,
@@ -8869,7 +8930,10 @@ def suite_r88_bypass_opt_in():
               "R88/R114 registry: %s carries an R88 or R114-tagged _bypass_permissions comment "
               "- the blast radius sits beside the knob" % name,
               repr(slot.get("_bypass_permissions", ""))[:120])
-    for name in ("ocspark13free", "spark12cont", "kimik3"):
+    # R209: ocspark13free / spark12cont were deleted; an empty slot passed `"bypass_permissions" not in slot`
+    # vacuously. Live channels of the same kinds (opencode, direct HTTP, OpenRouter), and each must exist.
+    for name in ("ocmimo26flashfree", "ember11", "kimik3"):
+        check(name in ch, "R88 registry: %s exists (a deleted name would pass the field check on an empty slot)" % name)
         slot = ch.get(name) or {}
         # R204 И-3: the built kit writes the field false on every opencode channel and relay agent (the
         # deny-by-default reviewer, _opencode_bypass); the source keeps none (the author's --auto), HTTP has none.
@@ -8923,10 +8987,13 @@ def suite_r88_bypass_opt_in():
           "is named in --bypass-permissions")
     # R204 И-3: SUPERSEDED «the dispatcher must not pass bypass= to call_opencode» - it passes _opencode_bypass
     # (None -> the author's --auto). Source: no field -> None; built kit: the field is false.
-    check(o.cli_bypass_active("ocspark13free", _A(), reg) is (None if _def else False),
+    # R209: ocspark13free was deleted - a deleted name returns None and passed the SOURCE branch vacuously.
+    _oc = "ocmimo26flashfree"
+    _oc_ok = _oc in (reg.get("channels") or {})
+    check(_oc_ok and o.cli_bypass_active(_oc, _A(), reg) is (None if _def else False),
           "R88 cli_bypass_active: opencode returns None in the source (no field; _opencode_bypass reads it as the "
           "author's --auto) and False in the built kit (R204 И-3)")
-    check(o.cli_bypass_active("ocspark13free", _A(all_bypass=True), reg) is (None if _def else True),
+    check(_oc_ok and o.cli_bypass_active(_oc, _A(all_bypass=True), reg) is (None if _def else True),
           "R88 cli_bypass_active: --all-bypass does NOT invent the field on opencode in the source; in the built kit "
           "the field exists (false), so --all-bypass opts it in (R204 И-3)")
     check(o.cli_bypass_active("agy4neon", _A(all_bypass=True), reg) is True,
@@ -12379,7 +12446,9 @@ R138_GOLDEN_BEFORE = {
     "mimo.argv": "8226794c8ae1b663",
     "mimo.cwd": "<TMP>",
     "mimo.input": "8cdd557f5221d42a",
-    "opencode.argv": "8239e533b7bd61d0",
+    # R209: the no-model default moved Spark 1.3 Contributor free -> Ember 1.1 free; the old default still gives
+    # 8239e533b7bd61d0 (runs/r209-meta-models/probe_r138.py of D:/Claude Code).
+    "opencode.argv": "7fd150e4ef10de99",
     "opencode.cwd": "<TMP>",
     "opencode.input": "d7cf66bf01148fc5",  # R204 И-14: the SAFETY DIRECTIVE under bypass (was 5701b4262ff20506)
     "with_bypass_safety.False": "b1762f76a9b4b006",
@@ -14804,119 +14873,127 @@ def suite_r144_qwen_salvage():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-def suite_r146_i3_spark_go():
-    """R146 И-3 (2026-10-08): Spark 1.3 Contributor through Igor's OpenCode Go plan (ocspark13go) is the
-    round's Spark; the free ocspark13free runs the same brief once after the round when the Go run left no
-    answer. Igor: «перенесем spark на подписку go а без подписки free как fallback если закончатся деньги и
-    лимиты на аккаунте». Since 2026-10-05 the free Spark answered 1 of 9 real rounds (7 shared-quota
-    deaths). The Go limit's server error (GoUsageLimitError) reaches us as `provider.quota` - opencode
-    2.0.24 files it there with FreeUsageLimitError (read in its binary). Each check fails on 1.108.1.
+def suite_r209_ember():
+    """R209 (2026-12-16): Meta retired Spark Contributor (API 404, opencode 410 ModelDeprecated «Use muse-ember-1.1
+    instead», OpenRouter served Standard under the contributor id). Igor: «meta как я понял удалила spark contributor.
+    Заменить на ember 1.1 в opencode», and for the Muse Code Sparks «...уже нет цели сравнивать, что напрямую effort
+    больше был, то наверное тогда ее удаляем». One Ember 1.1 voice replaces nine Spark channels: the cascade
+    [ocember11go, ocember11free, ember11, orember11] - the Go plan first, the free copy OFF (Igor 2026-10-22
+    «желательно 1 модель бесплатную или максимум 2»), Meta's key, OpenRouter last; a Go-plan death runs orember11 once
+    after the round. Ports R146 И-3 (the Go-plan Spark and its run-time fallback), whose channels are gone.
+    (a) the registry: the four Ember channels as R209 set them; no channel serves a retired Spark 1.2 / 1.3 model;
+    (b) words: «только ember» / «только эмбер» run one voice, «только спарк» names spark11 (Standard price), not Ember;
+        both Go and free named -> the Go copy runs and its fallback is orember11;
+    (c) --skip ocember11go hands the voice to the named free copy; --skip orember11 switches the fallback off;
+    (d) the kit-shaped cheap plan seats exactly ocember11go of the four;
+    (e) run_fallbacks: a Go-plan death runs orember11 once after the round; an answered run runs nothing;
+    (f) call_opencode logs the Go plan, not «free model», and a Go-limit death names provider.quota;
+    (g) diagnose() explains a Go-plan quota death and no longer says the Go voice has no fallback;
+    (h) _free_extras for `--ask-channel ember11` never adds its own cascade twin ocember11free (it displaced the named
+        channel, 2026-12-16); CONTROL: the other free channels still join.
     """
     import concurrent.futures as cf
-    import tempfile
+    import copy as _copy
     import routing as rt
     import orchestrate as o
-    section("R146 И-3 Spark on OpenCode Go, the free Spark as its run-time fallback")
-    reg = rt.load_registry()
-    ch = (reg.get("channels") or {}).get("ocspark13go")
-    if not ch:
-        for n in ("registry", "cascade + ask", "one Spark", "skip Go", "skip free", "kit", "fallback runs",
-                  "no fallback", "log line", "quota death", "diagnose"):
-            check(False, "R146 И-3: ocspark13go exists (%s)" % n, "missing in channels.json")
-        return
-    # 🔴 R154 И-3 (2026-10-18): the free Spark left opencode (provider.no-route since 2026-10-17), so the product
-    # checks below say «no fallback» now; (e) keeps the run-time fallback MECHANISM on a fixture registry.
-    check(ch.get("kind") == "opencode" and ch.get("model") == "opencode-go/muse-spark-1.3-contributor"
-          and ch.get("effort") == "xhigh" and ch.get("distribution") == "both"   # R179: local -> kit; R187: both
-          and ch.get("fallback") == "orspark13cont" and ch.get("panel") == "cheap",
-          "R146 И-3 (a) ocspark13go = opencode, opencode-go/muse-spark-1.3-contributor #xhigh, both (R187), "
-          "cheap; RESTATED 2026-11-17 (R189, Igor's cheap «Вариант A»): its run-time fallback is the OpenRouter "
-          "copy orspark13cont (R154 И-3 - SUPERSEDED: none, the free Spark was gone)", repr(ch.get("fallback")))
-    # R164 (2026-10-22): the Go Spark is Spark 1.2 Contributor now (ocspark12go); ocspark13go is off, by name only.
-    grp = next((g for g in reg.get("_cascade_groups") or [] if "ocspark12go" in g), [])
-    check(grp[:1] == ["ocspark12go"] and (reg.get("ask_default") or [None])[0] == "ocspark12go",
-          "R146 И-3 (a) the Go Spark (ocspark12go since R164) is first in its Spark cascade group and in "
-          "ask_default", "group=%r" % grp)
+    section("R209 Ember 1.1 replaces the retired Spark Contributor: one voice, Go plan first, OpenRouter fallback")
+    reg = rt.load_registry(overlay=False)
+    ch = reg.get("channels") or {}
+    E = ["ocember11go", "ocember11free", "ember11", "orember11"]
+
+    def g(n):
+        return ch.get(n) or {}
 
     def yes(_n):
         return True
 
-    # Named, not --panel cheap: the R60 nested run executes this suite in the SHIPPED kit tree, where
-    # package.py turns `distribution: local` channels off (project ledger R142 #1 - repeated in R146 И-3).
-    both = ["ocspark13go", "ocspark13free"]
-    p = rt.resolve(rt.load_registry(), only=both, ready=yes)
-    fb = (p.get("ocspark13go") or {}).get("fallback") or {}
-    check(p["ocspark13go"]["enabled"] and not p["ocspark13free"]["enabled"]
-          and fb.get("channel") == "orspark13cont" and not fb.get("off"),
-          "R146 И-3 (b) both Sparks named: ONE runs (ocspark13go); RESTATED 2026-11-17 (R189): the OpenRouter copy "
-          "orspark13cont is armed as its fallback (R154 И-3 - SUPERSEDED: nothing was)", repr(fb))
-    pc = rt.resolve(rt.load_registry(), panel="cheap", ready=yes)
-    if ((reg.get("channels") or {}).get("ocspark12go") or {}).get("enabled"):
-        # R187: the 1.3 Go Spark is a voice of its own beside mcspark13 - it runs wherever this tree enables
-        # it (R179 had tied it to mcspark13 being off).
-        want13 = bool(((reg.get("channels") or {}).get("ocspark13go") or {}).get("enabled"))
-        check(pc["ocspark12go"]["enabled"] and not pc["ocspark13free"]["enabled"]
-              and bool(pc["ocspark13go"]["enabled"]) == want13,
-              "R146 И-3 (b) this tree's cheap panel runs the Go Spark (ocspark12go since R164), not the free "
-              "one; the 1.3 Go Spark wherever this tree enables it, beside mcspark13 (R187)")
-    else:
-        keyed = [c for c in ("spark12cont", "orspark12cont") if (pc.get(c) or {}).get("enabled")]
-        check(not pc["ocspark13free"]["enabled"] and not pc["ocspark12go"]["enabled"] and len(keyed) == 1,
-              "R146 И-3 (b) this tree (Go Spark off - the kit): the free Spark is off since R154 И-3 and ONE "
-              "keyed Spark carries the voice", repr(keyed))
-    p2 = rt.resolve(rt.load_registry(), only=both, skip=["ocspark13go"], ready=yes)
-    check(p2["ocspark13free"]["enabled"] and not p2["ocspark13go"]["enabled"],
-          "R146 И-3 (c) --skip ocspark13go: the free Spark runs instead")
-    p3 = rt.resolve(rt.load_registry(), only=["ocspark13go"], skip=["ocspark13free"], ready=yes)
-    fb3 = (p3.get("ocspark13go") or {}).get("fallback") or {}
-    p3b = rt.resolve(rt.load_registry(), only=["ocspark13go"], skip=["orspark13cont"], ready=yes)
-    fb3b = (p3b.get("ocspark13go") or {}).get("fallback") or {}
-    check(p3["ocspark13go"]["enabled"] and fb3.get("channel") == "orspark13cont" and not fb3.get("off")
-          and p3b["ocspark13go"]["enabled"] and "--skip" in str(fb3b.get("off") or ""),
-          "R146 И-3 (c) --skip ocspark13free: the Go Spark runs; RESTATED 2026-11-17 (R189): its OpenRouter "
-          "fallback stays armed, and --skip orspark13cont turns it off (R154 И-3 - SUPERSEDED: no fallback)",
-          "%r / %r" % (fb3, fb3b))
-    kit = rt.load_registry(overlay=False)
-    for c in (kit.get("channels") or {}).values():
+    def on(plan):
+        return sorted(c for c, p in plan.items() if (p or {}).get("enabled"))
+
+    go, fr, ht, op = (g(n) for n in E)
+    cas = [c for c in reg.get("_cascade_groups") or [] if isinstance(c, list)]
+    bad = []
+    if not (go.get("kind") == "opencode" and go.get("model") == "opencode-go/muse-ember-1.1"
+            and go.get("effort") == "max" and go.get("distribution") == "both" and go.get("enabled") is True
+            and go.get("fallback") == "orember11" and go.get("panel") == "cheap"):
+        bad.append("ocember11go")
+    # The kit build strips every prompt_suffix (package.py: a prompt_suffix is not shipped unless it says so), so
+    # the free copy carries Igor's suffix in the source and none in a built kit (R60's shipped run, 2026-12-16).
+    _src = os.path.isfile(os.path.join(str(HERE), "package.py"))
+    _suffix_ok = ((fr.get("prompt_suffix") or {}).get("enabled") if _src else "prompt_suffix" not in fr)
+    if not (fr.get("enabled") is False and "максимум 2" in (fr.get("_disabled_r209") or "")
+            and _suffix_ok and fr.get("model") == "opencode/muse-ember-1.1-free"):
+        bad.append("ocember11free")
+    if not (ht.get("kind") == "http" and ht.get("model") == "muse-ember-1.1" and ht.get("effort") == "max"):
+        bad.append("ember11")
+    if not (op.get("kind") == "openrouter" and op.get("model") == "meta/muse-ember-1.1"
+            and (op.get("reasoning") or {}).get("effort") == "xhigh" and op.get("distribution") == "kit"):
+        bad.append("orember11")
+    if E not in cas:
+        bad.append("cascade=%r" % [c for c in cas if "ocember11go" in c])
+    if reg.get("ask_default") != E:
+        bad.append("ask_default=%r" % reg.get("ask_default"))
+    if not all(g(n).get("must_read") is True for n in E):
+        bad.append("must_read missing on %r" % [n for n in E if not g(n).get("must_read")])
+    dead = sorted(n for n, c in ch.items() if isinstance(c, dict)
+                  and any("muse-spark-1.2" in str(m) or "muse-spark-1.3" in str(m)
+                          or ("muse-spark" in str(m) and str(m).endswith("-contributor"))
+                          for m in [c.get("model")] + list((c.get("models") or {}).keys())))
+    check(not bad and not dead,
+          "R209 (a) the Ember cascade [Go, free (off), Meta key, OpenRouter] is the --ask list and carries the read-first "
+          "mark; no channel serves a retired Spark 1.2 / 1.3 model", "bad=%s dead=%s" % (bad, dead))
+
+    def runs(**kw):
+        try:
+            return on(rt.resolve(_copy.deepcopy(reg), ready=yes, **kw)), ""
+        except Exception as exc:                          # noqa: BLE001 - reported by the checks
+            return None, repr(exc)[:160]
+    r1, e1 = runs(route="только ember")
+    r2, e2 = runs(route="только эмбер")
+    r3, e3 = runs(route="только спарк")
+    check(r1 == r2 == ["ocember11go"] and r3 == ["spark11"],
+          "R209 (b) «только ember» / «только эмбер» run the one Ember voice (the Go copy first); «только спарк» names "
+          "spark11 - Meta's Standard price, not the Ember voice", repr((r1, r2, r3, e1, e2, e3)))
+    pb = rt.resolve(_copy.deepcopy(reg), only=["ocember11go", "ocember11free"], ready=yes)
+    fb = (pb.get("ocember11go") or {}).get("fallback") or {}
+    check(on(pb) == ["ocember11go"] and fb.get("channel") == "orember11" and not fb.get("off"),
+          "R209 (b) Go and free both named: the cascade runs the Go copy, and its run-time fallback is orember11",
+          repr((on(pb), fb)))
+    pc = rt.resolve(_copy.deepcopy(reg), only=["ocember11go", "ocember11free"], skip=["ocember11go"], ready=yes)
+    pd = rt.resolve(_copy.deepcopy(reg), only=["ocember11go"], skip=["orember11"], ready=yes)
+    fbd = (pd.get("ocember11go") or {}).get("fallback") or {}
+    check(on(pc) == ["ocember11free"] and "--skip" in str(fbd.get("off") or ""),
+          "R209 (c) --skip ocember11go hands the voice to the named free copy; --skip orember11 switches the Go copy's "
+          "fallback off and says so", repr((on(pc), fbd)))
+
+    kit = _copy.deepcopy(reg)
+    for c in kit["channels"].values():
         if isinstance(c, dict) and c.get("distribution") == "local":
             c["enabled"] = False
-    p4 = rt.resolve(kit, panel="cheap", ready=yes)
-    check(not p4["ocspark13free"]["enabled"] and p4["ocspark12go"]["enabled"] and p4["ocspark13go"]["enabled"]
-          and not (p4["spark12cont"]["enabled"] or p4["orspark12cont"]["enabled"]
-                   or p4["orspark13cont"]["enabled"]),
-          "R146 И-3 (d) kit-shaped registry (local channels off, everything ready): the free Spark is off since "
-          "R154 И-3; since R179 both Go-plan Contributor Sparks carry the Spark voices, the keyed copies wait")
+    pk = rt.resolve(kit, panel="cheap", ready=yes)
+    seated = [n for n in E if (pk.get(n) or {}).get("enabled")]
+    check(seated == ["ocember11go"],
+          "R209 (d) kit-shaped cheap panel, everything ready: exactly one Ember voice, the Go copy", repr(seated))
 
     calls = []
 
     def fake_submit(_ex, name):
         calls.append(name)
         f = cf.Future()
-        f.set_result({"ok": True, "text": "free spark answer", "bytes": 17})
+        f.set_result({"ok": True, "text": "openrouter ember answer", "bytes": 23})
         return f
-
     quota = {"ok": False, "text": "", "warnings": ["EXIT 1: provider.quota (HTTP 429): usage limit reached"]}
-    # The MECHANISM, on a fixture: the R146 wiring (Go Spark -> a free twin) put back by hand, because the
-    # product no longer has it (R154 И-3) and mimov26pro -> mimov26flash is another kind.
-    regfb = rt.load_registry()
-    regfb["channels"]["ocspark13go"]["fallback"] = "ocspark13free"
-    regfb["channels"]["ocspark13free"]["enabled"] = True
-    pfb = rt.resolve(regfb, only=both, ready=yes)
-    res = {"ocspark13go": dict(quota)}
-    o.run_fallbacks(res, pfb, regfb, ["ocspark13go"], submit=fake_submit, same_voice=rt.same_voice)
-    check(calls == ["ocspark13free"] and (res.get("ocspark13free") or {}).get("fallback_for") == "ocspark13go",
-          "R146 И-3 (e) fixture: a run-time fallback runs the same brief once after a plan-limit death",
-          "calls=%r" % calls)
+    pe = rt.resolve(_copy.deepcopy(reg), only=["ocember11go"], ready=yes)
+    res = {"ocember11go": dict(quota)}
+    o.run_fallbacks(res, pe, reg, ["ocember11go"], submit=fake_submit, same_voice=rt.same_voice)
+    death = list(calls)
+    ok_e = death == ["orember11"] and (res.get("orember11") or {}).get("fallback_for") == "ocember11go"
     del calls[:]
-    res = {"ocspark13go": {"ok": True, "text": "x" * 3000, "bytes": 3000}}
-    o.run_fallbacks(res, pfb, regfb, ["ocspark13go"], submit=fake_submit, same_voice=rt.same_voice)
-    check(calls == [], "R146 И-3 (e) fixture: the Go Spark answered - no fallback", "calls=%r" % calls)
-    del calls[:]
-    res = {"ocspark13go": dict(quota)}
-    o.run_fallbacks(res, p, reg, ["ocspark13go"], submit=fake_submit, same_voice=rt.same_voice)
-    check(calls == ["orspark13cont"] and (res.get("orspark13cont") or {}).get("fallback_for") == "ocspark13go",
-          "R146 И-3 (e) the real registry, RESTATED 2026-11-17 (R189): a Go-plan death runs the OpenRouter copy "
-          "orspark13cont once after the round (R154 И-3 - SUPERSEDED: nothing else ran)", "calls=%r" % calls)
+    res = {"ocember11go": {"ok": True, "text": "x" * 3000, "bytes": 3000}}
+    o.run_fallbacks(res, pe, reg, ["ocember11go"], submit=fake_submit, same_voice=rt.same_voice)
+    check(ok_e and calls == [],
+          "R209 (e) a Go-plan death runs orember11 once after the round; an answered Go run runs no fallback",
+          "death=%r answered=%r" % (death, calls))
 
     class _Done(object):
         returncode = 1
@@ -14926,25 +15003,40 @@ def suite_r146_i3_spark_go():
         stderr = ""
 
     logs = []
+    tmpd = tempfile.mkdtemp(prefix="r209-")
     real_run, real_log = o.subprocess.run, o.log
     try:
         o.subprocess.run = lambda *a, **k: _Done()
         o.log = lambda *a, **k: logs.append(" ".join(str(x) for x in a))
-        out = os.path.join(tempfile.mkdtemp(prefix="r146i3-"), "OCSPARK13GO.md")
-        r = o.call_opencode("brief", "M-DONE", out, model="opencode-go/muse-spark-1.3-contributor",
-                            effort="xhigh", system="sys", timeout=60, name="ocspark13go")
+        r = o.call_opencode("brief", "M-DONE", os.path.join(tmpd, "OCEMBER11GO.md"),
+                            model="opencode-go/muse-ember-1.1", effort="max", system="sys", timeout=60,
+                            name="ocember11go")
     finally:
         o.subprocess.run, o.log = real_run, real_log
-    check(any("OpenCode Go plan" in s for s in logs) and not any("free model" in s for s in logs),
-          "R146 И-3 (f) the run log says the Go Spark runs on the OpenCode Go plan, not «free model»",
-          " | ".join(logs)[:200])
+        shutil.rmtree(tmpd, ignore_errors=True)
     w = "; ".join(r.get("warnings") or [])
-    check(not r.get("ok") and "provider.quota" in w,
-          "R146 И-3 (f) a Go-limit death is a failure whose warning names provider.quota", w[:200])
-    cause, _fix = o.diagnose(w)
-    check("OpenCode Go" in (cause or "") and "has none since 1.113.3" in (_fix or ""),
-          "R146 И-3 (g) diagnose() explains a Go-plan quota death and, since R154 И-3, says the Go Spark has no "
-          "fallback", (_fix or "")[:160])
+    check(any("OpenCode Go plan" in x for x in logs) and not any("free model" in x for x in logs)
+          and not r.get("ok") and "provider.quota" in w,
+          "R209 (f) call_opencode: the run log names the OpenCode Go plan (never «free model»), and a Go-limit death is "
+          "a failure whose warning names provider.quota", (" | ".join(logs))[:160] + " || " + w[:160])
+    cause, fix = o.diagnose(w)
+    check("OpenCode Go" in (cause or "") and "has none" not in (fix or ""),
+          "R209 (g) diagnose() explains a Go-plan quota death and no longer says the Go voice has no fallback "
+          "(R154 И-3's «has none since 1.113.3» was the Spark's; orember11 runs now)", repr((cause, fix))[:240])
+
+    fx = _copy.deepcopy(reg)
+    fx["channels"]["ocember11free"]["enabled"] = True
+    real_load = rt.load_registry
+    try:
+        rt.load_registry = lambda *a, **k: _copy.deepcopy(fx)
+        extras = o._free_extras("ember11")
+    finally:
+        rt.load_registry = real_load
+    others = sorted(n for n, c in fx["channels"].items() if isinstance(c, dict) and n not in E
+                    and c.get("enabled", True) and c.get("cost") == "free")
+    check("ocember11free" not in extras and sorted(extras) == others and bool(others),
+          "R209 (h) `--ask-channel ember11` never adds its own cascade twin ocember11free (it displaced the named "
+          "channel, 2026-12-16); CONTROL: the other free channels still join", repr((extras, others)))
 
 
 def suite_r146_i4_tokens():
@@ -16118,11 +16210,12 @@ def suite_r153_i12_hotfix():
     check(not a and goes("grokbuild вместо kimik3 и codex", ["grokbuild"]),
           "R153 И-12 (a) an infix «вместо» takes every name joined after it: «grokbuild вместо kimik3 и codex»",
           "ran an excluded one: %r" % a)
-    unready = lambda n: "not ready" if n in ("ocspark13go", "ocspark13free") else True  # noqa: E731
+    unready = lambda n: "not ready" if n in ("ocember11go", "ocember11free") else True  # noqa: E731
     b = [nm for reg, nm in ((base, "src"), (kit, "kit"))
-         if not off("grokbuild вместо orspark13cont", ["spark13cont", "orspark13cont"], panel="standard", reg=reg,
+         if not off("grokbuild вместо orember11", ["ember11", "orember11"], panel="standard", reg=reg,
                     ready=unready)]
-    check(not b, "R153 И-12 (b) a replaced member takes its EARLIER paid twin too (spark13cont before orspark13cont)",
+    check(not b, "R153 И-12 (b) a replaced member takes its EARLIER paid twin too (ember11 before orember11; R209: "
+          "was the Spark 1.3 Contributor pair)",
           "paid twin ran in %r" % b)
     c_on = runs("why not add codex")[0]
     check(off("why not skip codex", ["codex"]) and off("почему бы не исключить codex", ["codex"])
@@ -16182,8 +16275,8 @@ def suite_r153_i12_hotfix():
                   ("только grokbuild и не codex", lambda: off("только grokbuild и не codex", ["codex"])),
                   ("добавь codex, но не kimik3", lambda: off("добавь codex, но не kimik3", ["kimik3"], reg=kit,
                                                              panel="standard")),
-                  ("не без ocspark13free", lambda: goes("не без ocspark13free", [], panel="standard")
-                   and off("не без ocspark13free", ["spark13cont", "orspark13cont"], panel="standard")),
+                  ("не без ocember11free", lambda: goes("не без ocember11free", [], panel="standard")
+                   and off("не без ocember11free", ["ember11", "orember11"], panel="standard")),
                   ("kimik3free вместо kimik3", lambda: goes("kimik3free вместо kimik3", ["kimik3free"],
                                                             panel="standard")
                    and off("kimik3free вместо kimik3", ["kimik3"], panel="standard"))):
@@ -16289,7 +16382,7 @@ def suite_r153_i11_hotfix():
                                 ("grokbuild вместо wonder10, не используй mcwonder10cont", None, "orwonder", base),
                                 # R194: nvkimik3 deleted - the Kimi cascade has no earlier member to exclude
                                 ("grokbuild вместо kimik3free", None, "kimik3", base),
-                                ("grokbuild вместо spark13cont", ["ocspark13free"], "orspark13cont", kit)):
+                                ("grokbuild вместо ember11", ["ocember11go", "ocember11free"], "orember11", kit)):
         on, _p = runs(route, panel="standard", skip=sk, reg=reg)
         if on is None or bad in on or "grokbuild" not in on:
             e.append((route, sk, bad))
@@ -16299,12 +16392,13 @@ def suite_r153_i11_hotfix():
          if not (off("вместо kimik3 и codex возьми grokbuild", "codex", panel=pn)
                  and swapped("вместо kimik3 и codex возьми grokbuild", "grokbuild", "kimik3", panel=pn))]
     check(not f, "R153 И-11 (f) «вместо A и B возьми C» replaces both A and B", "wrong on: %r" % f)
-    import copy as _cp                                   # R179: the kit runs ocspark13go now, and an ADD does not
+    import copy as _cp                                   # R179: the kit runs ocember11go now, and an ADD does not
     kit_g = _cp.deepcopy(kit)                            # beat an earlier enabled member of the cascade - the
-    kit_g["channels"]["ocspark13go"]["enabled"] = False  # grammar is the point here, so the 1.119.3 shape
-    g = [s for s in ("не без ocspark13free", "don't exclude ocspark13free", "не исключи ocspark13free")
-         if not swapped(s, "ocspark13free", "spark13cont", reg=kit_g)]
-    check(not g, "R153 И-11 (g) a negated exclusion includes: the free Spark stays, the paid spark13cont does not start",
+    kit_g["channels"]["ocember11go"]["enabled"] = False  # grammar is the point here, so the 1.119.3 shape
+    g = [s for s in ("не без ocember11free", "don't exclude ocember11free", "не исключи ocember11free")
+         if not swapped(s, "ocember11free", "ember11", reg=kit_g)]
+    check(not g, "R153 И-11 (g) a negated exclusion includes: the free Ember stays, the paid ember11 does not start "
+          "(R209: was the free Spark and its paid twin)",
           "wrong: %r" % g)
     h = [s for s in ("только добавь codex", "only add codex", "только плюс codex") if not added(s, "codex")]
     h += [s for s in ("не-используй codex", "non-use codex") if not off(s, "codex")]
@@ -17707,7 +17801,7 @@ def suite_r149_i2_muse_code():
     mdl = (m.get("models") or {}).get(m.get("model")) or {}
     casc = [g for g in reg.get("_cascade_groups") or [] if "mcwonder10cont" in g]
     grp = reg.get("groups") or {}
-    ref = (chs.get("ocspark13go") or {}).get("prompt_suffix") or {}
+    ref = (chs.get("ocmimo26flashfree") or {}).get("prompt_suffix") or {}   # R209: ocspark13go deleted, same text
     check(m.get("kind") == "musecode" and m.get("model") == "muse-wonder-1.0-contributor"
           and m.get("effort") == "xhigh" and (mdl.get("efforts") or [None])[0] == "xhigh"
           and m.get("panel") == "standard" and m.get("cost") == "subscription"
@@ -17925,9 +18019,10 @@ def suite_r149_muse_wonder():
     words = {x: set(rt.canon_channel_safe(reg, x)) for x in ("wonder", "вондер", "muse", "муза", "spark",
                                                             "спарк")}
     check(words["wonder"] == words["вондер"] == {"mcwonder10", "mcwonder10cont", "wonder10", "orwonder"}  # R164
-          and {"wonder10", "spark13cont"} <= words["muse"] == words["муза"]
+          and {"wonder10", "ember11"} <= words["muse"] == words["муза"]   # R209: Ember replaced Spark Contributor
           and not words["spark"] & {"wonder10", "orwonder"} and words["spark"] == words["спарк"],
-          "R149 (b) wonder/вондер = the Wonder family; muse/муза = Spark + Wonder; spark/спарк = Spark only",
+          "R149 (b) wonder/вондер = the Wonder family; muse/муза = Spark + Wonder + Ember (R209); spark/спарк = Spark "
+          "only",
           repr({k: sorted(v) for k, v in words.items()}))
 
     def yes(_n):
@@ -17953,12 +18048,12 @@ def suite_r149_muse_wonder():
           "R149 (d) under the cheap default «--only wonder» and «только вондер» run one Wonder (the room has "
           "no Wonder, so the family word names it); «--only muse» stays the cheap Spark",
           "only wonder=%r route=%r only muse=%r" % (ow_, rw_, om_))
-    _, pw = runs(only=["wonder10", "spark13cont"], tier="max")      # the tier block runs only with a tier
+    _, pw = runs(only=["wonder10", "spark11"], tier="max")      # the tier block runs only with a tier
     check((pw.get("wonder10") or {}).get("effort") == "max"
-          and (pw.get("spark13cont") or {}).get("effort") == "xhigh",
+          and (pw.get("spark11") or {}).get("effort") == "xhigh",
           "R149 (e) the plan keeps wonder10's own effort max; Spark keeps the tier's xhigh",
-          "wonder10=%r spark13cont=%r" % ((pw.get("wonder10") or {}).get("effort"),
-                                          (pw.get("spark13cont") or {}).get("effort")))
+          "wonder10=%r spark11=%r" % ((pw.get("wonder10") or {}).get("effort"),
+                                          (pw.get("spark11") or {}).get("effort")))
     # (f) the knob reaches the CALL: every dispatcher stubbed, main() run on both channels.
     tmp = tempfile.mkdtemp(prefix="r149-")
     probe = "\n".join([
@@ -17973,7 +18068,7 @@ def suite_r149_muse_wonder():
         "b = os.path.join(sys.argv[1], 'b.md')",
         "open(b, 'w', encoding='utf-8').write('Review.\\nREVIEW-COMPLETE\\n')",
         "sys.argv = ['o', '--brief', b, '--out', os.path.join(sys.argv[1], 'o'), '--only', 'wonder10',",
-        "            'spark13cont', '--no-citecheck', '--no-fallback']",
+        "            'spark11', '--no-citecheck', '--no-fallback']",
         "try:",
         "    o.main()",
         "except SystemExit:",
@@ -17989,8 +18084,8 @@ def suite_r149_muse_wonder():
     got = {r["name"]: r for r in (json.loads(line[len("RESULT="):]) if line else [])}
     check((got.get("wonder10") or {}).get("effort") == "max"
           and (got.get("wonder10") or {}).get("model") == "muse-wonder-1.0"
-          and (got.get("spark13cont") or {}).get("effort") == "xhigh",
-          "R149 (f) dispatch: call_http_reviewer gets effort=max for wonder10 and xhigh for spark13cont",
+          and (got.get("spark11") or {}).get("effort") == "xhigh",
+          "R149 (f) dispatch: call_http_reviewer gets effort=max for wonder10 and xhigh for spark11",
           repr(got) if got else blob_of(p)[-300:])
     kw = ec.knob_for("wonder10", {"kind": "http"}, "max")
     ks = ec.knob_for("spark11", {"kind": "http"}, "max")
@@ -18190,7 +18285,8 @@ def suite_r155_i3_wonder_by_name():
           # RESTATED 2026-11-28 (R190 И-9): gpt / qwen / grok46 - the GPT-6.1 Sol, Qwen 3.8 Max and Grok 4.6 voices
           # (a model's words name its voice), with no explicit_only member, so none opens a gated channel (guard below).
           and set(ov) <= {"wonder", "kimi", "mimoflash", "glmflash", "deepseekflash", "grok420voice", "argon", "glm53",
-                          "opus47voice", "gpt", "qwen", "grok46", "gemini4neon"}   # R197 И-2: opus47voice; R200: Neon
+                          "opus47voice", "gpt", "qwen", "grok46", "gemini4neon",
+                          "ember"}   # R197 И-2: opus47voice; R200: Neon; R209: the Ember voice
           # R203 И-9 (02.12): gemini4neon is now MIXED - agy4neon not explicit_only, geminiseat IS (Igor's call
           # after R203 И-8). The names_voice cascade still opens the group by the model's word (R190 И-9: an
           # explicit_only member counts as named by the model's word). Invariant for this group: agy4neon stays
@@ -18360,10 +18456,11 @@ def suite_r157_i2_free_fallback():
     section("R157 И-2 one free voice + one fallback; a refused quota group skipped until 00:00 UTC")
     reg = rt.load_registry(overlay=False)
     ch = reg.get("channels") or {}
-    names = ("ocmimo26flashfree", "ocglm53flashfree", "ocdeepseekv41flashfree", "ocspark13free", "ocnemotron3ultrafree")
+    names = ("ocmimo26flashfree", "ocglm53flashfree", "ocdeepseekv41flashfree", "ocember11free", "ocnemotron3ultrafree")
     grp = {n: (ch.get(n) or {}).get("quota_group") for n in names}
     check(len({grp[n] for n in names[:4]}) == 1 and bool(grp["ocmimo26flashfree"]) and not grp["ocnemotron3ultrafree"],
-          "R157 И-2 (a) MiMo, GLM, DeepSeek and the free Spark share one quota_group; Nemotron (measured outside) has none",
+          "R157 И-2 (a) MiMo, GLM, DeepSeek and the free Ember (R209) share one quota_group; Nemotron (measured outside) "
+          "has none",
           repr(grp))
     m, g, d = (ch.get(n) or {} for n in names[:3])
     # R180 (2026-11-13): GLM's free copy is ON again - the operator 2026-11-09 «Добавить на ровне с deepseek flash 4.1,
@@ -19059,7 +19156,7 @@ def suite_r158_i2_opencode_billing():
     section("R158 И-2 opencode billing path (free Zen / Go plan / a provider of the user's config) + added-channel block")
     bill = getattr(rt, "opencode_billing", None)
     for model, cost, want, never in (("opencode/mimo-v2.6-flash-free", "free", "free model", "PAID"),
-                                     ("opencode-go/muse-spark-1.3-contributor", "subscription", "OpenCode Go plan",
+                                     ("opencode-go/muse-ember-1.1", "subscription", "OpenCode Go plan",
                                       "free"),
                                      ("wokey/gpt-6.1-sol", "metered", "PAID per call", "free"),
                                      ("wokey-anthropic/claude-opus-5-5", None, "billing UNKNOWN", "free")):
@@ -19089,7 +19186,7 @@ def suite_r158_i2_opencode_billing():
                    "data_policy": "Paid relay through wokey.ai (per token, the balance). wokey sees the payload.",
                    "models": {"wokey/gpt-6.1-sol": {"label": "GPT-6.1 Sol", "aliases": ["wokey/gpt-6.1-sol",
                                                                                       "wk test sol"]}}},
-        "ocspark13go": {"timeout": "33m"}}}
+        "ocember11go": {"timeout": "33m"}}}
     rt.apply_overlay(reg, path="(suite r158 i2)", trust=rt.OVERLAY_TRUST_HOME, data=data)
     text = rt.format_plan(rt.resolve(reg, tier="max", only=["wktest"]), reg)
     sec = text.split("local settings:", 1)[-1].split("-" * 78, 1)[0]
@@ -19103,7 +19200,7 @@ def suite_r158_i2_opencode_billing():
           "the data policy's first sentence", sec.strip()[:300])
     check("also sets:" in sec and "read_order" in sec and "label" in sec and "models" in sec,
           "R158 И-2 (g) every other field it sets is NAMED (nothing it sets is hidden)", "")
-    check("ocspark13go.timeout: " in sec and "(yours, not the shipped default)" in sec,
+    check("ocember11go.timeout: " in sec and "(yours, not the shipped default)" in sec,
           "R158 И-2 (h) control: a change to a SHIPPED channel still prints its own field line", "")
     sharp = {f for c, f, _b, _a in reg["_overlay"]["sharp"] if c == "wktest"}
     check({"kind", "model", "cost", "data_policy", "aliases"} <= sharp,
@@ -19128,7 +19225,7 @@ def suite_r158_i2_opencode_billing():
           and "the model runs through the provider 'wokey' of YOUR opencode config" in wk_web,
           "R158 И-2 (j) the plan's tier note and web line call the wokey channel PAID and name its provider",
           (wk_tier.strip() + " | " + wk_web.strip())[:300])
-    go = line_of(block(rt.format_plan(rt.resolve(reg, tier="max", only=["ocspark13go"]), reg), "ocspark13go"), "(--variant flag)")
+    go = line_of(block(rt.format_plan(rt.resolve(reg, tier="max", only=["ocember11go"]), reg), "ocember11go"), "(--variant flag)")
     check("opencode CLI: OpenCode Go plan" in go and "free" not in go,
           "R158 И-2 (k) the Go-plan channel's tier note names the plan, not «free model»", go.strip()[:200])
     zen = line_of(block(rt.format_plan(rt.resolve(reg, tier="max", only=["ocmimo26flashfree"]), reg), "ocmimo26flashfree"),
@@ -19694,28 +19791,29 @@ def suite_r154_i3_free_voices():
           "R154 И-3 (b) the kit-shaped cheap panel: with the Go plan listed no voice draws on the free allowance (R181: "
           "the Go copies); without it MiMo and GLM Flash are its two voices (R180 (b2): at most two), DeepSeek runs on "
           "NVIDIA, Nemotron retired 2026-10-29 - SUPERSEDED 2026-11-15: «MiMo Flash alone»", repr((on, on_ng)))
-    sp = ch.get("ocspark13free") or {}
-    check(sp.get("enabled") is False and "no-route" in (sp.get("_disabled_r154_i3") or "")
-          and not (pk.get("ocspark13free") or {}).get("enabled"),
-          "R154 И-3 (c) ocspark13free is off with its dated reason, and the cheap panel does not seat it")
-    pn = rt.resolve(copy.deepcopy(kit), only=["ocspark13free"], ready=yes)
-    check((pn.get("ocspark13free") or {}).get("enabled") is True,
-          "R154 И-3 (c) control: by its own name ocspark13free still starts (and fails with opencode's message)")
+    sp = ch.get("ocember11free") or {}     # R209: the free Ember (ocspark13free is deleted)
+    check(sp.get("enabled") is False and "максимум 2" in (sp.get("_disabled_r209") or "")
+          and not (pk.get("ocember11free") or {}).get("enabled"),
+          "R154 И-3 (c) [R209] ocember11free is off with its dated reason, and the cheap panel does not seat it")
+    pn = rt.resolve(copy.deepcopy(kit), only=["ocember11free"], ready=yes)
+    check((pn.get("ocember11free") or {}).get("enabled") is True,
+          "R154 И-3 (c) control: by its own name ocember11free still starts")
     pl = rt.resolve(copy.deepcopy(reg), panel="cheap", ready=yes)
-    check((ch.get("ocspark13go") or {}).get("fallback") == "orspark13cont"
-          and (((pl.get("ocspark13go") or {}).get("fallback") or {}).get("channel") == "orspark13cont"
-               if (pl.get("ocspark13go") or {}).get("enabled") else True),
-          "R154 И-3 (d) RESTATED 2026-11-17 (R189, cheap «Вариант A»): ocspark13go's run-time fallback is the "
-          "OpenRouter copy orspark13cont, no longer the free Spark (gone since 2026-10-17)",
-          repr(((pl.get("ocspark13go") or {}).get("fallback"))))
-    pk2 = rt.resolve(copy.deepcopy(kit), panel="cheap",            # R179: the kit's Go Sparks need the Go plan
-                     ready=lambda n: ("no MODEL_API_KEY" if n == "spark12cont" else
-                                      "no OpenCode Go plan" if n in ("ocspark12go", "ocspark13go") else True))
-    why = " ".join((pk2.get("orspark12cont") or {}).get("why") or [])
-    check(bool((pk2.get("orspark12cont") or {}).get("enabled")) and "carries this voice" in why
-          and "paid" in why.lower() and bool((pk2.get("orspark13cont") or {}).get("enabled")),
-          "R154 И-3 (e) kit, an OpenRouter key and no Meta key: orspark12cont carries the Spark voice (the 1.2 "
-          "Contributor since R164; R179: orspark13cont carries Spark 1.3 the same way), the plan says it is paid",
+    check((ch.get("ocember11go") or {}).get("fallback") == "orember11"
+          and (((pl.get("ocember11go") or {}).get("fallback") or {}).get("channel") == "orember11"
+               if (pl.get("ocember11go") or {}).get("enabled") else True),
+          "R154 И-3 (d) RESTATED 2026-12-16 (R209): ocember11go's run-time fallback is the OpenRouter copy orember11, "
+          "never the free copy (SUPERSEDED R189: ocspark13go -> orspark13cont; Spark Contributor is retired)",
+          repr(((pl.get("ocember11go") or {}).get("fallback"))))
+    pk2 = rt.resolve(copy.deepcopy(kit), panel="cheap",            # R179: the kit's Go voice needs the Go plan
+                     ready=lambda n: ("no MODEL_API_KEY" if n == "ember11" else
+                                      "no OpenCode Go plan" if n == "ocember11go" else True))
+    why = " ".join((pk2.get("orember11") or {}).get("why") or [])
+    check(bool((pk2.get("orember11") or {}).get("enabled")) and "carries this voice" in why
+          and "paid" in why.lower()
+          and not any((pk2.get(n) or {}).get("enabled") for n in ("ocember11go", "ocember11free", "ember11")),
+          "R154 И-3 (e) [R209] kit, an OpenRouter key, no Meta key and no Go plan: orember11 carries the one Ember "
+          "voice and the plan says it is paid (SUPERSEDED: the two Contributor Sparks through OpenRouter)",
           why[:220])
     ps = rt.resolve(copy.deepcopy(kit), panel="standard", ready=yes)
     nem = [n for n in ("ocnemotron3ultrafree", "ornemotron3ultra") if (ps.get(n) or {}).get("enabled")]
@@ -19762,8 +19860,9 @@ def suite_r154_i3_free_voices():
           "R154 И-3 (h) a vanished opencode model (provider.no-route) gets a hint: `opencode models`, switch it off",
           (cause or "")[:160])
     cause, fix = o.diagnose("EXIT 1: provider.quota (HTTP 429): usage limit reached")
-    check("the free ocspark13free" not in (fix or "") and "has none since 1.113.3" in (fix or ""),
-          "R154 И-3 (i) the quota hint no longer promises the free Spark as ocspark13go's fallback", (fix or "")[:160])
+    check("ocspark13free" not in (fix or "") and "has none" not in (fix or ""),
+          "R154 И-3 (i) [R209] the quota hint promises no free Spark, and no longer says the Go voice has no fallback "
+          "(orember11 runs after a Go-plan death now; SUPERSEDED: «has none since 1.113.3»)", (fix or "")[:160])
     apl = getattr(o, "_ask_plan_line", None)     # R157 И-5 (F3): the line is read off the final plan now
     _pl = {"ocspark13go": {"enabled": True}, "ocnemotron3ultrafree": {"enabled": True},
            "ornemotron3ultra": {"enabled": False}}
@@ -19878,8 +19977,8 @@ def suite_r154_i6_opencode_word_grading_retry():
         oc_room = {n for n in oc_on if n in rt.panel_members(kit, "cheap")}
         oc_run = {n for n, s in rt._apply_cascade({n: {"enabled": True, "why": []} for n in oc_room}, kit, yes).items()
                   if s["enabled"]}
-        check(got == oc_run and len(oc_run) >= 1 and "ocspark13free" not in got,
-              "R154 И-6 (a) %s runs the enabled opencode voices, never the dead ocspark13free" % how,
+        check(got == oc_run and len(oc_run) >= 1 and "ocember11free" not in got,
+              "R154 И-6 (a) %s runs the enabled opencode voices, never the off ocember11free (R209)" % how,
               repr(sorted(got)))
     got = runs(route="без opencode")
     check(bool(got) and not (got & oc_all), "R154 И-6 (a) «без opencode» drops every opencode voice",
@@ -19888,8 +19987,8 @@ def suite_r154_i6_opencode_word_grading_retry():
     check((chans.get(first) or {}).get("enabled") is True,
           "R154 И-6 (a) the group's first member is an enabled voice (a route stop names a group's first member)",
           repr(first))
-    check(runs(only=["ocspark"]) == {"ocspark13free"},
-          "R154 И-6 (a) control: the dead channel's own short name still names it (it then fails with its hint)")
+    check(runs(only=["ocemberfree"]) == {"ocember11free"},
+          "R154 И-6 (a) control: the off channel's own short name still names it (R209: ocemberfree)")
 
     # (b) grading: opencode's own store decides whether an exit-1 answer is complete
     td = tempfile.mkdtemp(prefix="r154i6-oc-")
@@ -20946,6 +21045,8 @@ def suite_r164_muse_spark():
         user's default ON served muse-spark-1.3 as muse-spark-1.3-contributor), with the effort on argv;
     (e) every musecode channel's `contributor` flag equals what its model id says (the flag and argv agree);
     (f) «muse code» names the transport group (was mcwonder10cont's alias) and runs Spark, never a Wonder.
+    R209 (2026-12-16): (a)-(c) RETIRED - every Muse Code Spark and Spark Contributor channel is deleted (suite_r209_ember
+    holds the one Meta voice); (f) now: «muse code» starts no Wonder. SUPERSEDED: «runs Spark».
     """
     import subprocess as _sp
     import orchestrate as o
@@ -20953,63 +21054,10 @@ def suite_r164_muse_spark():
     section("R164: Spark 1.3 / 1.2 and Wonder through the Muse Code CLI; the Contributor Spark is 1.2")
     reg = rt.load_registry(overlay=False)
     ch = reg["channels"]
-    def g(n):  # R160 И-2: a def, not an assigned lambda (ruff E731 in the kit's pre-commit)
-        return ch.get(n) or {}
-    want = {
-        "mcspark13": dict(kind="musecode", model="muse-spark-1.3", contributor=False, effort="max", panel="cheap",
-                          enabled=True, distribution="local", fallback="mcspark12"),
-        "mcspark12": dict(kind="musecode", model="muse-spark-1.2", contributor=False, effort="xhigh", enabled=False),
-        "mcwonder10": dict(kind="musecode", model="muse-wonder-1.0", contributor=False, effort="max",
-                           explicit_only=True, panel="standard", distribution="local"),
-        "ocspark12go": dict(kind="opencode", model="opencode-go/muse-spark-1.2-contributor", contributor=True,
-                            enabled=True, panel="cheap", distribution="both"),   # R179: local -> both
-        "spark12cont": dict(model="muse-spark-1.2-contributor", contributor=True, enabled=True),
-        "orspark12cont": dict(model="meta/muse-spark-1.2-contributor", contributor=True, enabled=True),
-        # R179 (Igor 2026-11-09): the kit runs BOTH Contributor Sparks - Spark 1.3 through opencode's Go plan, else
-        # OpenRouter (Meta's-key copy spark13cont stays off); ocspark12go ships on (distribution both).
-        # R187: ocspark13go kit -> both (both Go Contributor Sparks in parallel on the author's machine too)
-        "ocspark13go": dict(enabled=True, distribution="both"), "spark13cont": dict(enabled=False),
-        "orspark13cont": dict(enabled=True, distribution="kit")}
-    if (HERE / "VERSION").is_file():   # R160: a BUILT kit tree (R60's shipped run, CI) - package.py turns local off
-        want["mcspark13"]["enabled"] = False
-    bad = ["%s.%s=%r (want %r)" % (n, k, g(n).get(k), v) for n, w in want.items() for k, v in w.items()
-           if g(n).get(k) != v]
-    check(not bad, "R164 (a) the Muse Code Spark / Wonder channels and the 1.2 Contributor voice are as Igor set them, "
-          "the 1.3 Contributor channels as R179 set them (Go plan + OpenRouter on, Meta's key off)", "; ".join(bad))
-    cas = [c for c in reg.get("_cascade_groups") or [] if isinstance(c, list)]
-    ok_b = (["ocspark12go", "mcspark12", "spark12cont", "orspark12cont"] in cas
-            and ["ocspark13go", "ocspark13free", "spark13cont", "orspark13cont"] in cas   # R187
-            and not any("mcspark13" in c for c in cas)   # R187: mcspark13 is a voice of its own
-            and any(c[:1] == ["mcwonder10"] and "mcwonder10cont" in c for c in cas)
-            and (reg.get("ask_default") or [None])[0] == "ocspark12go"
-            and not {"ocspark13go", "spark13cont", "orspark13cont"} & set(reg.get("ask_default") or []))
-    check(ok_b, "R164 (b) the Spark 1.2 cascade, the Spark 1.3 Contributor cascade without mcspark13 (R187), mcwonder10 first in Wonder's, --ask leads with ocspark12go",
-          "cascades=%s ask_default=%s" % ([c for c in cas if "mcspark13" in c or "ocspark12go" in c
-                                           or "mcwonder10" in c], reg.get("ask_default")))
-    try:
-        shipped = (HERE / "VERSION").is_file()   # R160: in a built kit Muse Code and the Go plan ship off
-        res = rt.resolve(reg, panel="cheap", tier="max", ready=(lambda _n: True) if shipped else None)
-        plan = res[0] if isinstance(res, tuple) else res
-        if "fallback" not in plan.get("mcspark13", {}):
-            rt.apply_fallback(plan, reg)
-        on = sorted(n for n, p in plan.items() if p.get("enabled"))
-        fb = plan.get("mcspark13", {}).get("fallback") or {}
-        sv = rt.same_voice(reg, "mcspark12")
-        if shipped:
-            # R179: the built kit runs the Go-plan Sparks first (ready = everything here); the keyed copies wait
-            ok_c = ("ocspark12go" in on and "ocspark13go" in on and "ocspark12go" in sv
-                    and not {"mcspark13", "mcspark12", "spark12cont", "orspark12cont", "spark13cont",
-                             "orspark13cont"} & set(on))
-        else:
-            ok_c = ("mcspark13" in on and "ocspark12go" in on and fb.get("channel") == "mcspark12"
-                    and fb.get("off") is None and "ocspark12go" in sv
-                    and "ocspark13go" in on   # R187: the 1.3 Go Spark is a voice of its own beside mcspark13
-                    and not {"spark13cont", "orspark13cont", "mcspark12"} & set(on))
-        why_c = "kit=%s on=%s fallback=%s same_voice(mcspark12)=%s" % (shipped, on, fb, sv)
-    except Exception as exc:                              # noqa: BLE001
-        ok_c, why_c = False, "RAISED " + repr(exc)[:200]
-    check(ok_c, "R164 (c) the cheap plan runs mcspark13 AND ocspark12go (AND ocspark13go since R187), arms mcspark12, and counts it the same voice "
-          "as ocspark12go (a built kit since R179: ocspark12go + ocspark13go, Muse Code off)", why_c)
+    # R209 (2026-12-16): (a)-(c) RETIRED with their channels - Meta retired Spark Contributor and Igor dropped the Muse
+    # Code Sparks («...уже нет цели сравнивать, что напрямую effort больше был, то наверное тогда ее удаляем»); the
+    # one Meta voice left is Ember 1.1, held by suite_r209_ember. (d)-(f) stay: they test the Muse Code dispatcher
+    # and the transport word, which Wonder still uses.
     seen = []
     old = (o._run_tree, o._musecode_usage, o.muse_bin)
     term = json.dumps({"payload": {"kind": "run_terminal", "terminal": "completed", "text": "fine\nM-R164"}})
@@ -21043,9 +21091,10 @@ def suite_r164_muse_spark():
     except Exception as exc:                              # noqa: BLE001
         on_f = ["RAISED " + repr(exc)[:160]]
     words = {a.lower() for c in ch.values() if isinstance(c, dict) for a in c.get("aliases") or []}
-    check(on_f == ([] if (HERE / "VERSION").is_file() else ["mcspark13"]) and "muse code" not in words
+    check(not [x for x in on_f if x.startswith("RAISED") or "wonder" in x] and "muse code" not in words
           and "muse code" in (reg["groups"].get("musecode") or {}).get("aliases", []),
-          "R164 (f) «muse code» is the transport group and starts Spark 1.3, never a Wonder", "on=%s" % on_f)
+          "R164 (f) «muse code» is the transport group and starts no Wonder by itself (R209: the Muse Code Sparks it "
+          "started are deleted - SUPERSEDED: «starts Spark 1.3»)", "on=%s" % on_f)
 
 
 def suite_r160_kit_defaults():
@@ -21083,11 +21132,11 @@ def suite_r160_kit_defaults():
         return sorted(n for n, c in (r.get("channels") or {}).items() if isinstance(c, dict)
                       and c.get("distribution") == "kit" and not c.get("enabled", True))
     neg = copy.deepcopy(reg)
-    neg["channels"]["orspark13cont"]["distribution"] = "kit"
-    neg["channels"]["orspark13cont"]["enabled"] = False   # R179: it ships ON now; the control needs kit + off
-    check(not kit_off(reg) and kit_off(neg) == ["orspark13cont"],
+    neg["channels"]["orember11"]["distribution"] = "kit"   # R209: orspark13cont is deleted
+    neg["channels"]["orember11"]["enabled"] = False   # it ships ON; the control needs kit + off
+    check(not kit_off(reg) and kit_off(neg) == ["orember11"],
           "R160 (c) no channel is `distribution: kit` and off (package.py would ship it ON); the control with "
-          "orspark13cont back at kit + off is reported", "live=%s control=%s" % (kit_off(reg), kit_off(neg)))
+          "orember11 at kit + off is reported", "live=%s control=%s" % (kit_off(reg), kit_off(neg)))
     kit = copy.deepcopy(reg)
     for c in kit["channels"].values():                    # package.py's two distribution flips
         if not isinstance(c, dict):
@@ -21106,17 +21155,17 @@ def suite_r160_kit_defaults():
             bad.append("%s RAISED %r" % (panel, exc))
             continue
         on = sorted(n for n, p in plan.items() if p.get("enabled"))
-        cont = [n for n in on if "muse-spark" in str((kch.get(n) or {}).get("model", ""))
-                and str((kch.get(n) or {}).get("model", "")).endswith("-contributor")]
+        cont = [n for n in on if "muse-ember" in str((kch.get(n) or {}).get("model", ""))]   # R209: the Meta voice
         rows.append("%s %d: %s" % (panel, len(on), ",".join(on)))
-        if ({"ormimopro", "mimov26pro"} & set(on) or cont != ["ocspark12go", "ocspark13go"]   # R179
+        if ({"ormimopro", "mimov26pro"} & set(on) or cont != ["ocember11go"]   # R209 (R179: the two Go Sparks)
                 or (plan.get("grokbuild") or {}).get("model") != "grok-4.6"):
             bad.append(panel)
-    check(not bad, "R160 (d) the kit-shaped cheap and standard plans run no MiMo Pro, both Contributor Sparks through "
-          "the Go plan (R179: ocspark12go + ocspark13go, everything ready), and grokbuild at grok-4.6",
+    check(not bad, "R160 (d) the kit-shaped cheap and standard plans run no MiMo Pro, one Ember voice through the Go "
+          "plan (R209: ocember11go, everything ready; R179's two Contributor Sparks are retired), and grokbuild at "
+          "grok-4.6",
           " | ".join(rows + bad))
     named = []
-    for n in ("ormimopro", "mimov26pro", "orspark13cont"):
+    for n in ("ormimopro", "mimov26pro", "orember11"):
         try:
             res = rt.resolve(copy.deepcopy(kit), only=[n], tier="max", ready=lambda _n: True)
             plan = res[0] if isinstance(res, tuple) else res
@@ -21124,8 +21173,8 @@ def suite_r160_kit_defaults():
             continue
         if (plan.get(n) or {}).get("enabled"):
             named.append(n)
-    check(named == ["ormimopro", "mimov26pro", "orspark13cont"],
-          "R160 (e) by name each of ormimopro / mimov26pro / orspark13cont still starts", repr(named))
+    check(named == ["ormimopro", "mimov26pro", "orember11"],
+          "R160 (e) by name each of ormimopro / mimov26pro / orember11 still starts", repr(named))
     # R160 И-4 (A12, panel r160i2: grokbuild, ocspark12go, agy38flash): the BUILDER refuses a `kit` channel that is
     # off - until 1.113.8 it switched it back ON and only (c) above stood in front of it. package.py is not shipped,
     # so these run on the source only.
@@ -21136,11 +21185,11 @@ def suite_r160_kit_defaults():
         pkg = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pkg)
         fx = copy.deepcopy(reg)
-        fx["channels"]["orspark12cont"] = dict(fx["channels"]["orspark12cont"], distribution="kit", enabled=False)
+        fx["channels"]["orember11"] = dict(fx["channels"]["orember11"], distribution="kit", enabled=False)
         got = (pkg.kit_off_channels(reg), pkg.kit_off_channels(fx))
-        check(got == ([], ["orspark12cont"]),
+        check(got == ([], ["orember11"]),
               "R160 И-4 (f) package.py names every `kit` channel that is off (none in the registry; the control "
-              "with orspark12cont at kit + off is named)", repr(got))
+              "with orember11 at kit + off is named)", repr(got))
         src = pk.read_text(encoding="utf-8")
         ok = ('ch["enabled"] = True' not in src and "REFUSING TO BUILD" in src
               and 0 < src.find("kit_off_channels(json.load") < src.find("shutil.rmtree(skill_out)"))
@@ -23485,8 +23534,8 @@ def suite_r189_kit_panels():
     is not set up. Worlds = panel_probe_r189.py (kit shape: `distribution: local` channels off, in-process, free).
     (a) [fix] registry: wkkimik3 / wkglm53 / wkqwen38max (opencode, `wokey/...`, standard, metered, both); cascades Qwen
         [qwen38maxcli, wkqwen38max, qwen38max], Kimi [nvkimik3, kimik3free, wkkimik3, kimik3], GLM [wkglm53, orglm53];
-        ordeepseekv4pro explicit_only; qwen38maxcli ships; ocspark12go / ocspark13go fall back to orspark12cont /
-        orspark13cont.
+        ordeepseekv4pro explicit_only; qwen38maxcli ships; ocember11go falls back to orember11 (R209; SUPERSEDED:
+        the two Go Sparks to their OpenRouter copies).
     (b) [fix] everything ready (a Qwen plan + wokey.ai): Qwen via the CLI, Kimi + GLM via wokey.ai, no DeepSeek V4 Pro.
     (c) [fix] no wokey.ai: Qwen via the CLI, Kimi + GLM via OpenRouter.
     (d) [fix] no Qwen CLI, wokey.ai ready: all three via wokey.ai.
@@ -23546,12 +23595,11 @@ def suite_r189_kit_panels():
           and ["qwen38maxcli", "wkqwen38max", "qwen38max"] in cas and ["wkglm53", "orglm53"] in cas
           and (ch.get("ordeepseekv4pro") or {}).get("explicit_only") is True
           and (ch.get("qwen38maxcli") or {}).get("distribution") == "both"
-          and (ch.get("ocspark12go") or {}).get("fallback") == "orspark12cont"
-          and (ch.get("ocspark13go") or {}).get("fallback") == "orspark13cont",
+          and (ch.get("ocember11go") or {}).get("fallback") == "orember11",   # R209: the one Go Meta voice
           "[fix] R189 (a) registry: three wokey.ai channels (our own loop since R190, standard, metered, both); cascades "
           "Qwen [CLI, wokey.ai, OpenRouter], Kimi [two free, asale, wokey.ai, OpenRouter], GLM [wokey.ai, OpenRouter]; "
           "DeepSeek V4 Pro by "
-          "name only; the Qwen CLI ships; both Go Sparks fall back to their OpenRouter copy",
+          "name only; the Qwen CLI ships; the Go Ember falls back to its OpenRouter copy (R209)",
           repr({n: (v.get("model"), v.get("distribution")) for n, v in wk.items()}))
     p2, e2 = plan(yes, panel="standard")
     voices = voices | {"askimik3"}                      # R190: asale's Kimi, before wokey's
@@ -23617,15 +23665,15 @@ def suite_r189_kit_panels():
           "provider to add", repr((r_no, r_yes))[:200])
     pn, en = plan(yes, panel="standard", route="добавь кими опенроутер")
     pg, eg = plan(yes, panel="standard", route="добавь orglm53")
-    ps, es = plan(yes, panel="cheap", route="добавь orspark12cont")
+    ps, es = plan(yes, panel="cheap", route="добавь orember11")
     why = " ".join(((pn or {}).get("kimik3") or {}).get("why") or [])
     check(on(pn, {"kimik3", "wkkimik3"}) == {"kimik3"} and "you named kimik3" in why and "PAID" in why
           and on(pg, {"wkglm53", "orglm53"}) == {"orglm53"}
-          and on(ps, {"ocspark12go", "orspark12cont"}) == {"orspark12cont"},
+          and on(ps, {"ocember11go", "orember11"}) == {"orember11"},
           "[fix] R189 И-2 (h) a member named by its own name wins the cascade over an earlier ready one: «добавь кими "
-          "опенроутер» -> kimik3, «добавь orglm53» -> orglm53, cheap «добавь orspark12cont» -> orspark12cont; the plan "
+          "опенроутер» -> kimik3, «добавь orglm53» -> orglm53, cheap «добавь orember11» -> orember11; the plan "
           "says PAID", repr((sorted(on(pn, {"kimik3", "wkkimik3"})), sorted(on(pg, {"wkglm53", "orglm53"})),
-                             sorted(on(ps, {"ocspark12go", "orspark12cont"})), why[-90:], en[:60], eg[:60], es[:60])))
+                             sorted(on(ps, {"ocember11go", "orember11"})), why[-90:], en[:60], eg[:60], es[:60])))
     pi, ei = plan(norelay, route="только кими, не используй kimik3")   # R190: neither relay (asale's Kimi is paid too)
     check(pi is None and "excludes or leaves off every voice" in ei and "wkkimik3 (metered, not ready here" in ei,
           "[fix] R189 И-2 (i) no wokey.ai: «только кими, не используй kimik3» stops and says why (not a dead round of "
@@ -23640,13 +23688,13 @@ def suite_r189_kit_panels():
 
     quota = {"ok": False, "text": "", "warnings": ["EXIT 1: provider.quota (HTTP 429): usage limit reached"]}
     rk = _copy.deepcopy(kit)
-    pk = rt.resolve(_copy.deepcopy(rk), only=["ocspark12go", "ocspark13go"], ready=yes)
-    res2 = {"ocspark12go": dict(quota), "ocspark13go": dict(quota)}
-    o.run_fallbacks(res2, pk, rk, ["ocspark12go", "ocspark13go"], submit=fake_submit, same_voice=rt.same_voice)
-    check(sorted(calls) == ["orspark12cont", "orspark13cont"]
-          and (res2.get("orspark12cont") or {}).get("fallback_for") == "ocspark12go"
-          and (res2.get("orspark13cont") or {}).get("fallback_for") == "ocspark13go",
-          "[fix] R189 (j) a Go-plan death of either Go Spark runs its OpenRouter copy once after the round",
+    pk = rt.resolve(_copy.deepcopy(rk), only=["ocember11go"], ready=yes)
+    res2 = {"ocember11go": dict(quota)}
+    o.run_fallbacks(res2, pk, rk, ["ocember11go"], submit=fake_submit, same_voice=rt.same_voice)
+    check(sorted(calls) == ["orember11"]
+          and (res2.get("orember11") or {}).get("fallback_for") == "ocember11go",
+          "[fix] R189 (j) a Go-plan death of the Go Ember runs its OpenRouter copy once after the round (R209: was "
+          "either Go Spark)",
           "calls=%r" % calls)
     pf, ef = plan(yes, only=["kimi"])
     pc, ec = plan(yes, panel="cheap")
@@ -23672,46 +23720,20 @@ def suite_r187_sparks_wonder():
         R187): the standard panel runs it and no other Wonder channel; the cheap panel runs none.
     (e) [guard] the same overlay with Muse Code missing: no paid Wonder copy (wonder10 / orwonder) takes the seat, and
         mcwonder10cont carries no run-time fallback.
+    R209 (2026-12-16): (a)-(c) RETIRED - the Sparks they counted are deleted; suite_r209_ember holds the one Meta
+    voice. (d)-(e) stay.
     """
     import copy as _copy
-    print("\n-- R187: three Spark voices on the author's machine, two in the kit; Wonder on the subscription only")
+    print("\n-- R187: Wonder on the subscription only (R209: (a)-(c) retired - suite_r209_ember)")
     import routing as rt
     reg = rt.load_registry(overlay=False)
     ch = reg.get("channels") or {}
-    cas = [c for c in reg.get("_cascade_groups") or [] if isinstance(c, list)]
-    o13 = ch.get("ocspark13go") or {}
-    check(not any("mcspark13" in c for c in cas)
-          and ["ocspark13go", "ocspark13free", "spark13cont", "orspark13cont"] in cas
-          and o13.get("enabled") is True and o13.get("distribution") == "both",
-          "[fix] R187 (a) mcspark13 in no cascade; Spark 1.3 Contributor = [ocspark13go, ocspark13free, spark13cont, "
-          "orspark13cont]; ocspark13go on, distribution both",
-          repr(([c for c in cas if "ocspark13go" in c or "mcspark13" in c], o13.get("enabled"),
-                o13.get("distribution"))))
 
     def yes(c):
         return True
-    sparks = {"mcspark13", "mcspark12", "ocspark12go", "ocspark13go", "ocspark13free", "spark12cont", "spark13cont",
-              "orspark12cont", "orspark13cont"}
 
     def on(plan, names):
         return {c for c in names if (plan.get(c) or {}).get("enabled")}
-    shipped = (HERE / "VERSION").is_file()
-    got = on(rt.resolve(_copy.deepcopy(reg), panel="cheap", ready=yes), sparks)
-    want = {"ocspark12go", "ocspark13go"} | (set() if shipped else {"mcspark13"})
-    check(got == want, "[fix] R187 (b) this tree, everything ready, cheap: %s" % (
-          "a built kit runs both Go Sparks" if shipped else "mcspark13 AND both Go Sparks - three Spark voices"),
-          repr(sorted(got)))
-    kit = _copy.deepcopy(reg)
-    for c in kit["channels"].values():
-        if isinstance(c, dict) and c.get("distribution") == "local":
-            c["enabled"] = False
-    gk = on(rt.resolve(_copy.deepcopy(kit), panel="cheap", ready=yes), sparks)
-    no_oc = on(rt.resolve(_copy.deepcopy(kit), panel="cheap",
-                          ready=lambda c: not str(c).startswith("oc") and c not in ("spark12cont", "spark13cont")),
-               sparks)
-    check(gk == {"ocspark12go", "ocspark13go"} and no_oc == {"orspark12cont", "orspark13cont"},
-          "[guard] R187 (c) kit-shaped: both Go Contributor Sparks in parallel; without opencode or a Meta key the two "
-          "OpenRouter copies", repr((sorted(gk), sorted(no_oc))))
     wonders = {"mcwonder10", "mcwonder10cont", "wonder10", "orwonder"}
     w = _copy.deepcopy(reg)
     w["channels"]["mcwonder10cont"]["explicit_only"] = False
@@ -24089,21 +24111,23 @@ def suite_r179_kit_defaults():
     """R179 (2026-11-09). Igor: «Так же в kit spark 1.2 contributor и spark 1.3 contributor должны по дефолту оба
     работать, в начале opencode, если нету, то fallback openrouter.» and «У тех, у кого нет agy, то Gemini 3.8 Flash
     через любой api и openrouter по дефолту не включаем.»
-    (a) the registry: ocspark12go on + distribution both; ocspark13go and orspark13cont on + kit; orgemini38flash
-        distribution local; spark13cont off; the cascades keep opencode first and OpenRouter last;
-    (b) the kit-shaped registry (local -> off): both Go Sparks and both OpenRouter Sparks on, orgemini38flash off;
+    R209 (2026-12-16): Meta retired Spark Contributor; Igor «Заменить на ember 1.1 в opencode». The rule R179 set -
+    opencode first, OpenRouter last - now holds for the ONE Meta voice, Ember 1.1. SUPERSEDED: «both Contributor
+    Sparks».
+    (a) the registry: ocember11go on + distribution both; orember11 on + kit; orgemini38flash distribution local; the
+        Ember cascade keeps opencode first and OpenRouter last;
+    (b) the kit-shaped registry (local -> off): ocember11go and orember11 on; ocember11free and orgemini38flash off;
     (c) _oc_go_problem: a listed opencode-go/ model is ready, an unlisted one names the Go plan, a failed listing says
         so, a non-Go opencode model never asks for the listing;
-    (d) _channel_key_ready / _not_ready_reason for ocspark12go follow the listing; CONTROL: an oc_key channel without
+    (d) _channel_key_ready / _not_ready_reason for ocember11go follow the listing; CONTROL: an oc_key channel without
         its key still says «not set»;
-    (e) one plan asks opencode for ONE listing however many Go members the cascade weighs;
-    (f) worlds on the kit-shaped registry: opencode without the Go plan + OpenRouter -> orspark12cont / orspark13cont
-        (the Go members' plan lines name the plan); opencode + Go, no agy -> the Go Sparks and NO orgemini38flash;
-        OpenRouter only -> the OpenRouter Sparks, no Gemini copy; CONTROL everything here -> the Go Sparks + agy38flash;
-        CONTROL the 1.119.3 shape (orgemini38flash on) in the OpenRouter-only world runs it - the world can fail;
+    (e) one plan asks opencode for ONE listing however many Go members it weighs;
+    (f) worlds on the kit-shaped registry: opencode without the Go plan + OpenRouter -> orember11 (the Go member's plan
+        line names the plan); opencode + Go, no agy -> ocember11go and NO orgemini38flash; OpenRouter only ->
+        orember11, no Gemini copy; CONTROL everything here -> ocember11go, the keyed copies wait; CONTROL the 1.119.3
+        shape (orgemini38flash on) in the OpenRouter-only world runs it - the world can fail;
     (g) «unless named»: `only orgemini38flash` still runs it on the kit-shaped registry;
-    (h) the registry with everything ready keeps the author's plan: mcspark13 leads Spark 1.3, ocspark12go Spark 1.2,
-        agy38flash Gemini (a built kit: both Go Sparks, mcspark13 off).
+    (h) the registry with everything ready: ocember11go carries the Meta voice, no Gemini voice (source and built kit);
     (i) R179 И-2: the preflight of an opencode-go/ channel whose model opencode does not list names the missing Go
         plan («will fail», --skip); CONTROL: a listed model gets no such line.
     """
@@ -24111,37 +24135,34 @@ def suite_r179_kit_defaults():
     import sys as _sys
     import orchestrate as o
     import routing as rt
-    section("R179: kit defaults - both Contributor Sparks (opencode Go, else OpenRouter); no API Gemini 3.8 Flash "
-            "without agy")
+    section("R179: kit defaults - the Meta voice on opencode Go, else OpenRouter (R209: Ember 1.1); no API Gemini 3.8 "
+            "Flash without agy")
     reg = rt.load_registry(overlay=False)
     ch = reg["channels"]
 
     def g(n):
         return ch.get(n) or {}
-    want = {"ocspark12go": dict(enabled=True, distribution="both"),
-            "ocspark13go": dict(enabled=True, distribution="both"),   # R187: kit -> both
-            "orspark13cont": dict(enabled=True, distribution="kit"),
-            "orgemini38flash": dict(distribution="local"),
-            "spark13cont": dict(enabled=False)}
+    want = {"ocember11go": dict(enabled=True, distribution="both"),
+            "orember11": dict(enabled=True, distribution="kit"),
+            "orgemini38flash": dict(distribution="local")}
     bad = ["%s.%s=%r" % (n, k, g(n).get(k)) for n, w in want.items() for k, v in w.items() if g(n).get(k) != v]
     cas = [c for c in reg.get("_cascade_groups") or [] if isinstance(c, list)]
-    s12 = next((c for c in cas if "ocspark12go" in c), [])
-    s13 = next((c for c in cas if "ocspark13go" in c), [])
-    order_ok = (s12[:1] == ["ocspark12go"] and s12[-1:] == ["orspark12cont"] and "orspark13cont" in s13
-                and s13.index("ocspark13go") < s13.index("orspark13cont"))  # R206: the agy38flash cascade is gone
-    check(not bad and order_ok, "R179 (a) registry: both Go Sparks + orspark13cont on, orgemini38flash local, the "
-          "cascades keep opencode first and OpenRouter last", "; ".join(bad) + " s12=%r s13=%r" % (s12, s13))
+    em = next((c for c in cas if "ocember11go" in c), [])
+    order_ok = em[:1] == ["ocember11go"] and em[-1:] == ["orember11"]
+    check(not bad and order_ok, "R179 (a) [R209] registry: the Go Ember + orember11 on, orgemini38flash local, the "
+          "Ember cascade keeps opencode first and OpenRouter last", "; ".join(bad) + " em=%r" % (em,))
 
     kit = _copy.deepcopy(reg)
     for c in kit["channels"].values():
         if isinstance(c, dict) and c.get("distribution") == "local":
             c["enabled"] = False
     kc = kit["channels"]
-    check(all(kc[n].get("enabled") for n in ("ocspark12go", "ocspark13go", "orspark12cont", "orspark13cont"))
-          and not kc["orgemini38flash"].get("enabled") and not kc["mcspark13"].get("enabled"),
-          "R179 (b) kit-shaped: both Go Sparks and both OpenRouter Sparks on; orgemini38flash and mcspark13 off")
+    check(all(kc[n].get("enabled") for n in ("ocember11go", "orember11"))
+          and not kc["orgemini38flash"].get("enabled") and not kc["ocember11free"].get("enabled"),
+          "R179 (b) [R209] kit-shaped: the Go Ember and its OpenRouter copy on; orgemini38flash and the free Ember off")
 
-    GO = {"opencode-go/muse-spark-1.2-contributor", "opencode-go/muse-spark-1.3-contributor"}
+    GM = "opencode-go/muse-ember-1.1"
+    GO = {GM, "opencode-go/mimo-v2.6-flash"}
     saved = (o._oc_listed_models, o.opencode_bin, o._env_key, o.CLI_RESOLVERS.get("agy"),
              o.CLI_RESOLVERS.get("musecode"))
 
@@ -24151,17 +24172,17 @@ def suite_r179_kit_defaults():
     calls = []
     try:
         o.opencode_bin = lambda: "X:/oc.cmd"
-        o._oc_listed_models = lambda b: (calls.append(b), {"opencode-go/muse-spark-1.2-contributor"})[1]
-        c1 = o._oc_go_problem({"model": "opencode-go/muse-spark-1.2-contributor"})
-        c2 = o._oc_go_problem({"model": "opencode-go/muse-spark-1.3-contributor#xhigh"})
+        o._oc_listed_models = lambda b: (calls.append(b), {GM})[1]
+        c1 = o._oc_go_problem({"model": GM})
+        c2 = o._oc_go_problem({"model": "opencode-go/mimo-v2.6-flash#xhigh"})
         n0 = len(calls)
         c3 = o._oc_go_problem({"model": "opencode/mimo-v2.6-flash-free"})
         c3n = len(calls) - n0
         o._oc_listed_models = lambda b: "`opencode models` exited 1 here"
-        c4 = o._oc_go_problem({"model": "opencode-go/muse-spark-1.2-contributor"})
+        c4 = o._oc_go_problem({"model": GM})
     finally:
         restore()
-    check(c1 is None and "OpenCode Go plan" in str(c2) and "opencode-go/muse-spark-1.3-contributor" in str(c2)
+    check(c1 is None and "OpenCode Go plan" in str(c2) and "opencode-go/mimo-v2.6-flash" in str(c2)
           and "#" not in str(c2) and c3 is None and c3n == 0 and "exited 1" in str(c4),
           "R179 (c) _oc_go_problem: listed -> ready; unlisted -> names the Go plan and the model; a failed listing says "
           "so; a Zen model never asks", repr((c1, c2, c3, c3n, c4)))
@@ -24171,16 +24192,16 @@ def suite_r179_kit_defaults():
     try:
         o.opencode_bin = lambda: _sys.executable
         o._oc_listed_models = lambda b: set(GO)
-        d1 = o._channel_key_ready(dict(g("ocspark12go")))
+        d1 = o._channel_key_ready(dict(g("ocember11go")))
         o._oc_listed_models = lambda b: set()
-        d2 = o._channel_key_ready(dict(g("ocspark12go")))
-        d3 = o._not_ready_reason(dict(g("ocspark12go")))
+        d2 = o._channel_key_ready(dict(g("ocember11go")))
+        d3 = o._not_ready_reason(dict(g("ocember11go")))
         o._env_key = lambda k: ""
         d4 = o._not_ready_reason(dict(g(okn))) if okn else "skip: not set (no oc_key channel)"
     finally:
         restore()
     check(d1 is True and d2 is False and "OpenCode Go plan" in str(d3) and "not set" in str(d4),
-          "R179 (d) ocspark12go is ready exactly where its model is listed; CONTROL: an oc_key channel without its key "
+          "R179 (d) ocember11go is ready exactly where its model is listed; CONTROL: an oc_key channel without its key "
           "still says «not set»", repr((d1, d2, d3[:90] if isinstance(d3, str) else d3, okn, str(d4)[:60])))
 
     n = []
@@ -24188,11 +24209,11 @@ def suite_r179_kit_defaults():
         o.opencode_bin = lambda: _sys.executable
         o._oc_listed_models = lambda b: (n.append(b), set())[1]
         rdy = o._cascade_ready(kit)
-        e1, e2 = rdy("ocspark12go"), rdy("ocspark13go")
+        e1, e2 = rdy("ocember11go"), rdy("ocmimo26flashgo")
     finally:
         restore()
     check(len(n) == 1 and "OpenCode Go plan" in str(e1) and "OpenCode Go plan" in str(e2),
-          "R179 (e) one plan = ONE `opencode models` listing for both Go members", repr((len(n), e1, e2)))
+          "R179 (e) one plan = ONE `opencode models` listing for two Go members", repr((len(n), e1, e2)))
 
     def world(agy, oc, go, keys, r=None, **kw):
         r = _copy.deepcopy(kit if r is None else r)
@@ -24200,7 +24221,7 @@ def suite_r179_kit_defaults():
             o._env_key = lambda k: ("set" if k in keys else "")
             o.opencode_bin = (lambda: _sys.executable) if oc else (lambda: "X:/no/opencode.cmd")
             o.CLI_RESOLVERS["agy"] = (lambda: _sys.executable) if agy else (lambda: None)
-            # Muse Code (mcspark13) counts as installed in every world: the full selftest and CI have no muse CLI,
+            # Muse Code (mcwonder10) counts as installed in every world: the full selftest and CI have no muse CLI,
             # and a world must not depend on this machine (found by the full selftest, 2571/2572)
             o.CLI_RESOLVERS["musecode"] = lambda: _sys.executable
             o._oc_listed_models = (lambda b: set(GO)) if go else (lambda b: set())
@@ -24210,7 +24231,7 @@ def suite_r179_kit_defaults():
         return {c for c, p in plan.items() if p.get("enabled")}, plan
     ORK, MK = "OPENROUTER_API_KEY", "MODEL_API_KEY"
     f1, p1 = world(True, True, False, {ORK}, panel="cheap")
-    w1 = " ".join(p1["ocspark12go"].get("why") or []) + " " + " ".join(p1["ocspark13go"].get("why") or [])
+    w1 = " ".join(p1["ocember11go"].get("why") or [])
     f2, _ = world(False, True, True, {ORK}, panel="cheap")
     f3, _ = world(False, False, False, {ORK}, panel="cheap")
     f4, _ = world(True, True, True, {ORK, MK}, panel="cheap")
@@ -24218,57 +24239,47 @@ def suite_r179_kit_defaults():
     old["channels"]["orgemini38flash"]["enabled"] = True
     old["channels"]["orgemini38flash"].pop("explicit_only", None)  # R206 made it named-only; the 1.119.3 shape was not
     f5, _ = world(False, False, False, {ORK}, r=old, panel="cheap")
-    sp = {"ocspark12go", "ocspark13go", "spark12cont", "orspark12cont", "orspark13cont", "orgemini38flash", "agy4neon"}
-    check({"orspark12cont", "orspark13cont", "agy4neon"} <= f1 and not {"ocspark12go", "ocspark13go",
-                                                                          "orgemini38flash"} & f1
-          and w1.count("OpenCode Go plan") == 2,
-          "R179 (f1) opencode without the Go plan + OpenRouter: the OpenRouter Sparks carry both voices, the Go members' "
-          "plan lines name the plan", "%s why=%r" % (sorted(f1 & sp), w1[:200]))
-    check({"ocspark12go", "ocspark13go"} <= f2 and "orgemini38flash" not in f2 and not {"orspark12cont",
-                                                                                         "orspark13cont"} & f2,
-          "R179 (f2) opencode + the Go plan, no agy: the Go Sparks, and NO API Gemini 3.8 Flash", repr(sorted(f2 & sp)))
-    check({"orspark12cont", "orspark13cont"} <= f3 and "orgemini38flash" not in f3,
-          "R179 (f3) OpenRouter only: the OpenRouter Sparks, no Gemini copy", repr(sorted(f3 & sp)))
-    check({"ocspark12go", "ocspark13go", "agy4neon"} <= f4 and not {"spark12cont", "orspark12cont", "orspark13cont",
-                                                                      "orgemini38flash"} & f4,
-          "R179 (f4) CONTROL everything here: the Go Sparks + agy4neon, the keyed copies wait", repr(sorted(f4 & sp)))
+    sp = {"ocember11go", "ocember11free", "ember11", "orember11", "orgemini38flash", "agy4neon"}
+    check("orember11" in f1 and not {"ocember11go", "ocember11free", "ember11", "orgemini38flash", "agy4neon"} & f1
+          and "OpenCode Go plan" in w1,
+          "R179 (f1) opencode without the Go plan + OpenRouter: orember11 carries the Meta voice, the Go member's plan "
+          "line names the plan", "%s why=%r" % (sorted(f1 & sp), w1[:200]))
+    check("ocember11go" in f2 and not {"orgemini38flash", "orember11", "ember11", "ocember11free"} & f2,
+          "R179 (f2) opencode + the Go plan, no agy: the Go Ember, and NO API Gemini 3.8 Flash", repr(sorted(f2 & sp)))
+    check("orember11" in f3 and not {"orgemini38flash", "ocember11go", "ember11"} & f3,
+          "R179 (f3) OpenRouter only: the OpenRouter Ember, no Gemini copy", repr(sorted(f3 & sp)))
+    check("ocember11go" in f4 and not {"ember11", "orember11", "ocember11free", "orgemini38flash", "agy4neon"} & f4,
+          "R179 (f4) CONTROL everything here: the Go Ember, the keyed copies wait, no Gemini voice (R208)",
+          repr(sorted(f4 & sp)))
     check("orgemini38flash" in f5, "R179 (f5) CONTROL the 1.119.3 shape (orgemini38flash on) in the OpenRouter-only "
           "world runs it - the world can fail", repr(sorted(f5 & sp)))
     gn, _ = world(False, False, False, {ORK}, only=["orgemini38flash"])
     check(gn == {"orgemini38flash"}, "R179 (g) named by its own name, orgemini38flash still runs where agy is missing",
           repr(sorted(gn)))
-    shipped = (HERE / "VERSION").is_file()
     hn, _ = world(True, True, True, {ORK, MK}, r=reg, panel="cheap")
-    if shipped:
-        ok_h = {"ocspark12go", "ocspark13go", "agy4neon"} <= hn and "mcspark13" not in hn
-    else:
-        ok_h = ({"mcspark13", "ocspark12go", "ocspark13go", "agy4neon"} <= hn   # R187: + ocspark13go
-                and not {"orspark13cont", "orgemini38flash"} & hn)
-    check(ok_h, "R179 (h) this tree with everything ready: %s" % (
-          "a built kit runs both Go Sparks + agy4neon" if shipped else
-          "the author's plan - mcspark13 AND both Go Sparks (R187), agy4neon Gemini (R206)"),
-          repr(sorted(hn & (sp | {"mcspark13"}))))
-    # (i) R179 И-2: `--only cli` on a kit machine without the Go plan runs ocspark12go / ocspark13go; the preflight must
-    # say the plan is missing instead of «counted against the plan's limits».
+    ok_h = "ocember11go" in hn and not {"orember11", "ember11", "ocember11free", "orgemini38flash", "agy4neon"} & hn
+    check(ok_h, "R179 (h) this tree with everything ready: the Go Ember carries the Meta voice, no Gemini voice (R208: "
+          "agy4neon in standard; R209: one Meta voice in the source and in a built kit)", repr(sorted(hn & sp)))
+    # (i) R179 И-2: `--only cli` on a kit machine without the Go plan runs ocember11go; the preflight must say the plan
+    # is missing instead of «counted against the plan's limits».
     tmpd = tempfile.mkdtemp(prefix="r179i2-")
     saved_i = (o.opencode_bin, o._oc_listed_models)
-    gm = "opencode-go/muse-spark-1.2-contributor"
     pf_no, pf_yes = [], []
     try:
         o.opencode_bin = lambda: _sys.executable
         o._oc_listed_models = lambda b: set()
-        pf_no = list(o.channel_preflight(["ocspark12go"], tmpd, kinds={"ocspark12go": "opencode"},
-                                         plan={"ocspark12go": {"model": gm}}))
-        o._oc_listed_models = lambda b: {gm}
-        pf_yes = list(o.channel_preflight(["ocspark12go"], tmpd, kinds={"ocspark12go": "opencode"},
-                                          plan={"ocspark12go": {"model": gm}}))
+        pf_no = list(o.channel_preflight(["ocember11go"], tmpd, kinds={"ocember11go": "opencode"},
+                                         plan={"ocember11go": {"model": GM}}))
+        o._oc_listed_models = lambda b: {GM}
+        pf_yes = list(o.channel_preflight(["ocember11go"], tmpd, kinds={"ocember11go": "opencode"},
+                                          plan={"ocember11go": {"model": GM}}))
     finally:
         o.opencode_bin, o._oc_listed_models = saved_i
         shutil.rmtree(tmpd, ignore_errors=True)
-    no = [x for x in pf_no if x.startswith("ocspark12go:") and "OpenCode Go plan is not set up" in x
-          and gm in x and "will fail" in x and "--skip ocspark12go" in x]
+    no = [x for x in pf_no if x.startswith("ocember11go:") and "OpenCode Go plan is not set up" in x
+          and GM in x and "will fail" in x and "--skip ocember11go" in x]
     yes = [x for x in pf_yes if "not set up" in x or "could not check" in x]
-    check(len(no) == 1 and not yes, "R179 (i) the preflight names a missing OpenCode Go plan for ocspark12go "
+    check(len(no) == 1 and not yes, "R179 (i) the preflight names a missing OpenCode Go plan for ocember11go "
           "(«will fail», --skip); CONTROL: a listed model gets no such line", repr((pf_no, pf_yes))[:400])
 
 
@@ -25271,8 +25282,8 @@ def suite_r195_agy_gemini4():
                     and all(n in ((groups.get(g) or {}).get("channels") or []) for g in ("agy", "gemini", "cli"))
                     and (en or "not recognized" in str(c.get("_disabled_r195", ""))))
     check(all(shape.values()),
-          "R195 (a) [fix] agy4neon / agy4hydrogen: agy, bare slug, efforts low..xhigh as measured, on (Neon the default "
-          "cheap voice since R206, Hydrogen by name only), "
+          "R195 (a) [fix] agy4neon / agy4hydrogen: agy, bare slug, efforts low..xhigh as measured, on (Neon in the standard "
+          "panel, not explicit_only - R208; Hydrogen by name only), "
           "ship, in agy / gemini / cli; agy4carbon ON since R206 (Pro got Carbon), efforts low..high measured",
           repr(shape))
 
@@ -25705,21 +25716,21 @@ def suite_r200_gemini_web_seat():
                                         "только неон")}
     lists = [cheap, std] + list(got.values())
     if is_kit:
-        ok_b = (all(isinstance(x, list) for x in lists) and "agy4neon" in cheap and "geminiseat" not in cheap
-                and "agy4neon" in std
+        ok_b = (all(isinstance(x, list) for x in lists) and "agy4neon" not in cheap and "geminiseat" not in cheap
+                and "agy4neon" in std   # R208: the default cheap panel runs no Neon
                 and "geminiseat" not in std and got["только неон"] == ["agy4neon"]
                 and got["только неон cli"] == ["agy4neon"])
     else:
         # R203 И-9 (02.12): SUPERSEDES «"geminiseat" in cheap». geminiseat is now explicit_only — the default
         # cheap panel excludes it; named routes («только gemini в браузере», «только неон в браузере», --only
         # geminiseat) still start it; «только неон» (the model word) elevates to standard and runs agy4neon.
-        ok_b = (all(isinstance(x, list) for x in lists) and "geminiseat" not in cheap and "agy4neon" in cheap
-                and "agy4neon" in std and "geminiseat" not in std
+        ok_b = (all(isinstance(x, list) for x in lists) and "geminiseat" not in cheap and "agy4neon" not in cheap
+                and "agy4neon" in std and "geminiseat" not in std   # R208: the default cheap panel runs no Neon
                 and not (neon & set(got["стандартная панель, не используй неон"]))
                 and not (neon & set(got["дешёвая панель, не используй неон"]))
                 and got["только gemini в браузере"] == ["geminiseat"] and got["только неон в браузере"] == ["geminiseat"]
                 and got["только неон cli"] == ["agy4neon"] and len(neon & set(got["только неон"])) == 1)
-    check(ok_b, "R200 (b) [fix->R206] the default cheap panel's Neon voice is agy4neon (Igor R206: «сделаем neon дефолтом»; R203 И-9: geminiseat explicit_only); "
+    check(ok_b, "R200 (b) [fix->R208] the default cheap panel runs no Neon voice (Igor R208: «по дефолту не должно»; R203 И-9: geminiseat explicit_only); "
           "standard runs agy's Neon only; «не используй неон» drops both; the browser words / «только gemini в браузере» / "
           "«только неон в браузере» start the seat; «неон cli» / «только неон» = one Neon transport (agy4neon)",
           repr(({"cheap": sorted(neon & set(cheap)) if isinstance(cheap, list) else cheap,
@@ -26952,6 +26963,403 @@ def suite_r204_i9_editions():
           "R204 И-9 (j) the public kit still ships the patch scripts, selftest, the update cycle, hooks and CHANGELOG")
 
 
+def suite_r204_i15_stranger_registry_load():
+    """R204 И-15 (2026-12-14). package.py checks that the registry it publishes loads. Until И-15 it loaded it in its
+    own process, with the SOURCE routing.py and the builder's settings file merged in (R204 И-9 b redirected that
+    file for the directory edition only): on the 1.130.1 public tree it printed 81 channels where a fresh install
+    gets 72. `stranger_registry_load` runs the tree's own routing.py in a new process with no MODEL_ORCH_* settings
+    and an empty home. Every [fix] check fails on the pre-И-15 package.py, which has no such loader; (b)-(d) also
+    fail on a loader that keeps the builder's environment and (f) on one without -B (nc_i15.py). Each control shows
+    that the planted settings really change an in-process load, so a passing [fix] check did not pass on a fixture
+    that could not have failed."""
+    section("R204 И-15 the published registry is checked the way a fresh install loads it")
+    import importlib.util
+    import json as _json
+    import shutil
+    import tempfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.isfile(os.path.join(here, "package.py")):
+        return      # a built kit tree: the build script is not shipped
+    import routing as rt
+    pkg_src = open(os.path.join(here, "package.py"), encoding="utf-8").read()
+    fn = None
+    try:
+        spec = importlib.util.spec_from_file_location("r204i15_package", os.path.join(here, "package.py"))
+        pkg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pkg)
+        fn = getattr(pkg, "stranger_registry_load", None)
+    except Exception as exc:                                                       # noqa: BLE001
+        check(False, "R204 И-15 package.py imports as a module", repr(exc)[:160])
+    saved = {k: os.environ.get(k) for k in (rt.OVERLAY_ENV, "USERPROFILE", "HOME")}
+    tmp = tempfile.mkdtemp(prefix="r204i15-")
+
+    def env(**kv):
+        for k, v in kv.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def tree(name, gap=False, marker=False):
+        d = os.path.join(tmp, name)
+        os.makedirs(d)
+        shutil.copy2(os.path.join(here, "routing.py"), os.path.join(d, "routing.py"))
+        with open(os.path.join(here, "channels.json"), encoding="utf-8") as fh:
+            reg = _json.load(fh)
+        cut = None
+        if gap:      # a required field missing from one channel: only a settings file that sets it makes it load
+            cut = sorted(n for n, c in reg["channels"].items() if not n.startswith("_") and isinstance(c, dict))[0]
+            reg["channels"][cut].pop("label", None)
+        with open(os.path.join(d, "channels.json"), "w", encoding="utf-8") as fh:
+            _json.dump(reg, fh, ensure_ascii=False, indent=1)
+        if marker:   # the tree's own loader differs from the source one
+            with open(os.path.join(d, "routing.py"), "a", encoding="utf-8") as fh:
+                fh.write("\n\ndef load_registry(*a, **k):\n    raise RouteError('r204i15 the tree loader ran')\n")
+        return d, cut
+
+    def settings(path, channels):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            _json.dump({"channels": channels}, fh)
+        return path
+
+    def fresh(d):
+        if fn is None:
+            return None, "package.py has no stranger_registry_load (the pre-И-15 build)"
+        try:
+            return fn(d)
+        except Exception as exc:                                                   # noqa: BLE001
+            return None, repr(exc)[:200]
+
+    def in_process(d):
+        try:
+            return sorted(c for c in rt.load_registry(os.path.join(d, "channels.json"))["channels"]
+                          if not c.startswith("_")), None
+        except Exception as exc:                                                   # noqa: BLE001
+            return None, repr(exc)[:200]
+
+    try:
+        nowhere = os.path.join(tmp, "no-such-dir", rt.OVERLAY_NAME)
+        clean, _c = tree("clean")
+        gapped, cut = tree("gap", gap=True)
+        marked, _m = tree("marker", marker=True)
+        poison = settings(os.path.join(tmp, "elsewhere", "settings.json"),
+                          {"r204i15-no-such-channel": {"enabled": True}})
+        home_p = os.path.join(tmp, "home-poison")
+        settings(os.path.join(home_p, ".claude", rt.OVERLAY_NAME), {"r204i15-no-such-channel": {"enabled": True}})
+        repair = settings(os.path.join(tmp, "repair", "settings.json"), {cut: {"label": "r204i15 label"}})
+
+        env(**{rt.OVERLAY_ENV: nowhere})
+        want, why0 = in_process(clean)
+        got, why = fresh(clean)
+        check(bool(want) and got is not None and sorted(got) == want,
+              "R204 И-15 (a) [fix] package.py loads a built registry the way a fresh install does: the same channels "
+              "as a load with no settings file", "%s channels, fresh %s / %s" % (
+                  len(want or []), None if got is None else len(got), why or why0 or ""))
+
+        env(**{rt.OVERLAY_ENV: poison})
+        ctl, _w = in_process(clean)
+        check(ctl is None, "R204 И-15 control: a settings file naming a channel that does not exist stops an "
+              "in-process load (what the pre-И-15 public build did here)")
+        got, why = fresh(clean)
+        check(got is not None and sorted(got) == want,
+              "R204 И-15 (b) [fix] the builder's MODEL_ORCH_LOCAL settings file does not reach the check",
+              why or "")
+
+        env(**{rt.OVERLAY_ENV: None, "USERPROFILE": home_p, "HOME": home_p})
+        ctl, _w = in_process(clean)
+        check(ctl is None, "R204 И-15 control: the same file in the home settings place stops an in-process load")
+        got, why = fresh(clean)
+        check(got is not None and sorted(got) == want,
+              "R204 И-15 (c) [fix] the builder's home settings file does not reach the check", why or "")
+        env(USERPROFILE=saved["USERPROFILE"], HOME=saved["HOME"])
+
+        env(**{rt.OVERLAY_ENV: repair})
+        ctl, why_c = in_process(gapped)
+        check(ctl is not None, "R204 И-15 control: a settings file that sets the missing label makes the gapped "
+              "registry load in-process (the pre-И-15 build passed it here)", why_c or "")
+        got, why = fresh(gapped)
+        check(got is None and "label" in (why or "") and cut in (why or ""),
+              "R204 И-15 (d) [fix] a registry that loads only with the builder's settings fails the check",
+              (why or "it loaded")[:200])
+
+        env(**{rt.OVERLAY_ENV: nowhere})
+        ctl, why_c = in_process(marked)
+        check(ctl is not None, "R204 И-15 control: the source routing.py loads the marker tree's registry",
+              why_c or "")
+        got, why = fresh(marked)
+        check(got is None and "r204i15 the tree loader ran" in (why or ""),
+              "R204 И-15 (e) [fix] the check runs the tree's own routing.py, not the source one",
+              (why or "it loaded")[:200])
+        check(fn is not None and not any(os.path.exists(os.path.join(d, "__pycache__")) for d in (clean, gapped, marked)),
+              "R204 И-15 (f) [fix] the check leaves no __pycache__ in the tree it checks")
+    finally:
+        env(**saved)
+        shutil.rmtree(tmp, ignore_errors=True)
+    check("stranger_registry_load(skill_out)" in pkg_src and "_routing.load_registry(published_reg)" not in pkg_src,
+          "R204 И-15 (g) [fix] package.py's build runs that loader for both editions; the in-process load is gone")
+
+
+def suite_r208_neon_not_in_default_cheap():
+    """R208 (2026-12-14): the default cheap panel runs no Gemini voice again.
+
+    The operator: «в других чатах я говорю запусти второе мнение cli cheap и потом запускается и gemini, хотя по
+    дефолту не должно». R206 had put agy4neon into the cheap panel on «сделаем neon дефолтом»; a census of the panels
+    other projects ran 2026-12-08..14 found it in all 9 default cheap runs, unnamed. It is back in the standard panel
+    (R195 И-2), as R203 И-9 ruled for its browser twin («Исключи тогда из дефолта cheap панели»).
+      (a) [fix] no flags, --panel cheap and --only cli («второе мнение» / «CLI cheap» / «CLI») run no Gemini-family
+          channel; nor does a route of the shape another project's session typed («дешёвая CLI-панель, включая
+          mimov26pro», 2026-12-12);
+      (b) [fix] the registry carries it: agy4neon panel standard, not explicit_only; _panel_r208 quotes the words and
+          _panel_r206 is SUPERSEDED (an edition that strips annotations carries neither);
+      (c) [guard] naming still reaches it: --panel standard, --only agy / gemini, «только неон», «дешёвая панель,
+          включая неон» each run exactly one Gemini voice, agy4neon;
+      control: the (a) plans on a copy with agy4neon back in cheap (the R206 registry) DO run it - (a) can fail.
+    """
+    section("R208 the default cheap panel runs no Gemini voice (Neon back in the standard panel)")
+    import copy
+    sys.path.insert(0, HERE)
+    import routing as rt
+    reg = rt.load_registry(overlay=False)
+    if "agy4neon" not in reg.get("channels", {}):
+        check(True, "R208 this edition carries no agy4neon - no Gemini voice runs by default")
+        return
+    gem = {n for n, c in reg["channels"].items() if c.get("vendor") == "google"}
+
+    def on(r, **kw):
+        try:
+            res = rt.resolve(copy.deepcopy(r), tier="max", ready=lambda _n: True, **kw)
+            p = res[0] if isinstance(res, tuple) else res
+            return sorted(n for n, v in p.items() if v.get("enabled"))
+        except Exception as exc:  # noqa: BLE001 - a refusal is a result here
+            return "RAISED %s" % str(exc)[:160]
+
+    def gems(d):
+        return {k: (sorted(gem & set(v)) if isinstance(v, list) else v) for k, v in d.items()}
+
+    cases = {"no flags": {}, "--panel cheap": {"panel": "cheap"}, "--only cli": {"only": ["cli"]},
+             "дешёвая CLI-панель, включая mimov26pro": {"route": "дешёвая CLI-панель, включая mimov26pro"}}
+    got = {k: on(reg, **kw) for k, kw in cases.items()}
+    ok_a = all(isinstance(v, list) and v and not (gem & set(v)) for v in got.values())
+    check(ok_a, "R208 (a) [fix] «второе мнение» / «CLI cheap» / «CLI» (no flags, --panel cheap, --only cli) and a "
+          "«дешёвая CLI-панель, включая ...» route run no Gemini-family channel", repr(gems(got)))
+    c = reg["channels"]["agy4neon"]
+    stripped = "_panel_r208" not in c and "_panel_r206" not in c
+    ok_b = (c.get("panel") == "standard" and not c.get("explicit_only")
+            and (stripped or ("по дефолту не должно" in str(c.get("_panel_r208", ""))
+                              and str(c.get("_panel_r206", "")).startswith("SUPERSEDED"))))
+    check(ok_b, "R208 (b) [fix] the registry: agy4neon panel standard, not explicit_only; _panel_r208 quotes the "
+          "operator, _panel_r206 SUPERSEDED", repr((c.get("panel"), c.get("explicit_only"), stripped)))
+    named = {"--panel standard": {"panel": "standard"}, "--only agy": {"only": ["agy"]},
+             "--only gemini": {"only": ["gemini"]}, "только неон": {"route": "только неон"},
+             "дешёвая панель, включая неон": {"route": "дешёвая панель, включая неон"}}
+    gn = {k: on(reg, **kw) for k, kw in named.items()}
+    ok_c = all(isinstance(v, list) and sorted(gem & set(v)) == ["agy4neon"] for v in gn.values())
+    check(ok_c, "R208 (c) [guard] naming still reaches it: --panel standard, --only agy / gemini, «только неон», "
+          "«дешёвая панель, включая неон» run one Gemini voice, agy4neon", repr(gems(gn)))
+    old = copy.deepcopy(reg)
+    old["channels"]["agy4neon"]["panel"] = "cheap"
+    back = {k: on(old, **kw) for k, kw in cases.items()}
+    ok_ctl = all(isinstance(v, list) and "agy4neon" in v for v in back.values())
+    check(ok_ctl, "R208 control: with agy4neon back in cheap (the R206 registry) the (a) plans DO run it - (a) can "
+          "fail", repr(gems(back)))
+
+
+def suite_r204_i15b_directory_text():
+    """R204 И-15b (2026-12-14). The directory validator flagged doctor.py with RUNTIME_FETCH_EXEC («Contains a
+    download-and-run command», 09.12): the Store-PowerShell hint showed an install command, and a comment named
+    `update_check.py --apply` and a SessionStart hook this edition does not have. The directory build rewrites those
+    sentences (transforms.json for doctor.py, PY_STRIP replace_in_literal for orchestrate.py), its update checker has
+    no download-to-file path, and its README lists every read and fetch. Each fix has a negative control: the
+    source still holds the text (the public kit and the author keep it), so a check that cannot fail fails here."""
+    section("R204 И-15b the directory edition: no install command, no apply / hook text, every fetch disclosed")
+    import importlib
+    import json as _json
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.isfile(os.path.join(here, "edition.py")):
+        return      # a built kit tree: the edition tooling is not shipped (suite_r204_i9_editions checks that)
+    try:
+        sys.path.insert(0, here)
+        ed = importlib.reload(importlib.import_module("edition"))
+    except Exception as exc:                                                       # noqa: BLE001
+        check(False, "R204 И-15b [fix] edition.py imports", repr(exc)[:160])
+        return
+    reg = _json.load(open(os.path.join(here, "channels.json"), encoding="utf-8"))
+    kinds = {c.get("kind") for c in reg["channels"].values() if isinstance(c, dict) and c.get("kind")}
+    # R204 И-15b (2): every install command orchestrate.py printed or documented (npm / an install script) too.
+    bad = ("winget install", "update_check.py --apply", "SessionStart hook", "settings.json is written then",
+           "unzip PowerShell", "install script", "irm https", "| iex", "| bash", "install.sh")
+    _npm = re.compile(r"\bnpm (un)?install\b")      # a command; «npm installs `kimi.CMD`» describes, and stays
+
+    def _left(text):
+        return [b for b in bad if b in text] + (["npm (un)install"] if _npm.search(text) else [])
+
+    doc_src = open(os.path.join(here, "doctor.py"), encoding="utf-8", newline="").read()
+    orc_src = open(os.path.join(here, "orchestrate.py"), encoding="utf-8", newline="").read()
+    err, doc_out, orc_out = "", "", ""
+    try:
+        doc_out, _lg = ed.strip_py("doctor.py", ed.transformed("doctor.py", doc_src), kinds)
+        orc_out, _lg = ed.strip_py("orchestrate.py", orc_src, kinds)
+    except Exception as exc:                                                       # noqa: BLE001
+        err = repr(exc)[:160]
+    check(not err and bool(doc_out) and bool(orc_out) and not _left(doc_out) and not _left(orc_out)
+          and "learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows" in doc_out
+          and "~/pwsh7" in doc_out and "downloads nothing" in orc_out
+          and all(u in orc_out for u in ("https://code.claude.com/docs/en/setup", "https://github.com/QwenLM/qwen-code",
+                                         "https://opencode.ai/docs")),
+          "R204 И-15b (a) [fix] the directory doctor.py and orchestrate.py name no install command and no --apply, "
+          "hook or settings write; the PowerShell hint points at Microsoft's install guide",
+          err or "doctor %s, orchestrate %s" % (_left(doc_out), _left(orc_out)))
+    check(bool(_left(doc_src)) and bool(_left(orc_src)),
+          "R204 И-15b (b) negative control: the source doctor.py and orchestrate.py still hold that text",
+          "doctor %s, orchestrate %s" % (_left(doc_src), _left(orc_src)))
+    pkg = open(os.path.join(here, "package.py"), encoding="utf-8").read()
+    check('a.edition == "directory" and name in ("upgrade.py", "doctor.py")' in pkg,
+          "R204 И-15b (c) [fix] package.py runs doctor.py through the directory transforms")
+    ov = open(os.path.join(here, "editions", "directory", "update_check.py"), encoding="utf-8").read()
+    full = open(os.path.join(here, "update_check.py"), encoding="utf-8").read()
+    check('open(dest, "wb")' not in ov and "dest=None" not in ov and 'open(dest, "wb")' in full,
+          "R204 И-15b (d) [fix] the directory update checker has no download-to-file path; the public one keeps the "
+          "download its --apply needs")
+    rd = open(os.path.join(here, "editions", "directory", "README.md"), encoding="utf-8").read()
+    need = ("## What it reads and fetches", "MODEL_ORCH_UPDATE_CHECK=0", "--no-citecheck", "doctor.py --online",
+            "model-orchestration.update-check.json", "public web address", "premium/premium_panel.py",
+            "install guide")
+    miss = [n for n in need if n not in rd]
+    check(not miss and not ed._TOK.search(rd),
+          "R204 И-15b (e) [fix] the directory README lists the keys it reads, the page fetches, the citation and "
+          "release checks, the premium scripts and the stamp file, with no gate token", "missing %s" % miss)
+    import copy as _copy
+    # the suite's own pattern, not edition._INSTALL_CMD: a check must not borrow the code it judges
+    _cmd = re.compile(r"\b(npm|pnpm|yarn|pipx?|winget|brew|choco|scoop)\s+(install|i|add)\b|install\.(sh|ps1)\b"
+                      r"|\|\s*(ba)?sh\b|\|\s*iex\b|\bcurl\s+-fsSL", re.I)
+
+    def _ann_hits(r):
+        hits = []
+
+        def walk(o, p):
+            if isinstance(o, dict):
+                for k, v in o.items():
+                    if (k.startswith("_") or k == "notes") and _cmd.search(_json.dumps(v)):
+                        hits.append("/".join(p + [k]))
+                    else:
+                        walk(v, p + [k])
+            elif isinstance(o, list):
+                for x in o:
+                    walk(x, p)
+        walk(r, [])
+        return hits
+    r2 = _copy.deepcopy(reg)
+    ed.registry_strip(r2)
+    src_hits, out_hits = _ann_hits(reg), _ann_hits(r2)
+    check(bool(src_hits) and not out_hits,
+          "R204 И-15b (f) [fix] the directory registry drops every annotation that shows an install command; the "
+          "source keeps them (negative control)", "source %d %s, directory %d" % (len(src_hits), src_hits[:3],
+                                                                                 len(out_hits)))
+    # R204 И-15b (3): the Antigravity pre-install page and the update text a copied or Antigravity install prints.
+    # This edition ships no installer, no hook and no doctor fix command, so neither may point at main's.
+    ag_src = (getattr(ed, "OVERLAYS", None) or {}).get(".antigravity-plugin/README.md")
+    ag = ""
+    if ag_src and os.path.isfile(os.path.join(ed.ED_DIR, ag_src)):
+        ag = open(os.path.join(ed.ED_DIR, ag_src), encoding="utf-8").read()
+    ag_bad = [b for b in ("tree/main", "hook", "INSTALL.md", "the one command") if b in ag]
+    check(bool(ag) and "tree/directory/plugins/model-orchestration" in ag and not ag_bad and not ed._TOK.search(ag),
+          "R204 И-15b (g) [fix] the directory edition lays its own Antigravity page over the shared one: install from "
+          "the directory branch, no hook, no main INSTALL.md, no doctor fix command", "overlay %r, left %s"
+          % (ag_src, ag_bad))
+    how = ov[ov.find("def _how_to_update_lines"):ov.find("def format_full_message")]
+    ov_bad = [b for b in ("install.ps1", "install.sh", "blob/main/INSTALL.md", "the installer") if b in ov]
+    check("tree/directory" in how and not ov_bad,
+          "R204 И-15b (h) [fix] the directory update checker tells a copied or Antigravity install to put the newer "
+          "release in place, and names no installer this edition does not ship", "left %s" % ov_bad)
+    # (h)'s negative control is the run on the pre-И-15b overlay (nc_i15b.py): the public update_check.py never
+    # named the installer - the И-9 overlay did - so only the shared page can stand in for it here.
+    kit_ag = open(os.path.join(here, "kit", "antigravity-readme.md"), encoding="utf-8").read()
+    check(all(b in kit_ag for b in ("tree/main", "hooks")),
+          "R204 И-15b (i) negative control: the shared Antigravity page (the public kit's) keeps the main install and "
+          "the hook note")
+    # R204 И-15b (4): _agy_run_fence writes a per-run permission file only for an agy that takes --settings; the
+    # directory preflight said «every review run carries its own» and its doctor printed that GREEN, checking nothing.
+    # Run the BUILT functions (their source cut out of the stripped text) against three machines.
+    import ast as _ast
+    import types as _types
+
+    def _fn(src, name, ns):
+        node = next(n for n in _ast.parse(src).body if isinstance(n, _ast.FunctionDef) and n.name == name)
+        exec(compile(_ast.get_source_segment(src, node), name, "exec"), ns)
+        return ns[name]
+    j_err, j_rows = "", {}
+    try:
+        for label, binary, flag in (("old", "agy", False), ("new", "agy", True), ("none", None, False)):
+            pre = _fn(orc_out, "agy_permission_preflight", {"agy_bin": lambda b=binary: b,
+                                                              "agy_settings_flag_ready": lambda f=flag: f})()
+            rows = []
+            fake_r = _types.SimpleNamespace(ok=lambda n, d, rows=rows: rows.append(("ok", d)),
+                                            warn=lambda n, d, fix=None, rows=rows: rows.append(("warn", d)))
+            fake_mod = _types.SimpleNamespace(agy_permission_preflight=lambda p=pre: p, agy_bin=lambda b=binary: b)
+            _fn(doc_out, "check_agy_permissions", {})(fake_r, fake_mod)
+            j_rows[label] = (pre, rows)
+    except Exception as exc:                                                       # noqa: BLE001
+        j_err = repr(exc)[:160]
+    j_good = (not j_err
+              and bool(j_rows["old"][0]) and "--settings" in j_rows["old"][0]
+              and [k for k, _d in j_rows["old"][1]] == ["warn"]
+              and j_rows["new"][0] is None and [k for k, _d in j_rows["new"][1]] == ["ok"]
+              and "takes --settings" in j_rows["new"][1][0][1]
+              and j_rows["none"][0] is None and [k for k, _d in j_rows["none"][1]] == ["ok"]
+              and "not installed" in j_rows["none"][1][0][1])
+    check(j_good,
+          "R204 И-15b (j) [fix] the directory preflight and doctor warn when agy has no --settings (no per-run "
+          "permission file then) and say what they checked when it has one or agy is absent",
+          j_err or "old %r / new %r / none %r" % (j_rows.get("old"), j_rows.get("new"), j_rows.get("none")))
+    # R204 И-15b (5): the README's list is complete against the requests the built code makes. Each row is a route
+    # the directory build requests and the README phrase that discloses it; a route gone from the code fails too,
+    # so the table cannot go stale in silence.
+    cite_src = open(os.path.join(here, "citecheck.py"), encoding="utf-8").read()
+    rd1 = " ".join(rd.split())
+    routes = ((orc_out, "openrouter.ai/api/v1/credits", "credit total before and after the run"),
+              (doc_out, "openrouter.ai/api/v1/models", "reads OpenRouter's model list"),
+              (doc_out, "/endpoints", "public list of each model's providers"),
+              (ov, "api.github.com", "public tags API"),
+              (cite_src, "federalregister.gov", "Federal Register"))
+    k_code = [m for t, m, _r in routes if m not in t]
+    k_doc = [r for _t, _m, r in routes if r not in rd1]
+    check(not k_code and not k_doc,
+          "R204 И-15b (k) [fix] the directory README discloses every request the built code makes: the OpenRouter "
+          "credit total around a run, both doctor --online reads, the release check and the citation lookups",
+          "route gone from the code %s, README missing %s" % (k_code, k_doc))
+    # R204 И-15b (6): the privacy policy the listing links (PRIVACY.md = strip_md of kit/PRIVACY.md) and the README tell
+    # the code's story: every request of (k), the watcher process each review starts, the temp working folders, and
+    # every home-folder file the shipped code names - derived from the code, so a new one fails here until both
+    # documents name it. The claims that said less than the code («one request the kit makes on its own», «the only
+    # files written are inside the run's own output folder», «Nothing runs in the background») are gone.
+    pv1 = " ".join(ed.strip_md(open(os.path.join(here, "kit", "PRIVACY.md"), encoding="utf-8").read()).split())
+    rt_src = open(os.path.join(here, "routing.py"), encoding="utf-8").read()
+    up_src = open(os.path.join(here, "upgrade.py"), encoding="utf-8").read()
+    homes = sorted(set(re.findall(r"model-orchestration\.(?!bak\.)[a-z][a-z.-]*[a-z]",
+                                  orc_out + doc_out + rt_src + up_src + ov)))
+    marks = ((orc_out, "def _guard_spawn", (rd1,), "watcher process"),
+             (orc_out, "GUARD_MAX_S = 26 * 3600", (rd1,), "26 hours at most"),
+             (orc_out, "MODEL_ORCH_ROUNDS", (rd1, pv1), "MODEL_ORCH_ROUNDS=off"),
+             (orc_out, '"orchestrate-ws"', (rd1, pv1), "under your temp folder"),
+             (orc_out, '"fetch_url"', (rd1, pv1), "Pages a model asks for"),
+             (orc_out, "--no-citecheck", (rd1, pv1), "--no-citecheck"),
+             (up_src, '".backups"', (rd1, pv1), "model-orchestration.backups"))
+    said_less = ("one request the kit makes on its own", "The only files written are inside the run's own output folder",
+                 "Nothing runs in the background", "permission file inside that run's folder")
+    l_bad = (["PRIVACY.md does not name %s" % h for h in homes if h not in pv1]
+             + ["the README does not name %s" % h for h in homes if h not in rd1]
+             + ["PRIVACY.md lacks %r" % r for _t, _m, r in routes if r not in pv1]
+             + ["the code lost %r" % m for t, m, _d, _p in marks if m not in t]
+             + ["a document lacks %r" % p for _t, _m, docs, p in marks if any(p not in d for d in docs)]
+             + ["still says %r" % s for s in said_less if s in pv1 or s in rd1])
+    check(len(homes) >= 6 and not l_bad,
+          "R204 И-15b (l) [fix] the privacy policy and the README match the code: every request of (k), the watcher "
+          "process, the temp working folders and every home-folder file the shipped code names; the claims that said "
+          "less are gone",
+          "%d home-folder names %s; %s" % (len(homes), homes, l_bad[:6]))
+
+
 def suite_r203_i9_geminiseat_explicit_only():
     """R203 И-9 (2026-12-02). Igor after R203 И-8 Hydrogen 3/3 OK / Neon 0/1 OK + Google thread/472086168 «known issue»:
     «с neon не переключать. Исключи тогда из дефолта cheap панели». geminiseat is now explicit_only in channels.json;
@@ -27141,12 +27549,15 @@ def suite_r195_i2_neon_standard():
     alone, _p = on(route="только неон")
     plus, _p = on(route="дешёвая панель, включая неон")
     neon = {"agy4neon", "geminiseat"}   # R200: one Neon voice, two transports
-    ok_c = (isinstance(cheap, list) and "agy4neon" in cheap and "geminiseat" not in cheap
-            and all(isinstance(v, list) and "agy4neon" in v and "geminiseat" not in v for v in grp.values())
+    ok_c = (isinstance(cheap, list) and "agy4neon" not in cheap and "geminiseat" not in cheap   # R208
+            and all(isinstance(grp[g], list) and "agy4neon" in grp[g] and "geminiseat" not in grp[g]
+                    for g in ("agy", "gemini"))
+            and isinstance(grp["cli"], list) and not (neon & set(grp["cli"]))
             and isinstance(alone, list) and len(alone) == 1 and alone[0] in neon
             and isinstance(plus, list) and set(plus) - neon == set(cheap) - neon and len(neon & set(plus)) == 1)
-    check(ok_c, "R195 И-2 (c) [guard->R206] the cheap panel and --only agy / gemini / cli RUN agy's Neon (Igor R206: "
-          "«сделаем neon дефолтом»); geminiseat stays out unnamed; «только неон» runs ONE Neon transport",
+    check(ok_c, "R195 И-2 (c) [guard->R208] the default cheap panel and --only cli run NO Neon (Igor R208: «по "
+          "дефолту не должно»); --only agy / gemini still RUN agy's Neon; geminiseat stays out unnamed; «только неон» "
+          "runs ONE Neon transport",
           repr(({g: ("agy4neon" in v) if isinstance(v, list) else v for g, v in grp.items()}, alone,
                 sorted(set(plus) ^ set(cheap)) if isinstance(plus, list) and isinstance(cheap, list)
                 else (plus, cheap))))
@@ -27269,7 +27680,7 @@ def suite_r190_i9_voice_words():
         ok = bool(p) and [x for x in QW + GP + GR if p[x]["enabled"]] == [c] and p[c]["model"] == m
         check(ok, "[guard] (e) %r pins %s on %s alone (%s world)" % (ph, m, c, w), err or "")
     idx = dict(rt.alias_index(kit))
-    for al in ("or mimo flash", "грок через openrouter", "mimo flash cli", "oc spark 1.2 go", "3.8 flash api"):
+    for al in ("or mimo flash", "грок через openrouter", "mimo flash cli", "oc ember 1.1 go", "3.8 flash api"):
         ent = idx.get(al)
         p, err = run("only " + al, "all")
         ok = bool(ent) and ent[0] == "model" and bool(p) and [c for c, s in p.items() if s["enabled"]] == [ent[1]]
@@ -28270,8 +28681,9 @@ def suite_r193_read_while_running():
     можно читать ответы уже тех моделей, которые ответили, и что бы помнил, что надо прочитать и другие когда закончат. А
     если прошло к примеру 2 часа и какая-то модель не давала ответ, значит ее пропускает или читает что есть.» The same
     audit: Kimi died in 22 s with no file, and its reader said «still working» for two hours.
-      (a) [fix] a live round (every call stubbed, the default panel): while the slow agy voice still runs, progress.json /
-          PROGRESS.md already show the fast voices ANSWERED, the first one FAILED with its error, the slow one RUNNING;
+      (a) [fix] a live round (every call stubbed, the default panel + Neon by name since R208, the slow agy voice):
+          while it still runs, progress.json / PROGRESS.md already show the fast voices ANSWERED, the first one FAILED
+          with its error, the slow one RUNNING;
           (a2) at the end the file says ended, no row runs;
       (b) [fix] HANDOFF.md does not count READING.md (the reader's notes, written during the round) as an answer;
       (c) [fix] `--progress RUN_DIR` offers the unread answers (TO READ, R205 И-2); rc 2 and a plain message without progress.json;
@@ -28337,7 +28749,10 @@ def suite_r193_read_while_running():
         "o.call_agy = slow\n"
         "b = os.path.join(t, 'b.md')\n"
         "open(b, 'w', encoding='utf-8').write('hi\\nREVIEW-COMPLETE\\n')\n"
-        "sys.argv = ['o', '--brief', b, '--out', out, '--no-citecheck', '--no-fallback', '--no-panel-retry']\n"
+        # R208 (2026-12-14): agy4neon left the default cheap panel, so the slow agy voice joins by name, with the words
+        # Igor uses to add it to a cheap round; without them no agy voice ran and (a) saw nothing (both trees).
+        "sys.argv = ['o', '--brief', b, '--out', out, '--no-citecheck', '--no-fallback', '--no-panel-retry',\n"
+        "            '--route', 'дешёвая панель, включая неон']\n"
         "rc = o.main()\n"
         "fin = {}\n"
         "try:\n"
@@ -28979,10 +29394,10 @@ def suite_r169_i2_kit_release():
     groups = reg.get("groups") or {}
     members = set((groups.get("openrouter") or {}).get("channels") or [])
     outside = sorted(n for n, v in ch.items() if v.get("kind") == "openrouter" and n not in members)
-    skipped = on(only=["orspark12cont", "agy4neon"], skip=["openrouter"])
+    skipped = on(only=["orember11", "agy4neon"], skip=["openrouter"])
     check(not outside and skipped == ["agy4neon"],
           "R169 И-2 (b) every openrouter-kind channel is in the openrouter group; --skip openrouter drops "
-          "orspark12cont (agy4neon named beside it stays)", "outside=%s skipped=%s" % (outside, skipped))
+          "orember11 (agy4neon named beside it stays)", "outside=%s skipped=%s" % (outside, skipped))
     a = ch.get("wkgemini4argon") or {}
     check(a.get("read_order") == 1 and ch.get("agy4argon") is None,
           "R169 И-2 (c) [R206] the Argon voice keeps read 1 on its surviving relay (agy4argon deleted)",

@@ -27,12 +27,12 @@ For ordinary work that is *not* a commissioned second opinion — lookups, fact-
 
 | Order | Group | Cost | Use it for |
 |---|---|---|---|
-| 1 | **Spark** (the `spark` group) | **cheap** | default. Web-grounded fact checks, primary-source verification, "does X exist", blind-spot probing, anything routine |
-| 2 | **Antigravity** (the `agy` group) | **mid** | when Spark is inconclusive; large-context reading; also the fastest |
+| 1 | **Ember** (the `ember` group) | **cheap** | default. Web-grounded fact checks, primary-source verification, "does X exist", blind-spot probing, anything routine |
+| 2 | **Antigravity** (the `agy` group) | **mid** | when Ember is inconclusive; large-context reading; also the fastest |
 | 3 | **Codex** (`codex` channel) | **expensive** | **strategic questions only** — architecture and strategy calls, line-level audit of a finished artifact |
 
 **Test before spending Codex:** would a competent researcher with a search engine settle this?
-If yes → Spark. If it needs someone to weigh trade-offs, find the flaw in a plan, or decide
+If yes → Ember. If it needs someone to weigh trade-offs, find the flaw in a plan, or decide
 what matters → Codex.
 
 Rule B never overrides Rule A. Spending Codex on a lookup is the same class of mistake as

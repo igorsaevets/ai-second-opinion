@@ -466,18 +466,17 @@ assistant makes for you.
 it skipped and why. A missing key or a missing CLI is a normal, non-fatal condition, not an error.
 
 **No key at all gets you `--ask`.** The opencode CLI runs two **free** voices (and a free fallback) with no API key
-and no account — `npm install -g @opencode/cli` and you are done. (The free Spark 1.3 voice it
-used to give is gone since 2026-10-17.) For a full review panel,
+and no account — `npm install -g @opencode/cli` and you are done. For a full review panel,
 `OPENROUTER_API_KEY` alone reaches most of the model families here, which is enough for the
 disagreement this tool exists to produce. Everything else is optional.
 
 | what it needs | what that unlocks | cost |
 |---|---|---|
-| the opencode CLI v2 (`npm install -g @opencode/cli`) | one **free** voice, in the cheap panel and in `--ask` (not on a day the free allowance was refused): `ocmimo26flashfree` (MiMo v2.6 Flash). `ocglm53flashfree` (GLM 5.3 Flash) and `ocdeepseekv41flashfree` (DeepSeek V4.1 Flash) start only when named; the Nemotron copy retired in 1.116.1, and `ocstep5previewnv` (Step 5 Preview on your NVIDIA key) runs only when named since 1.118.0. The free Spark 1.3 (`ocspark13free`) is gone since 2026-10-17. With an OpenCode Go plan, since 1.120.0, opencode also runs both Muse Spark Contributor voices (`ocspark12go`, `ocspark13go`) on the plan, once a workspace owner or admin turns on «Allow paid endpoints that train on request data» in the OpenCode Console, Settings › Privacy (README, «Spark on an OpenCode Go plan») | **free**; the Go plan is an opencode subscription |
+| the opencode CLI v2 (`npm install -g @opencode/cli`) | one **free** voice, in the cheap panel and in `--ask` (not on a day the free allowance was refused): `ocmimo26flashfree` (MiMo v2.6 Flash). `ocglm53flashfree` (GLM 5.3 Flash) and `ocdeepseekv41flashfree` (DeepSeek V4.1 Flash) start only when named; the Nemotron copy retired in 1.116.1, and `ocstep5previewnv` (Step 5 Preview on your NVIDIA key) runs only when named since 1.118.0. With an OpenCode Go plan: Muse Ember 1.1 (`ocember11go`), MiMo v2.6 Flash, DeepSeek V4.1 Flash, GLM 5.3 Flash and Hy4 on the plan; without it the Ember voice falls to a Meta key or OpenRouter (opencode's free copy `ocember11free` is off and runs only when named) | **free**; the Go plan is an opencode subscription |
 | `NVIDIA_NIM_API_KEY` (free, [below](#nvidia--nvidia_nim_api_key)) | two **free** voices on NVIDIA's own endpoint: DeepSeek V4.1 Flash (`nvdeepseekv41flash`, since 1.118.0; GLM 5.3 Flash, `nvglm53flash`, is its fallback) and Nemotron 3 Ultra (`nvnemotron3ultra`); Step 5 Preview, the voice of 1.114.0–1.117.2, by name only | **free** |
 | ~~the Kimi Code CLI~~ — **not needed since 1.112.0** ([why](#kimi-code-cli-retired-free-kimi-k3-through-nvidia)) | `nvkimik3` shipped switched off and is removed since 1.126.0: NVIDIA retired its free Kimi K3 on 2026-10-15. Kimi K3 answers in the standard panel through `OPENROUTER_API_KEY` (`kimik3`) | — |
-| `OPENROUTER_API_KEY` | **the largest group** — Kimi, Qwen, Gemini, MiMo, Grok, GLM, DeepSeek, the Muse Spark voices where opencode has no Go plan and a **free** NVIDIA Nemotron, all on one account | metered per token, **plus per web search**; the Nemotron model itself is free |
-| `MODEL_API_KEY` | the Muse Spark voices reached directly from Meta | metered API |
+| `OPENROUTER_API_KEY` | **the largest group** — Kimi, Qwen, Gemini, MiMo, Grok, GLM, DeepSeek, the Muse Ember voice where you have neither opencode nor a Meta key, and a **free** NVIDIA Nemotron, all on one account | metered per token, **plus per web search**; the Nemotron model itself is free |
+| `MODEL_API_KEY` | Muse Ember 1.1 reached directly from Meta (its third route, after opencode) | metered API |
 | the Codex CLI, signed in | `codex` | your existing subscription |
 | the Claude Code CLI, signed in | `cclopus47` — Claude Opus 4.7, by name only, on a claude.ai subscription (since 1.126.0); `cclopus46` — Claude Opus, **off by default**; since 1.129.0 web and read tools only unless you opt in for one run, see its section below | your existing subscription |
 | the Antigravity CLI, signed in | the `agy` Gemini channels | free on a personal Google account, with weekly limits; Google AI plans raise them |
@@ -547,7 +546,7 @@ find out whether it worked, without either of you seeing the value.
 
 ---
 
-### Spark — `MODEL_API_KEY`
+### Ember — `MODEL_API_KEY`
 
 **Windows (PowerShell)** — persists across reboots:
 ```powershell
@@ -563,10 +562,7 @@ export MODEL_API_KEY="<your key>"
 
 To point at a different endpoint, also set `MODEL_API_BASE`.
 
-**No Meta key?** `--ask` works without one. Its first channel is Muse Spark 1.2 Contributor: `spark12cont` with
-this key, otherwise `orspark12cont` on the OpenRouter key (the same Contributor model and price;
-on an OpenCode Go plan, since 1.120.0, `ocspark12go` comes first). The free `ocspark13free` that
-used to come first is switched off: its free model left opencode on 2026-10-17. The opencode CLI's free voices answer `--ask` as
+**No Meta key?** `--ask` works without one. Its Ember cascade is: `ocember11go` on an OpenCode Go plan, `ember11` with this key, `orember11` on the OpenRouter key (paid, $0.07 / $0.35 per 1M tokens); opencode's free copy `ocember11free` is off and runs only when named. The opencode CLI's free voices answer `--ask` as
 well, key or no key (MiMo Flash not on a day its free allowance was refused). Without the opencode CLI, an OpenRouter key makes `--ask` ask Nemotron 3 Ultra
 through `ornemotron3ultra`, a free model on OpenRouter (with opencode it answers there instead): the
 model costs nothing, but each web search it makes bills that key.
@@ -635,7 +631,7 @@ export NVIDIA_NIM_API_KEY="<your key>"
 ### OpenRouter — `OPENROUTER_API_KEY`
 
 One key serves **every channel that routes through OpenRouter** — the largest part of the panel,
-including `orspark12cont` and `orspark13cont`, the Spark voices for anyone without the OpenCode Go plan (Spark 1.2 runs on a `MODEL_API_KEY` instead when there is one). Do not count
+including `orember11`, the Muse Ember voice for anyone without opencode and a Meta key. Do not count
 those channels from this file; `python routing.py` prints the live list and spends nothing.
 
 **No account yet?** Register at **openrouter.ai** (an email address or a Google/GitHub sign-in
@@ -659,11 +655,9 @@ export OPENROUTER_API_KEY="<your key>"
 > the provider on the same account. The resolved plan prints the cost class of every channel
 > before anything is spent, and `--dry-run` shows you that plan for free.
 
-> `orspark12cont` and `orspark13cont` run Meta's *Contributor* tier through OpenRouter — discounted because the
-> vendor may train on what you send (see [PRIVACY.md](PRIVACY.md)) — with an automatic fallback
-> to the Standard, non-training tier if the Contributor endpoint fails for your account: Muse
-> Spark 1.2 / 1.3 at $1.25 / $4.25 per 1M tokens, 12.5× the Contributor input price (the channel's spend
-> guard stops a review at $1.00). When `MODEL_API_KEY` is absent and opencode has no Go plan, `--ask` starts with `orspark12cont`:
+> `orember11` runs Meta's Muse Ember 1.1 through OpenRouter — the *Standard* tier ($0.07 / $0.35 per 1M tokens;
+> what you send is not used for training). The channel's spend guard stops a review at $1.00.
+> When `MODEL_API_KEY` is absent and opencode has no Go plan, `--ask` reaches Ember through `orember11`:
 > the choice comes from `ask_default` in `channels.json` and is printed when it fires.
 
 ### Relays: wokey.ai and asale.ai — `WOKEY_API_KEY`, `ASALE_API_KEY`
@@ -717,23 +711,22 @@ installs the opencode CLI from [opencode.ai](https://opencode.ai/); the cheap pa
 voices run through it: MiMo v2.6 Flash (`ocmimo26flashfree`) and Nemotron 3 Ultra
 (`ocnemotron3ultrafree`). GLM 5.3 Flash (`ocglm53flashfree`) is MiMo Flash's fallback and
 DeepSeek V4.1 Flash (`ocdeepseekv41flashfree`) starts only when named; all four ran live on
-2026-10-18. They are free relays: one can disappear — opencode stopped serving its free Muse
-Spark 1.3 on 2026-10-17 (`provider.no-route`) — and MiMo, GLM and DeepSeek draw on one daily
+2026-10-18. They are free relays: one can disappear (opencode stopped serving its free Muse
+Spark 1.3 on 2026-10-17; Meta retired the Spark Contributor models on 2026-12-16) — and MiMo, GLM and DeepSeek draw on one daily
 allowance of requests per network address, refused with `provider.quota` once it is used up,
 until 00:00 UTC (the README's cheap panel section says what the harness then does). The run says
 so for that voice and what to do; `opencode models` is the live list.
 
 **`--ask` goes to the free voices too**, except one whose free allowance was refused earlier this
-UTC day; with every key and CLI it asks 5 channels (Muse Spark, MiMo v2.6 Flash, Nemotron 3 Ultra,
-DeepSeek V4.1 Flash, GLM 5.3 Flash), 4 on such a day (the same on 1.121.0 and 1.122.0: no paid copy
+UTC day; with every key and CLI it asks 5 channels (Muse Ember, MiMo v2.6 Flash, Nemotron 3 Ultra,
+DeepSeek V4.1 Flash, GLM 5.3 Flash), 4 on such a day (no paid copy
 and no Grok 4.20 joins `--ask`). Since 1.115.1 its line «--ask goes to N channel(s): …» is read
 off the final plan: it names who starts, and after «not started:» who does not and why («quota
 group «opencode-free» refused earlier today», «one voice with <channel>»). Nemotron 3 Ultra runs,
 but its answer is not printed: channels.json marks every Nemotron channel `never_read`, and
 `--ask` prints one line «ANSWER [<channel>] … NOT PRINTED … its file: <path>» in its place. Its
-first channel is Muse Spark: `ocspark12go` on an OpenCode Go plan (since 1.120.0), otherwise one that needs a key: `spark12cont` (`MODEL_API_KEY`) or
-`orspark12cont` (`OPENROUTER_API_KEY`), both paid. On a machine with neither, that line fails with
-«MODEL_API_KEY not set»; that is not fatal, and the free voices still answer.
+first channel is Muse Ember: `ocember11go` on an OpenCode Go plan, `ember11` with a Meta key (`MODEL_API_KEY`), or
+`orember11` on `OPENROUTER_API_KEY` (paid). On a machine with none of those, that line fails; that is not fatal, and the free voices still answer.
 
 If the CLI is absent, the others work the same as before. The two free voices stay in the plan as
 `[RUN ]` and each fails at dispatch with «binary not found», spending nothing (MiMo Flash's fallback
@@ -785,13 +778,8 @@ this in `~/.claude/model-orchestration.local.json`:
 { "channels": { "mcwonder10cont": { "explicit_only": false } } }
 ```
 
-The registry also holds Muse Code channels for Muse Spark 1.3 (`mcspark13`, its fallback
-`mcspark12`) and Wonder Standard (`mcwonder10`). They ship switched off (the kit's Spark voices
-run through opencode's Go plan or an API) and start when you name one or switch it on in your settings file; `musecode` /
-«muse code» is a group word, and like every group it runs only the members that are on. Since
-1.113.8 every Muse Code call passes `--contributor-mode` from the channel's model id: with contributor mode on in
-Muse Code's own settings, a request for the Standard `muse-spark-1.3` was answered by the
-Contributor model (measured 2026-10-22).
+The registry also holds Wonder Standard (`mcwonder10`), which ships switched off and starts when you name it or switch it on in your settings file; `musecode` /
+«muse code» is a group word, and like every group it runs only the members that are on. (The Muse Code channels for Muse Spark 1.3 and 1.2, `mcspark13` and `mcspark12`, were removed on 2026-12-16 when Meta retired the Spark Contributor models.)
 
 ### Codex CLI
 
@@ -893,7 +881,7 @@ The standard panel's Qwen 3.8 Max runs through the Qwen Code CLI (`qwen38maxcli`
 
 ### Antigravity CLI (Gemini)
 
-**Gemini 4 (since 1.126.0; 1.129.0).** Since 1.129.0 **Neon** (`agy4neon`, xhigh) is the Gemini voice of both panels; **Hydrogen** (`agy4hydrogen`, xhigh) and **Carbon** (`agy4carbon`, high) run only by name. On 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and their agy channels are gone. Neon needs Google AI Pro or Ultra: Google listed it for neither free accounts nor Google AI Plus (read 2026-11-22); Carbon has been offered on Google AI Pro since 2026-11-23 (low, medium, high). Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon and Hydrogen share agy's «Gemini Models» limit (a 5-hour window and a week).
+**Gemini 4 (since 1.126.0; 1.129.0).** **Neon** (`agy4neon`, xhigh) is the standard panel's Gemini voice (in 1.129.0–1.130.1 the cheap panel's too; a default cheap run now has no Gemini voice, "add neon" adds it); **Hydrogen** (`agy4hydrogen`, xhigh) and **Carbon** (`agy4carbon`, high) run only by name. On 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and their agy channels are gone. Neon needs Google AI Pro or Ultra: Google listed it for neither free accounts nor Google AI Plus (read 2026-11-22); Carbon has been offered on Google AI Pro since 2026-11-23 (low, medium, high). Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon and Hydrogen share agy's «Gemini Models» limit (a 5-hour window and a week).
 
 ```
 agy --version

@@ -97,12 +97,12 @@ preference.
 it even trying:
 
 ```
---skip spark          # no API key
+--skip ember          # no Meta key and no opencode
 --skip codex          # no Codex CLI
 --skip gemini         # no Antigravity CLI
 ```
 
-Or state it positively: `--only spark`, `--only codex agy`.
+Or state it positively: `--only ember`, `--only codex agy`.
 
 If a CLI *is* installed but is not being found, point at it explicitly with the `CODEX_BIN` or
 `AGY_BIN` environment variable.

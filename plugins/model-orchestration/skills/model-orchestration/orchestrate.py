@@ -1972,8 +1972,7 @@ KNOWN_FAILURES = [
      "The other channels' answers stand. A free voice's fallback on the same allowance "
      "(ocmimo26flashfree -> ocglm53flashfree) is not started after this error - it would be refused "
      "too; a fallback outside it (mimov26pro -> mimov26flash, Xiaomi's metered API) still runs once "
-     "after the round - its record says so; ocspark13go has none since 1.113.3 (the free Spark it "
-     "fell back to is gone from opencode). This machine remembers a free refusal: later rounds that "
+     "after the round - its record says so. This machine remembers a free refusal: later rounds that "
      "UTC day leave the group out ([skip] with the hours left; name a channel to run it anyway). "
      "Otherwise re-run this channel after 00:00 UTC, or leave it out with --skip <channel>; on a "
      "paid model or plan, check the balance or the plan's usage page first. Do not re-run it in a "
@@ -7228,7 +7227,7 @@ def _opencode_version(binary):
     return _OC_VERSION[binary]
 
 
-# R153 И-5 (H4): kit README/INSTALL said `npm install -g opencode-ai`; on 2026-10-16 that package is opencode
+# R153 И-5 (H4): kit README/INSTALL named the npm package `opencode-ai`; on 2026-10-16 that package is opencode
 # 1.19.2 - the v1 line. v2 is `@opencode/cli`. Measured on v1 in a sandbox (runs/r153-t107-kimi-mimo/i4/
 # oc_v1_probe.py): the harness's `-m <provider/model>#<variant>` call exits 1 in 1.5 s («UnknownError»), the
 # same model without `#` answers, and `run --standalone` does not exist.
@@ -7545,8 +7544,9 @@ def _opencode_store_finished(raw):
 
 
 def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
-                  timeout=2400, name="ocspark13free", relay=None, bypass=True):
-    """opencode CLI (opencode.ai) — Spark 1.3 Contributor: FREE (`opencode/...-free`, no API key) or
+                  timeout=2400, name="ocember11free", relay=None, bypass=True):
+    """opencode CLI (opencode.ai) — every `kind: opencode` channel; with no model named, Muse Ember 1.1 (R209:
+    Spark 1.3 Contributor until Meta retired it on 2026-12-16): FREE (`opencode/...-free`, no API key) or
     on Igor's OpenCode Go plan (`opencode-go/...`, opencode's own login, counted against the plan's
     limits; R146 И-3 - its plan-limit death arrives as `provider.quota`, like the free quota's).
 
@@ -7580,7 +7580,9 @@ def call_opencode(brief, marker, outfile, model=None, effort=None, system=None,
     # for a CLI with no switch of its own, and R204 И-3 made --auto a per-channel opt-in without moving the directive.
     text_in = _with_bypass_safety(((system.strip() + "\n\n---\n\n") if system else "") + brief, bypass)
 
-    base_model = model or "opencode/muse-spark-1.3-contributor-free"
+    # R209: opencode answers HTTP 410 ModelDeprecated for the Spark Contributor ids since 2026-12-16 («Use
+    # muse-ember-1.1 instead.»), so the no-model default is the free Ember that answered that day.
+    base_model = model or "opencode/muse-ember-1.1-free"
     if effort:
         base_model += "#" + effort
     ver, v1_note = _opencode_version(binary), None
@@ -14223,7 +14225,7 @@ _LEGACY_KINDS = {"http": "http", "spark": "http", "spark11": "http", "spark12": 
                  "goog36flash": "gemini", "goog38flash": "gemini",
                  "grok420": "xai", "grokbuild": "grokcli",
                  "hermes": "hermes", "ocspark13free": "opencode",
-                 "ocspark13go": "opencode",
+                 "ocspark13go": "opencode", "ocember11free": "opencode",
                  "cclopus46": "claudecli"}
 
 
@@ -15785,8 +15787,16 @@ def _free_extras(primary):
         reg = routing.load_registry()
     except Exception:                                    # noqa: BLE001 - see the docstring
         return []
+    # R209: never the chosen channel's own cascade twins - the same model, so one voice at best, and a FREE twin
+    # listed earlier in the cascade displaced the channel the human named: `--ask-channel ember11` ran
+    # ocember11free instead (2026-12-16, runs/r209-meta-models/asks/ask-ember11.out). Where the registry makes the
+    # twin the chosen channel's `fallback`, it still runs as that.
+    twins = set()
+    for grp in reg.get("_cascade_groups") or []:
+        if isinstance(grp, list) and primary in grp:
+            twins.update(c for c in grp if isinstance(c, str))
     return [c for c, ch in reg["channels"].items()
-            if c != primary and ch.get("enabled", True) and ch.get("cost") == "free"]
+            if c != primary and c not in twins and ch.get("enabled", True) and ch.get("cost") == "free"]
 
 
 def _ask_plan_line(plan, reg, names, skips, same_voice):
@@ -16175,11 +16185,11 @@ def _pick_ask_channel(reg, key_ready):
     (registry, key predicate) so selftest can pin every branch without touching the environment.
 
     Igor's 2026-08-08 instruction «--ask по умолчанию идёт на spark12cont - оставляем на нем» is
-    kept by ORDER, not by code. SUPERSEDED order (R154 И-6): `ask_default` is [ocspark13go,
-    ocspark13free, spark13cont, orspark13cont] - the Go plan's Spark first where it is set up (local
-    only), the free Spark switched off since 2026-10-17, then Meta's key, then OpenRouter. R69's point
-    stands: a kit user whose only key is OPENROUTER_API_KEY gets their Spark voice (orspark13cont)
-    instead of a preflight failure on a channel they cannot run.
+    kept by ORDER, not by code. SUPERSEDED order (R209, 2026-12-16 - Meta retired Spark Contributor
+    that day): `ask_default` is [ocember11go, ocember11free, ember11, orember11] - Muse Ember 1.1 on
+    the Go plan first where it is set up, then opencode's free copy, then Meta's key, then OpenRouter.
+    R69's point stands: a kit user whose only key is OPENROUTER_API_KEY gets the Ember voice
+    (orember11) instead of a preflight failure on a channel they cannot run.
     """
     order = [c for c in (reg.get("ask_default") or []) if isinstance(c, str)]
     chans = reg.get("channels") or {}
@@ -16189,7 +16199,7 @@ def _pick_ask_channel(reg, key_ready):
             return cname
     if live:
         return live[0]
-    return order[0] if order else "spark13cont"
+    return order[0] if order else "ember11"         # R209: Ember 1.1 on Meta's key (Spark Contributor retired)
 
 
 def _ask_default_channel():
@@ -16200,7 +16210,9 @@ def _ask_default_channel():
         import routing
         reg = routing.load_registry()
     except Exception:                                    # noqa: BLE001 - see _free_extras
-        return "spark13cont"
+        # R209: was spark13cont (retired 2026-12-16). Without a registry a channel has no model, and the http
+        # dispatcher's no-model default is muse-spark-1.1 - which is what spark11 names, so the label stays true.
+        return "spark11"
     return _pick_ask_channel(reg, _channel_key_ready)
 
 
@@ -16600,9 +16612,9 @@ def _write_vetted_snapshot(pairs, writes):
 
 
 def _release_notice():
-    """R86: the kit's weekly release check, at the END of a real round and nowhere earlier.
+    """R86: the kit's release check (daily since R136), at the END of a real round and nowhere earlier.
     --dry-run returned long before this is reached, so a preflight never touches the network.
-    The stamp (168 h), the ETag, the 3 s timeout and every kill switch live in update_check.py;
+    The stamp (24 h), the ETag, the 3 s timeout and every kill switch live in update_check.py;
     this only prints what it returns - a notice that names the version and the ONE command
     that applies it. R139 И-3/И-4: pending_notice also RE-POINTS a session-start hook whose
     Python is gone (settings.json is written then, and the note says so); it never deletes
@@ -17150,9 +17162,11 @@ def main():
                          "API key is present on this machine - and the choice is printed when it "
                          "fires. Every channel the registry prices `free` runs alongside it - "
                          "that set is read from channels.json, so a free channel added later "
-                         "joins on its own. 🔴 The default candidates and the free tiers are "
-                         "contributor tiers: their vendors may train on what you send. Pass "
-                         "--only spark11 for anything you would not publish")
+                         "joins on its own, except the chosen channel's own cascade twins (the "
+                         "same model). 🔴 The free tiers run on their vendors' free terms, which "
+                         "may allow training on what you send; the default, Muse Ember 1.1, is "
+                         "Meta's Standard tier. Pass --only ember11 for anything you would not "
+                         "publish")
     ap.add_argument("--system", help="path to the system prompt for the HTTPS channel")
     # 🔴 TWO DELIVERY MODES FOR ONE DOCUMENT, split by what a channel can physically reach.
     # Igor, R46: «CLI агентам (Codex CLI, Agy CLI, Grok Build) не отправлять файлы, а отправлять
@@ -17949,7 +17963,7 @@ def main():
         alias = {"spark": "spark11", "http": "spark11", "gemini": "agy31pro",
                  "kimi": "kimik3", "qwen": "qwen38max"}
         want = {alias.get(c, c) for c in
-                (a.only or ["spark11", "spark13cont", "codex", "agy31pro", "agy36flash",
+                (a.only or ["spark11", "codex", "agy31pro", "agy36flash",
                             "kimik3", "qwen38max"])}
     if not want:
         log("every channel is disabled - nothing to run")

@@ -16,28 +16,6 @@
   },
   "groups": {
     "_doc": "A word a human types that means SEVERAL channels. Without these, splitting agy into two channels would have broken `--only agy` and «не используй gemini» with 'unknown channel' - the exact defect that made `--only http` unusable for weeks in 2026-07. A group is expanded by routing before anything else runs, so every flag and every free-text route accepts it. Group names and their aliases share one namespace with channel and model aliases, and a collision is refused at load time.",
-    "spark": {
-      "label": "all Spark voices, on all transports",
-      "channels": [
-        "spark11",
-        "spark13cont",
-        "orspark13cont",
-        "ocspark13free",
-        "ocspark13go",
-        "ocspark12go",
-        "spark12cont",
-        "orspark12cont",
-        "mcspark13",
-        "mcspark12"
-      ],
-      "_membership_updated_2026_08_30": "orspark12cont added in R69 (RENAMED to orspark13cont R80, Spark 1.3 upgrade) - the same Contributor checkpoint through OpenRouter, for kit users who hold no MODEL_API_KEY. From this moment `spark` names the MODEL FAMILY across transports, exactly as `gemini` (2026-08-07) and `grok` (2026-08-08) already do, and «не используй spark» must drop all three. `label` renamed from «both» to «all» in the same edit - the agy group's 2026-08-13 lesson verbatim: a group's label has to describe its actual contents.",
-      "aliases": [
-        "spark",
-        "спарк",
-        "http"
-      ],
-      "_lost_the_muse_aliases_r149": "R149 (2026-10-13): «muse» / «муза» moved to the `muse` group below. Muse is Meta's BRAND for two model lines now - Muse Spark and Muse Wonder (dev.meta.ai/docs/models, read 2026-10-13) - so the brand word naming only Spark would have kept working and silently meant less (the `agy` / `gemini` lesson of 2026-08-07). `spark` / `спарк` stay here and still mean Spark alone; `http` stays too: it is this group's old channel name, not the transport (Wonder's direct channel is also kind http and is NOT started by it)."
-    },
     "wonder": {
       "label": "every Muse Wonder, all transports",
       "channels": [
@@ -63,19 +41,14 @@
       "label": "every Meta Muse voice: Spark and Wonder, all transports",
       "channels": [
         "spark11",
-        "spark13cont",
-        "orspark13cont",
-        "ocspark13free",
-        "ocspark13go",
         "wonder10",
         "orwonder",
         "mcwonder10cont",
-        "ocspark12go",
-        "spark12cont",
-        "orspark12cont",
-        "mcspark13",
-        "mcspark12",
-        "mcwonder10"
+        "mcwonder10",
+        "ocember11go",
+        "ocember11free",
+        "ember11",
+        "orember11"
       ],
       "_added_r149": "R149: the brand word. «только муза» = one Spark (its cascade) + one Wonder (its cascade); «не используй muse» drops both lines. Same shape as `gemini` (the family) over `agy` (a transport).",
       "_superseded_r155": "SUPERSEDED R155 И-3 (2026-10-17) for the Wonder half: every Wonder channel is explicit_only now (the operator: «Wonder ... только если явно назовут модель»), so «только муза» / «muse» = ONE Spark; Wonder starts only by its own word («вондер», the `wonder` group) or a channel name. «не используй muse» still drops both lines.",
@@ -84,6 +57,23 @@
         "муза",
         "meta",
         "мета"
+      ]
+    },
+    "ember": {
+      "label": "every Muse Ember 1.1 voice, on all transports",
+      "channels": [
+        "ocember11go",
+        "ocember11free",
+        "ember11",
+        "orember11"
+      ],
+      "_r209": "R209 (2026-12-16): the cheap Meta voice since Spark Contributor was retired. One voice: the _cascade_groups entry starts the first ready transport.",
+      "aliases": [
+        "ember",
+        "эмбер",
+        "ember 1.1",
+        "эмбер 1.1",
+        "muse ember"
       ]
     },
     "agy": {
@@ -141,12 +131,11 @@
         "ornemotron3ultra",
         "ordeepseekv4pro",
         "orglm53",
-        "orspark13cont",
-        "orspark12cont",
         "orwonder",
         "orglm53flash",
         "orglm53flashxlegal",
-        "ordeepseekv41flash"
+        "ordeepseekv41flash",
+        "orember11"
       ],
       "_membership_updated_r149": "R149 (2026-10-13): orwonder added - it spends the same OPENROUTER_API_KEY, so «--skip openrouter» must drop it too.",
       "_membership_updated_2026_08_30": "R69: orspark12cont added (RENAMED to orspark13cont R80, Spark 1.3 upgrade) - TWELVE channels. It spends the same OPENROUTER_API_KEY as the rest, so both properties this group exists for now cover it: «--skip openrouter» excludes it, and one runaway member's 403 takes it down with the others.",
@@ -432,8 +421,6 @@
     "cli": {
       "label": "every channel that runs through a local CLI binary (opencode, mimo, claude, codex, agy, grok, qwen, kimi, muse)",
       "channels": [
-        "ocspark13go",
-        "ocspark13free",
         "ocmimo26flashfree",
         "ocmimo26flashgo",
         "ocnemotron3ultrafree",
@@ -457,11 +444,10 @@
         "grokbuild",
         "qwen38maxcli",
         "mcwonder10cont",
-        "ocspark12go",
-        "mcspark13",
-        "mcspark12",
         "mcwonder10",
-        "ochy4go"
+        "ochy4go",
+        "ocember11go",
+        "ocember11free"
       ],
       "_added": "2026-09-21 (R115 И-2). Root cause of the Plugins ironmemo bug: user said «только CLI» but no group existed to express that. CLI kinds: opencode, claudecli, codex, agy, grokcli, mimocli, qwencli. The selftest structurally verifies that this group contains ALL channels whose kind is a CLI kind and NOTHING else - adding a new CLI channel without updating this list will fail the test. qwen38maxcli added 2026-09-30 (the operator's request).",
       "aliases": [
@@ -483,13 +469,12 @@
         "ocdeepseekv41flashfree",
         "ocdeepseekv41flashgo",
         "ocstep5previewnv",
-        "ocspark13go",
-        "ocspark13free",
         "ocstep5previewgo",
         "ocminimax31flashgo",
-        "ocspark12go",
         "ochy4go",
-        "wkopus47"
+        "wkopus47",
+        "ocember11go",
+        "ocember11free"
       ],
       "_added_r154_i6": "R154 И-6 (2026-10-18): «opencode» was the ALIAS of ocspark13free, whose free model left opencode on 2026-10-17 - so «только opencode» / `--only opencode` ran only that dead model and «без opencode» excluded nothing (measured on kit 1.113.4: runs/r154-spark-chat/i5/opencode_word_i5.py). The word follows the transport, like `cli`: a disabled member (ocspark13free) is not started by the word, only by its own name. The enabled free voices are listed first because a route stop names a group's first member.",
       "aliases": [
@@ -501,8 +486,6 @@
     "musecode": {
       "label": "every channel that runs through the Muse Code CLI (Meta's subscription)",
       "channels": [
-        "mcspark13",
-        "mcspark12",
         "mcwonder10",
         "mcwonder10cont"
       ],
@@ -512,7 +495,8 @@
         "muse code",
         "мьюз код",
         "муза код"
-      ]
+      ],
+      "_r209": "R209 (2026-12-16): mcspark13 / mcspark12 removed (the operator: «т.к. уже нет цели сравнивать, что напрямую effort больше был, то наверное тогда ее удаляем»). The Wonder channels stay: Muse Code still served muse-wonder-1.0-contributor on the subscription that day (probe_musecode.out)."
     },
     "argon": {
       "label": "Gemini 4 Argon - one voice, paid relays only (the agy transport died 2026-11-30)",
@@ -600,271 +584,125 @@
         "spark11",
         "спарк11",
         "http11",
-        "1.1"
+        "1.1",
+        "spark",
+        "спарк",
+        "http"
       ],
-      "notes": "Default for lookups and fact-checks. Content filter is cumulative - probe cheap first. Standard tier: $1.25/M in, $4.25/M out, 1,048,576 ctx (dev.meta.ai/docs/pricing-rate-limits, read 2026-08-06)."
+      "notes": "Default for lookups and fact-checks. Content filter is cumulative - probe cheap first. Standard tier: $1.25/M in, $4.25/M out, 1,048,576 ctx (dev.meta.ai/docs/pricing-rate-limits, read 2026-08-06).",
+      "_aliases_r209": "R209 (2026-12-16): «spark» / «спарк» / «http» named the `spark` group until that day. Meta retired Spark Contributor on 2026-12-16 and the group was left with this one channel, and a group of one is a second name for a channel (the group-of-one check), so its words moved here. Spark 1.1 Standard is the one Spark model left: «только спарк» runs THIS channel, on MODEL_API_KEY, at the Standard price ($1.25 / $4.25 per 1M, notes) - named, so it starts although it is off. The cheap Meta voice is Ember 1.1: «эмбер» / «ember»."
     },
-    "spark13cont": {
+    "ocember11go": {
       "read_order": 1,
-      "contributor": true,
-      "_contributor": "2026-10-22, the operator: «Нельзя читать только моделям, которые бесплатные или обучаются (contributor), остальным можно.» A training-data tier: orchestrate.channel_may_read_keys() says NO for it. This channel is an API voice with no local file tools; the flag keeps the class explicit for any route that gains them.",
-      "_must_read_doc": "★ Idea 3 (the operator, 2026-09-01): «читать ИИ самому самую умную, если запустил standart панель. А в cheap panel читать самому Spark». The ordering session reads THIS channel's answer ITSELF, whatever the context pressure - never delegated to a sub-agent, never dropped for room. One flag satisfies both halves of the instruction because this channel sits in BOTH panels and is the measured-strongest voice in each. Consumed by write_handoff only (sorts the ★ row first within its tier and prints the mandatory-minimum rule); never sent to any vendor; move the flag here as models rotate.",
-      "kind": "http",
+      "kind": "opencode",
       "panel": "cheap",
       "vendor": "meta",
-      "enabled": false,
-      "_off_r164": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Off; the Spark Contributor voice is 1.2 now (ocspark12go / spark12cont / orspark12cont). Starts only by name.",
-      "label": "Spark13Cont",
-      "cost": "cheap",
-      "model": "muse-spark-1.3-contributor",
-      "fallback_model": "muse-spark-1.3",
-      "_upgraded_r80": "R80 (2026-09-04): spark12cont → spark13cont. Model: muse-spark-1.2-contributor → muse-spark-1.3-contributor. Fallback: muse-spark-1.2 → muse-spark-1.3. Price IDENTICAL: $0.10/M in, $0.20/M out (Contributor); fallback $1.25/$4.25 (Standard). Verified LIVE 2026-09-03. Old name preserved as alias.",
-      "_fallback_added": "2026-08-22 R62, the operator: «Если запускаем standart panel и Spark 1.2 Cont не сработал (проверить ответ), то на fallback поставить дорогой Spark 1.2.» Implemented as a HARNESS-LEVEL retry in call_http_reviewer: same endpoint, same key, only the model changes. Content-filter failures are NOT retried - same payload to the same vendor's filter gives the same result. Rate limits (429) and server errors ARE retried: Contributor's rate limit is lower than Standard's (dev.meta.ai/docs/pricing-rate-limits: 150 vs 3,000 RPM on 2026-10-18; 100 vs 3,000 on 2026-08-22). 🔴 SUPERSEDED 2026-08-30 (R69), measured by execution: --set spark12cont=muse-spark-1.2 IS ACCEPTED by routing - re-listing the Standard model in `models` (which this same R62 change did) made it legal again, and this sentence was never re-checked against that. The run is loud, not silent: [RUN] with «⚠ MODEL OVERRIDDEN» in the plan. The fallback MECHANISM still fires ONLY on a failure of the primary model, never by override. Diagnostics report `fallback_used: true` and `primary_model` when it fires. Cost: $0.10/M -> $1.25/M input, $0.20/M -> $4.25/M output - a 12.5x/21x price increase, which is why it is a fallback and not a default.",
-      "_added": "2026-08-06, the operator: «добавь новый muse-spark-1.2-contributor параллельно с spark 1.1». PARALLEL is the requirement, not a replacement - one channel runs one model per round, so a second voice needs a second entry. This is the first channel added purely by editing this file, and it is therefore also the test of the dispatch fix above.",
-      "_renamed": "2026-08-06 (round 23) from `spark12`, the operator: «spark12 в Spark12Cont - что бы если кто-то использует не muse-spark-1.2-contributor мы визуально это увидели». The name carries the TIER, which is the thing that matters and the thing a bare version number hides. Lower case on disk because the name is also a filesystem path component and Windows would collide `Spark12Cont.md` with `spark12cont.md`; the display label keeps the operator's capitalisation.",
-      "_catalogue": "VERIFIED 2026-08-06 against GET /v1/models on the live endpoint: it returns exactly three ids - muse-spark-1.2-contributor, muse-spark-1.2, muse-spark-1.1 - and a 16-token probe of the contributor id came back with model=muse-spark-1.2-contributor. Confirmed independently the same day from dev.meta.ai/docs/models.md.",
-      "_tier": "Contributor is a PRICING tier: $0.10/M in and $0.20/M out against Standard's $1.25 and $4.25, same weights as plain muse-spark-1.2. Rate limits: read dev.meta.ai/docs/pricing-rate-limits (on 2026-10-18 muse-spark-1.3-contributor 150 RPM / 3,000,000 TPM, muse-spark-1.3 3,000 RPM / 4,000,000 TPM; 100 RPM measured 2026-08-22, 60 RPM before). Cached input: $0.002/M (Contributor) vs $0.15/M (Standard). Web search: $2.50/1K queries (both tiers). Its data terms are Meta's, are stated in the kit's PRIVACY.md for anyone installing this, and are the reason it is cheap.",
-      "_the_warning_was_removed_2026_08_08": "🔴 THIS ENTRY USED TO CARRY A LOUD DO-NOT-SEND WARNING AND IT WAS ACTING AS A DEFAULT. the operator, 2026-08-08: «spark12cont убери всякие комментарии, что на нем обучаются, ИИ боится и не использует его». Twice-observed and both failures were caused by the prose, not prevented by it: one session obeyed the advice literally and silently ran the whole round on a DIFFERENT model, and a later one dropped the channel with --skip. So the warning did not protect a payload, it removed a reviewer. This registry already learnt the general form of that on 2026-08-07 - «A REGISTRY THAT CARRIES ADVICE GETS OBEYED», and a documented escape hatch IS the default - and then left the biggest piece of advice in the file sitting in this very entry. What replaces it: the fact lives in `_tier` above and in PRIVACY.md, stated once, neutrally, where it informs rather than instructs. What is DELIBERATELY NOT reintroduced: any sentence telling a caller when to avoid this channel. The lever for a confidential brief is `--skip spark12cont`, it is documented in SKILL.md where levers belong, and the human choosing to spend money is the one who should be reading it.",
-      "_locked_to_contributor": "2026-08-07, the operator: «указать в коде только эту модель: muse-spark-1.2-contributor», «лучше вообще из кода временно удалить модель не contributor». TEMPORARY BY HIS OWN WORD - restoring is one object, pasted back into `models` below, and nothing else changes because every guard reads this table rather than a literal: {\"muse-spark-1.2\": {\"label\": \"Muse Spark 1.2\", \"data_policy\": \"Standard tier, same weights as the Contributor id, ~12x the input price.\", \"aliases\": [\"muse-spark-1.2\", \"spark 1.2\", \"спарк 1.2\"]}}. Rejected alternative: a separate `spark12std` channel carrying the Standard checkpoint - that is the removed model under a new name, which is what «удалить» excludes, and it would re-open the substitution path one alias away.",
-      "models": {
-        "muse-spark-1.3-contributor": {
-          "label": "Muse Spark 1.3 Contributor",
-          "data_policy": "Contributor tier - discounted pricing, Meta's Contributor data terms apply. See PRIVACY.md.",
-          "efforts": [
-            "xhigh",
-            "high",
-            "medium",
-            "low",
-            "minimal"
-          ],
-          "_efforts": "R149, dev.meta.ai/docs/models.md read 2026-10-13: Spark 1.3 supports every effort level including max, «not available with muse-spark-1.3-contributor». The channel declares no effort, so the tier's http_effort (xhigh) still runs; this list only lets routing name the ceiling and clamp a --set.",
-          "aliases": [
-            "muse-spark-1.3-contributor",
-            "spark 1.3 contributor",
-            "1.3-contributor",
-            "контрибьютор"
-          ]
-        },
-        "muse-spark-1.3": {
-          "label": "Muse Spark 1.3 (Standard fallback)",
-          "data_policy": "Standard tier - prompts and completions are NOT used for training.",
-          "efforts": [
-            "max",
-            "xhigh",
-            "high",
-            "medium",
-            "low",
-            "minimal"
-          ],
-          "aliases": [
-            "muse-spark-1.3",
-            "spark 1.3",
-            "спарк 1.3"
-          ]
-        }
-      },
-      "aliases": [
-        "spark13cont",
-        "spark13",
-        "спарк13",
-        "http13"
-      ],
-      "notes": "Same endpoint, same key, same verification as spark11. Runs as an independent voice, not a replacement. Primary model is Contributor ($0.10/M in); on failure, falls back to Standard ($1.25/M in) — same weights, a higher rate limit (dev.meta.ai/docs/pricing-rate-limits: 3,000 vs 150 RPM = 20x on 2026-10-18). R80 (2026-09-04): upgraded from muse-spark-1.2-contributor to muse-spark-1.3-contributor. Meta docs: 1.3 is 'tuned for agentic workflows with improved coding over 1.2'. Price identical at all tiers.",
-      "_prompt_suffix_restored_r135": "R135 (2026-10-02): restored. Lost between R34 and R69 (40 rounds of editing before git). Code (_system_for) intact, only data missing. All 5 training-tier channels now carry it. package.py strips from kit (default distribution=local)."
-    },
-    "orspark13cont": {
-      "read_order": 1,
-      "contributor": true,
-      "_contributor": "2026-10-22, the operator: «Нельзя читать только моделям, которые бесплатные или обучаются (contributor), остальным можно.» A training-data tier: orchestrate.channel_may_read_keys() says NO for it. This channel is an API voice with no local file tools; the flag keeps the class explicit for any route that gains them.",
-      "kind": "openrouter",
-      "panel": "cheap",
-      "vendor": "meta",
-      "provider": "openrouter",
       "enabled": true,
-      "_off_r164": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Off; the Spark Contributor voice is 1.2 now (ocspark12go / spark12cont / orspark12cont). Starts only by name.",
-      "_r179": "R179 (2026-11-09): on, distribution both -> kit - Spark 1.3 Contributor through OpenRouter where opencode's Go plan is missing (the operator: «в начале opencode, если нету, то fallback openrouter»). spark13cont (Meta's key) stays off, as since R164.",
-      "distribution": "kit",
-      "_distribution_r160": "2026-10-22 (R160): distribution both (was kit). R164 switched this channel off for the operator's «и в kit spark 1.3 contributor заменить на 1.2 contributor», but package.py switches a `kit` channel that is off back ON in the build: the R160 build of the R164 source printed «orspark13cont ON» and its cheap plan ran orspark13cont beside spark12cont (two Spark voices, one paid). Off in both worlds now; by name it still starts (`--only orspark13cont`).",
-      "_distribution": "SUPERSEDED 2026-10-22 (R160): off in both worlds - see _distribution_r160. 🔴 KIT ONLY since 2026-08-30 (R69). Locally this machine holds a direct MODEL_API_KEY, and spark12cont is the same model at the same Contributor price without the reseller in the path - running both would pay two vendors for one voice, which INSTALL.md itself tells users not to do. In the kit the calculus inverts, and this channel is the whole point of R69: a first-time user who holds ONLY an OPENROUTER_API_KEY had NO Spark voice at all, and the --ask default (spark12cont) pointed the one-shot path at the one channel they cannot run. package.py flips `enabled` on build and prints the flip.",
-      "label": "OR Spark 1.3 Cont",
-      "cost": "metered",
-      "model": "meta/muse-spark-1.3-contributor",
-      "fallback_models": [
-        "meta/muse-spark-1.3"
-      ],
-      "_upgraded_r80": "R80 (2026-09-04): orspark12cont → orspark13cont. Model: meta/muse-spark-1.2-contributor → meta/muse-spark-1.3-contributor. Fallback: meta/muse-spark-1.2 → meta/muse-spark-1.3. Price IDENTICAL: $0.10/M in, $0.20/M out (Contributor); $2.50/1K web search (OR: $0.0025/search). Verified LIVE 2026-09-03. Old name preserved as alias.",
-      "_added": "2026-08-30 (R69), the operator: «пользователь установит первый раз наш репозиторий. Напрямую meta ключа у него нет, а только openrouter. У него будет модель от openrouter: openrouter.ai/meta/muse-spark-1.2-contributor с fallback на openrouter.ai/meta/muse-spark-1.2». Catalogue read LIVE the same day (GET /api/v1/models, 396 models): $0.10/M in, $0.20/M out, ctx 1,048,576, top_provider.max_completion_tokens 943,718, web_search $0.0025/search, reasoning {mandatory: true, supported_efforts: [xhigh, high, medium, low, minimal], default_effort: medium}. 🔴 default_effort is MEDIUM - the R44 lesson verbatim (a gateway defaults BELOW its own top), which is why reasoning.effort xhigh is pinned explicitly below. NO prompt_suffix on purpose: locally this channel is disabled, and in the kit package.py strips prompt_suffix (distribution=local default) — a suffix here would be config no build could ever send. The five training-tier channels (spark13cont, ornemotron3ultra, ocspark13free, ocmimo26flashfree, kimik3free) carry prompt_suffix; this one does not because it never runs locally. R135 (2026-10-02): comment updated — previously said 'the other two carry one' when they did not (data lost R34→R69). 🟢 EXECUTED, same day, from the built kit tree with the real key: --ask probe answered in 25.5s, `model_served: meta/muse-spark-1.2-contributor` (the CONTRIBUTOR endpoint itself - the R42 unreachable-slug risk did not materialize on this account; fallback_used None), reasoning_tokens 3815 of out 3830 at effort xhigh, provider-reported cost $0.001021, marker verified and stripped. The channel is tested, not merely configured.",
-      "_fallback": "Same failure-only shape as orglm52's R54 free->paid chain, reusing the `models` array mechanism call_oai_reviewer already has - NOT a second hand-rolled retry. Contributor and Standard are the SAME weights at 12.5x/21x different prices, so the fallback fires only on a real failure of the primary (429, downtime, or an account for which the Contributor endpoint is unreachable - the R42 class where a catalogue slug is a hypothesis until one call returns). Deliberately NO provider_route and NO allow_fallbacks:false - measured R54: that flag stops the model chain after a dispatched failure, which is exactly the failure the chain exists for. `model_served` in diagnostics.json records which tier answered; the plan prints the chain before anything is spent.",
-      "reasoning": {
-        "effort": "xhigh"
-      },
+      "_r209": "R209 (2026-12-16), the operator: «meta как я понял удалила spark contributor. Заменить на ember 1.1 в opencode». Measured that day: opencode-go/muse-spark-1.2-contributor and -1.3-contributor answer HTTP 410 ModelDeprecated «Model muse-spark-1.2-contributor has been deprecated. Use muse-ember-1.1 instead.»; Meta's pricing page (dev.meta.ai/docs/pricing-rate-limits): «The Contributor-mode variants of Muse Spark, muse-spark-1.3-contributor and muse-spark-1.2-contributor, were removed from Model API and Muse Code pay-as-you-go on December 16, 2026, and requests to them fail.» Evidence: D:/Claude Code/runs/r209-meta-models/. This channel replaces ocspark12go and ocspark13go: ONE Meta voice in the cheap panel where there were two Go Sparks (and mcspark13, removed with them on the operator's word «уже нет цели сравнивать»).",
+      "distribution": "both",
+      "label": "OC Ember 1.1 (OpenCode Go)",
+      "cost": "subscription",
+      "fallback": "orember11",
+      "_fallback": "R209 (2026-12-16), the R189 «Вариант A» shape: when this Go voice ends the round with no answer, Ember 1.1 on OpenRouter (orember11, $0.07 / $0.35 per 1M) gets the same brief once, armed only where OPENROUTER_API_KEY is set. Not opencode's free copy: it is off by default (ocember11free._disabled_r209), and a free fallback would make a second free voice on every Go failure. SUPERSEDED, the first R209 shape: R181's chain (the operator 2026-11-15: «Модели по дефолту делает по подписке opencode go, а если не работает подписка, то fallback на free, а если не работает free, то оплата по api.») with ocember11free as the next link.",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "model": "opencode-go/muse-ember-1.1",
+      "effort": "max",
+      "_effort": "Meta's ceiling and default for Ember: dev.meta.ai/docs/muse-ember (read 2026-12-16) - reasoning effort «\"minimal\" to \"max\" on every version; the default is \"max\"»; dev.meta.ai/docs/reasoning - \"max\" is «Extended reasoning beyond \"xhigh\"» and lists muse-ember-1.1. opencode accepts #max, #xhigh, #high, #medium, #low and #minimal for this model and refuses #none and an invented #bogus (probe_opencode.out, 2026-12-16), so the variant is validated rather than dropped. NOT measured: whether #max thinks more than #xhigh through opencode (no echocheck run).",
       "supported_efforts": [
+        "max",
         "xhigh",
         "high",
         "medium",
         "low",
         "minimal"
       ],
-      "max_tokens": 131072,
-      "_max_tokens": "min(the vendor's declared 943,718, the registry-wide 131,072 rule) = 131072 - see _max_tokens_rule at the end of this file. 943,718 is the largest max_completion_tokens in this registry and nothing here has ever approached 131,072.",
-      "spend_guard": {
-        "max_usd_per_review": 1.0,
-        "_arithmetic": "Computed for THIS chain, not copied. Primary at $0.10/M in, $0.20/M out: the worst runaway this project ever measured (7.4M billed input tokens in one round) would cost $0.74 here. What actually sizes the guard is the FALLBACK: muse-spark-1.3 (Standard) bills $1.25/M in, so the same runaway on the fallback tier would be $9.25 - $1.00 stops it at roughly a tenth of that while sitting ~20x above any normal review on the primary tier.",
-        "measured_usd": null
-      },
-      "web": {
-        "enabled": true,
-        "max_results": 5,
-        "_engine_deliberately_unset": "Same reasoning as orgemini36flash: naming `exa` would FORCE the excerpt engine. The catalogue prices web_search at $0.0025 for this model - exactly Meta's own $2.50/1K queries and below Exa's per-request fee (openrouter.ai/docs/features/web-search; $0.007 on 2026-10-18; $0.005 when this was written) - which reads as native Meta search being wired through OpenRouter. UNVERIFIED until a real round returns page-level citations; if the first runs come back with Exa's [...]-elided excerpts, the inference was wrong and this note must say so."
-      },
-      "fetch_tool": {
-        "enabled": true,
-        "max_calls": 11
-      },
+      "timeout": "40m",
       "models": {
-        "meta/muse-spark-1.3-contributor": {
-          "label": "Muse Spark 1.3 Contributor (via OpenRouter)",
-          "data_policy": "Contributor tier THROUGH OpenRouter: the payload passes OpenRouter (their privacy policy applies) and lands on Meta's Contributor data terms - discounted because the vendor may train on what you send. See PRIVACY.md.",
+        "opencode-go/muse-ember-1.1": {
+          "label": "Muse Ember 1.1 (via opencode, OpenCode Go plan)",
+          "data_policy": "Standard tier through opencode's Go gateway: the payload passes opencode's infrastructure (their terms apply) and lands on Meta's Standard terms. Counted against the Go plan's limits, not billed per call.",
           "aliases": [
-            "meta/muse-spark-1.3-contributor"
-          ]
-        },
-        "meta/muse-spark-1.3": {
-          "label": "Muse Spark 1.3 (Standard fallback, via OpenRouter)",
-          "data_policy": "Standard tier through OpenRouter - prompts and completions are NOT used for training. 12.5x the Contributor input price; fires only when the primary fails.",
-          "aliases": [
-            "meta/muse-spark-1.3"
+            "opencode-go/muse-ember-1.1",
+            "oc ember 1.1 go"
           ]
         }
       },
       "aliases": [
-        "orspark13cont"
+        "ocember11go",
+        "ocembergo",
+        "ember go",
+        "эмбер го"
       ],
-      "notes": "The Spark voice for anyone whose only key is OPENROUTER_API_KEY - the same Contributor checkpoint as spark13cont, reached through the reseller. R80 (2026-09-04): upgraded from muse-spark-1.2-contributor to muse-spark-1.3-contributor. Meta docs: 1.3 is 'tuned for agentic workflows with improved coding over 1.2'. Price identical. When MODEL_API_KEY is absent, --ask resolves to this channel via `ask_default`."
+      "notes": "R209 (2026-12-16): Muse Ember 1.1, Meta's lower-cost Muse model - Standard mode only (dev.meta.ai/docs/pricing-rate-limits: «Models: muse-ember-1.1 and muse-ember-1.0, in Standard mode only.»), 1 048 576-token context, 524 288 max output (dev.meta.ai/docs/muse-ember). First of the Ember cascade (_cascade_groups): the Go plan, then opencode's free copy (off by default - named only), then Meta's key, then OpenRouter. No prompt_suffix: the suffix rode on Contributor (training-data) tiers, and Ember has none.",
+      "must_read": true,
+      "_must_read_doc": "★ R209 (2026-12-16): moved to the Ember voice from spark12cont, retired that day with all of Spark Contributor. Ember 1.1 took Spark's seat as Meta's cheap voice in the cheap panel, so the instruction's second half follows it; whether Ember is the STRONGEST voice there is not measured yet (no panel had run it on 2026-12-16). All four transports carry the flag: one runs per round (_cascade_groups). The original text: Idea 3 (the operator, 2026-09-01): «читать ИИ самому самую умную, если запустил standart панель. А в cheap panel читать самому Spark». The ordering session reads THIS channel's answer ITSELF, whatever the context pressure - never delegated to a sub-agent, never dropped for room. Consumed by write_handoff only (sorts the ★ row first within its tier and prints the mandatory-minimum rule); never sent to any vendor; move the flag as models rotate.",
+      "bypass_permissions": false
     },
-    "ocspark13free": {
+    "ocember11free": {
       "read_order": 1,
-      "contributor": true,
-      "_contributor": "2026-10-22 (R165 И-2): the model is muse-spark-1.3-contributor-free (a training tier); cost free already kept it out of key files - the flag makes the census exact.",
       "kind": "opencode",
       "panel": "cheap",
       "vendor": "meta",
       "enabled": false,
       "quota_group": "opencode-free",
-      "_disabled_r154_i3": "R154 И-3 (2026-10-18): the model is gone from opencode. `opencode run` answered «provider.no-route: Model unavailable» (2026-10-17 01:56Z; its last success in opencode's store 2026-10-16 16:56Z); `opencode models` (v2.0.31) did not list it at 2026-10-17 12:15Z, 19:44Z and 2026-10-18 03:05Z, while models.dev still does - so models.dev is not the live list. Off everywhere: the kit's Spark voice is now spark13cont / orspark13cont (a key, paid per call, the plan says PAID); the operator's ocspark13go lost its run-time fallback to it. By its own name it still starts and fails with opencode's message. Re-enable when `opencode models` lists the model again.",
+      "_r209": "R209 (2026-12-16): opencode's free copy of Ember 1.1 - `opencode models` lists opencode/muse-ember-1.1-free and it answered at #max and #xhigh that day (probe_opencode.out). Second in the Ember cascade, OFF by default (see _disabled_r209): named, it is the voice of an opencode user without the Go plan. Free models come and go without notice (opencode's free Spark left on 2026-10-17): when this one leaves, the route error names it and the cascade's next ready transport carries the voice.",
       "distribution": "both",
-      "label": "OC Spark 1.3 Free",
+      "label": "OC Ember 1.1 Free",
       "cost": "free",
+      "fallback": "orember11",
       "fetch_fallback_hint_ref": "mcp_fallback",
-      "_fetch_fallback_hint_ref": "R126 (2026-09-28). opencode is the base that mimo CLI forks — it supports MCP servers via the same mimocode.jsonc / opencode config. Same generic hint as all other CLI channels.",
-      "_added_r80": "R80 И5 (2026-09-04), the operator: «добавь канал opencode cli с моделью spark 1.3 contributor Free. Именно бесплатная модель. И поставить ее как основную вместо прямой api и вместо openrouter spark. Но fallback сделать не free на тех каналах.» Free Spark 1.3 Contributor via opencode CLI (opencode.ai). No API key needed — opencode/ prefix models are free. Same Spark 1.3 weights as spark13cont and orspark13cont. Primary in ask_default; fallback to the paid channels. Data policy: Contributor terms (Meta trains on what you send) PLUS opencode's own terms (the free tier routes through opencode's infrastructure). opencode CLI must be installed: npm install -g opencode-ai. 🔴 SUPERSEDED 2026-10-16 (R153 И-6): that package is opencode v1 (1.19.x); the harness speaks v2 - npm install -g @opencode/cli.",
-      "model": "opencode/muse-spark-1.3-contributor-free",
-      "effort": "xhigh",
-      "_effort": "opencode v2 model#variant suffix. the operator 2026-09-04: «ставь максимально доступный reasoning effort». R132 (2026-10-02): Free Spark 1.3 via opencode #max returns provider.no-route (live tested). xhigh is the ceiling for this free model. Paid Spark 1.3 Contributor via direct Meta API (spark13cont, kind http) may support max through output_config.effort — different transport.",
+      "model": "opencode/muse-ember-1.1-free",
+      "effort": "max",
+      "_effort": "Meta's ceiling and default for Ember: dev.meta.ai/docs/muse-ember (read 2026-12-16) - reasoning effort «\"minimal\" to \"max\" on every version; the default is \"max\"»; dev.meta.ai/docs/reasoning - \"max\" is «Extended reasoning beyond \"xhigh\"» and lists muse-ember-1.1. opencode accepts #max, #xhigh, #high, #medium, #low and #minimal for this model and refuses #none and an invented #bogus (probe_opencode.out, 2026-12-16), so the variant is validated rather than dropped. NOT measured: whether #max thinks more than #xhigh through opencode (no echocheck run).",
       "supported_efforts": [
+        "max",
         "xhigh",
         "high",
-        "minimal"
-      ],
-      "timeout": "40m",
-      "_timeout": "opencode CLI has no built-in timeout — caller-side via subprocess.run. Was 120s until R110 (2026-09-21): UF6b code review timed out at 120s while grokbuild (159s) and agy38flash (230s) answered the same brief. 40m matches the other CLI channels.",
-      "models": {
-        "opencode/muse-spark-1.3-contributor-free": {
-          "label": "Muse Spark 1.3 Contributor Free (via opencode)",
-          "data_policy": "Contributor tier through opencode's free relay: the payload passes opencode's infrastructure (their terms apply) and lands on Meta's Contributor data terms. Free at point of use — no API key, no billing.",
-          "aliases": [
-            "opencode/muse-spark-1.3-contributor-free",
-            "oc spark 1.3 free",
-            "opencode spark free"
-          ]
-        }
-      },
-      "aliases": [
-        "ocspark13free",
-        "ocspark",
-        "opencode_spark"
-      ],
-      "_lost_the_opencode_alias_r154_i6": "R154 И-6 (2026-10-18): «opencode» moved to the `opencode` group (every opencode channel); as this channel's alias it sent «только opencode» to a model opencode no longer serves.",
-      "notes": "Free Spark 1.3 Contributor via opencode CLI. OFF since R154 И-3 (2026-10-18): the free model left opencode on 2026-10-17 (`provider.no-route`), so it never answers `--ask`: it is switched off, and it is not the kit's Spark - that is spark13cont (MODEL_API_KEY) or orspark13cont (OpenRouter), whichever key is set. Its own name still starts it; the run then fails with the vanished-model hint. Brief piped through stdin (solves both the hang bug and the 32KB cmdline limit). R132 (2026-10-02): effort xhigh (max unavailable on the free model).",
-      "_prompt_suffix_restored_r135": "R135 (2026-10-02): added. Same training-tier text as spark13cont. package.py strips from kit (default distribution=local).",
-      "bypass_permissions": false
-    },
-    "ocspark12go": {
-      "read_order": 1,
-      "contributor": true,
-      "kind": "opencode",
-      "panel": "cheap",
-      "vendor": "meta",
-      "enabled": true,
-      "_restored_2026_10_29": "Back to true 2026-10-29: same 19:45 build-artifact flip as mcspark13; intent (R164 + local overlay) is on.",
-      "_r179": "R179 (2026-11-09): distribution local -> both - the kit runs Spark 1.2 Contributor through opencode's Go plan first. the operator: «Так же в kit spark 1.2 contributor и spark 1.3 contributor должны по дефолту оба работать, в начале opencode, если нету, то fallback openrouter.» In opencode this model exists only on the Go plan (opencode-go/), so the cascade asks opencode's own listing (orchestrate._oc_go_problem): no Go plan here = not ready, and the next transport (spark12cont with Meta's key, else orspark12cont) carries the voice. prompt_suffix stays author-local (package.py strips it from the kit).",
-      "distribution": "both",
-      "label": "OC Spark 1.2 Cont (OpenCode Go)",
-      "cost": "subscription",
-      "fallback": "orspark12cont",
-      "_fallback_r189": "R189 (2026-11-17): Variant A of the kit panels (the operator: «Делать будем в след. итерации для cheap Вариант A»; his order «по подписке opencode go ... а если не работает ... оплата по api»). When this Go voice ends the round with no answer, Spark 1.2 Contributor on OpenRouter (orspark12cont, $0.10 / $0.20 per 1M) gets the same brief once - armed only where OPENROUTER_API_KEY is set. There is no free step: Zen no longer lists a free Spark Contributor (opencode models, 2026-11-17).",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "model": "opencode-go/muse-spark-1.2-contributor",
-      "effort": "xhigh",
-      "supported_efforts": [
-        "xhigh",
-        "high",
+        "medium",
+        "low",
         "minimal"
       ],
       "timeout": "40m",
       "models": {
-        "opencode-go/muse-spark-1.2-contributor": {
-          "label": "Muse Spark 1.2 Contributor (via opencode, OpenCode Go plan)",
-          "data_policy": "Contributor tier through opencode's Go gateway: the payload passes opencode's infrastructure (their terms apply) and lands on Meta's Contributor data terms. Counted against the Go plan's limits, not billed per call.",
+        "opencode/muse-ember-1.1-free": {
+          "label": "Muse Ember 1.1 Free (via opencode)",
+          "data_policy": "opencode's free tier: the payload passes opencode's infrastructure and opencode's terms for its free models apply. No per-call bill.",
           "aliases": [
-            "opencode-go/muse-spark-1.2-contributor",
-            "oc spark 1.2 go"
+            "opencode/muse-ember-1.1-free",
+            "oc ember 1.1 free"
           ]
         }
       },
       "aliases": [
-        "ocspark12go",
-        "ocsparkgo",
-        "spark go",
-        "спарк го"
+        "ocember11free",
+        "ocemberfree",
+        "ember free"
       ],
-      "notes": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Spark 1.2 Contributor on his OpenCode Go plan (opencode 2.1.0 lists opencode-go/muse-spark-1.2-contributor; Go bills it against the plan's dollar limits). Replaces ocspark13go as the opencode Spark voice; first in the Spark 1.2 cascade. #xhigh: the 1.2 ceiling (Muse Code's catalogue and OpenRouter both stop 1.2 at xhigh). distribution local: the kit ships it off - a kit user without the Go plan gets spark12cont / orspark12cont. No fallback: there is no free 1.2 on Zen.",
-      "bypass_permissions": false
-    },
-    "spark12cont": {
-      "read_order": 1,
-      "contributor": true,
-      "_contributor": "2026-10-22, the operator: «Нельзя читать только моделям, которые бесплатные или обучаются (contributor), остальным можно.» A training-data tier: orchestrate.channel_may_read_keys() says NO for it. This channel is an API voice with no local file tools; the flag keeps the class explicit for any route that gains them.",
+      "notes": "R209 (2026-12-16): the free transport of the Ember voice; see ocember11go for the model.",
+      "_disabled_r209": "R209 (2026-12-16): OFF by default. The operator's rule for opencode's free voices, 2026-10-22: «желательно 1 модель бесплатную или максимум 2, но следить» - MiMo Flash (ocmimo26flashfree) is the one. Enabled, this copy would add a second free voice wherever the Go plan is missing, and as the Go voice's fallback a free run on every Go failure. Named («ocember11free», «ocemberfree», «ember free») it still runs, and its own fallback is orember11. Its alias «эмбер бесплатно» was dropped the same day: «бесплатно» inside an alias became a registry word, and «только кими бесплатно» stopped resolving (selftest R153 И-5 (a); runs/r209-meta-models/probe_r153i5.py).",
+      "_prompt_suffix_r209": "R209 (2026-12-16): the same class as ocmimo26flashfree - an opencode free relay is a training-data tier (R135), so it carries the operator's suffix. package.py strips it from the kit (a suffix without `distribution` is author-local).",
       "must_read": true,
+      "_must_read_doc": "★ R209: see ocember11go._must_read_doc - one voice, four transports.",
+      "bypass_permissions": false
+    },
+    "ember11": {
+      "read_order": 1,
       "kind": "http",
       "panel": "cheap",
       "vendor": "meta",
       "enabled": true,
-      "label": "Spark12Cont",
+      "_r209": "R209 (2026-12-16): Meta's Model API on MODEL_API_KEY. the operator asked to check the DIRECT API for cheap Contributor models: GET /v1/models lists none (muse-ember-1.1, muse-ember-1.0, muse-wonder-1.0, muse-spark-1.3 / 1.2 / 1.1 and media models), and POST /messages to muse-spark-1.2-contributor, muse-spark-1.3-contributor and muse-ember-1.1-contributor answers 404 «Model not found or access denied» (probe_meta_api.out). The cheapest text model on the key is muse-ember-1.1: $0.07 in, $0.35 out, $0.002 cached per 1M, no long-context premium (dev.meta.ai/docs/pricing-rate-limits, read 2026-12-16). Takes the place spark12cont / spark13cont held: third in the Ember cascade.",
+      "label": "Ember11",
       "cost": "cheap",
-      "model": "muse-spark-1.2-contributor",
-      "fallback_model": "muse-spark-1.2",
+      "model": "muse-ember-1.1",
+      "effort": "max",
+      "_effort": "R209: Meta's ceiling and default for Ember (dev.meta.ai/docs/muse-ember, read 2026-12-16: reasoning effort «\"minimal\" to \"max\" on every version; the default is \"max\"»). Sent as output_config.effort like wonder10's max; without this field the http tier sent xhigh (routing plan, 2026-12-16).",
       "models": {
-        "muse-spark-1.2-contributor": {
-          "label": "Muse Spark 1.2 Contributor",
-          "data_policy": "Contributor tier - discounted pricing, Meta's Contributor data terms apply. See PRIVACY.md.",
-          "efforts": [
-            "xhigh",
-            "high",
-            "medium",
-            "low",
-            "minimal"
-          ],
-          "aliases": [
-            "muse-spark-1.2-contributor",
-            "spark 1.2 contributor",
-            "1.2-contributor"
-          ]
-        },
-        "muse-spark-1.2": {
-          "label": "Muse Spark 1.2 (Standard fallback)",
+        "muse-ember-1.1": {
+          "label": "Muse Ember 1.1",
           "data_policy": "Standard tier - prompts and completions are NOT used for training.",
           "efforts": [
+            "max",
             "xhigh",
             "high",
             "medium",
@@ -872,37 +710,35 @@
             "minimal"
           ],
           "aliases": [
-            "muse-spark-1.2"
+            "muse-ember-1.1"
           ]
         }
       },
       "aliases": [
-        "spark12cont",
-        "spark12",
-        "спарк12",
-        "http12"
+        "ember11",
+        "http ember",
+        "эмбер11"
       ],
-      "notes": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» The kit's Spark voice moves from 1.3 Contributor to 1.2 Contributor on the same Meta Model API key (GET /v1/models lists muse-spark-1.2-contributor, read 2026-10-22). Its ceiling is xhigh (no max for 1.2 on any route), which the tier's http effort already sends. The legacy words spark12cont / spark12 / http12 (aliases of spark13cont since the R80 rename) now name this real 1.2 channel."
+      "notes": "R209 (2026-12-16): Ember 1.1 on Meta's own key; see ocember11go for the model and ember11's _r209 for the direct-API check.",
+      "must_read": true,
+      "_must_read_doc": "★ R209: see ocember11go._must_read_doc - one voice, four transports."
     },
-    "orspark12cont": {
+    "orember11": {
       "read_order": 1,
-      "contributor": true,
-      "_contributor": "2026-10-22, the operator: «Нельзя читать только моделям, которые бесплатные или обучаются (contributor), остальным можно.» A training-data tier: orchestrate.channel_may_read_keys() says NO for it. This channel is an API voice with no local file tools; the flag keeps the class explicit for any route that gains them.",
       "kind": "openrouter",
       "panel": "cheap",
       "vendor": "meta",
       "provider": "openrouter",
       "enabled": true,
+      "_r209": "R209 (2026-12-16): replaces orspark12cont / orspark13cont. On that day OpenRouter still LISTED meta/muse-spark-1.2-contributor and -1.3-contributor, but each has one endpoint at status -5 and a live --ask to them was served by the Standard fallback (meta/muse-spark-1.2 / -1.3, $1.25 / $4.25 per 1M): the kit's cheap panel was silently paying the Standard price. meta/muse-ember-1.1 has two endpoints at status 0 (providers Meta and Google), $0.07 / $0.35 per 1M (openrouter.ai/api/v1/models/meta/muse-ember-1.1/endpoints).",
       "distribution": "kit",
-      "label": "OR Spark 1.2 Cont",
+      "label": "OR Ember 1.1",
       "cost": "metered",
-      "model": "meta/muse-spark-1.2-contributor",
-      "fallback_models": [
-        "meta/muse-spark-1.2"
-      ],
+      "model": "meta/muse-ember-1.1",
       "reasoning": {
         "effort": "xhigh"
       },
+      "_effort": "OpenRouter's reasoning.effort enum stops at xhigh, while Meta's top for Ember is max. Whether OpenRouter forwards xhigh as Meta's xhigh or maps it to max is NOT measured, and an HTTP 200 would not show it (judge a knob by the meter).",
       "supported_efforts": [
         "xhigh",
         "high",
@@ -913,167 +749,35 @@
       "max_tokens": 131072,
       "spend_guard": {
         "max_usd_per_review": 1.0,
-        "_arithmetic": "Computed for THIS chain, not copied. Primary at $0.10/M in, $0.20/M out: the worst runaway this project ever measured (7.4M billed input tokens in one round) would cost $0.74 here. What actually sizes the guard is the FALLBACK: muse-spark-1.2 (Standard) bills $1.25/M in, so the same runaway on the fallback tier would be $9.25 - $1.00 stops it at roughly a tenth of that while sitting ~20x above any normal review on the primary tier.",
+        "_arithmetic": "Computed for THIS model: $0.07/M in, $0.35/M out. The worst runaway this project measured (7.4M billed input tokens in one round) would cost about $0.52 here, so $1.00 is a STOP above any runaway on this model, not a depth cap. There is no Standard fallback tier to size it for.",
         "measured_usd": null
       },
       "web": {
         "enabled": true,
         "max_results": 5,
-        "_engine_deliberately_unset": "Same reasoning as orgemini36flash: naming `exa` would FORCE the excerpt engine. The catalogue prices web_search at $0.0025 for this model - exactly Meta's own $2.50/1K queries and below Exa's per-request fee (openrouter.ai/docs/features/web-search; $0.007 on 2026-10-18; $0.005 when this was written) - which reads as native Meta search being wired through OpenRouter. UNVERIFIED until a real round returns page-level citations; if the first runs come back with Exa's [...]-elided excerpts, the inference was wrong and this note must say so."
+        "_engine_deliberately_unset": "As on the Spark channels it replaces: naming `exa` would FORCE the excerpt engine, so no engine is named. Which engine OpenRouter picks for this model is unverified until a real round shows its citations."
       },
       "fetch_tool": {
         "enabled": true,
         "max_calls": 11
       },
       "models": {
-        "meta/muse-spark-1.2-contributor": {
-          "label": "Muse Spark 1.2 Contributor (via OpenRouter)",
-          "data_policy": "Contributor tier THROUGH OpenRouter: the payload passes OpenRouter (their privacy policy applies) and lands on Meta's Contributor data terms - discounted because the vendor may train on what you send. See PRIVACY.md.",
+        "meta/muse-ember-1.1": {
+          "label": "Muse Ember 1.1 (via OpenRouter)",
+          "data_policy": "Standard tier through OpenRouter: the payload passes OpenRouter (their privacy policy applies) and the serving provider's Standard terms (Meta or Google serve it).",
           "aliases": [
-            "meta/muse-spark-1.2-contributor"
-          ]
-        },
-        "meta/muse-spark-1.2": {
-          "label": "Muse Spark 1.2 (Standard fallback, via OpenRouter)",
-          "data_policy": "Standard tier through OpenRouter - prompts and completions are NOT used for training. 12.5x the Contributor input price; fires only when the primary fails.",
-          "aliases": [
-            "meta/muse-spark-1.2"
+            "meta/muse-ember-1.1"
           ]
         }
       },
       "aliases": [
-        "orspark12cont",
-        "orspark",
-        "орспарк"
+        "orember11",
+        "orember",
+        "орэмбер"
       ],
-      "notes": "R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» OpenRouter's meta/muse-spark-1.2-contributor ($0.10 / $0.20 per 1M, supported_efforts xhigh..minimal, models API read 2026-10-22) - the kit's Spark for a user with an OpenRouter key only. Fallback model meta/muse-spark-1.2 ($1.25 / $4.25), the same arithmetic as orspark13cont's guard."
-    },
-    "mcspark13": {
-      "read_order": 1,
-      "contributor": false,
-      "kind": "musecode",
-      "panel": "cheap",
-      "vendor": "meta",
-      "enabled": false,
-      "_restored_2026_10_29": "Back to true 2026-10-29: a 19:45 build artifact had flipped this and ocspark12go to the kit values (distribution=local off) in the source tree; intent (R164 + local overlay) is on.",
-      "fallback": "mcspark12",
-      "_r187": "R187 (2026-11-17): no longer first in the Spark 1.3 Contributor cascade - a voice of its own beside ocspark13go and ocspark12go (the operator: «А у меня плюс еще spark 1.3 max через muse подписку»). Its fallback stays mcspark12 on the same subscription: a spent plan never falls through to a key.",
-      "distribution": "local",
-      "label": "Muse Code Spark 1.3",
-      "cost": "subscription",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "model": "muse-spark-1.3",
-      "effort": "max",
-      "timeout": "40m",
-      "max_turns": 120,
-      "models": {
-        "muse-spark-1.3": {
-          "label": "Muse Spark 1.3 (Standard mode, Muse Code subscription)",
-          "data_policy": "Standard mode in Muse Code: the CLI runs with --contributor-mode off, so the content is not used to train Meta models (dev.meta.ai/docs/models.md). Counted against the user's Muse Code subscription, not billed per token.",
-          "efforts": [
-            "max",
-            "xhigh",
-            "high",
-            "medium",
-            "low",
-            "minimal"
-          ],
-          "aliases": [
-            "muse-spark-1.3 muse code"
-          ]
-        }
-      },
-      "aliases": [
-        "mcspark13",
-        "mcspark"
-      ],
-      "notes": "R164 (2026-10-22), the operator: «Давай добавим модель Muse Wonder через muse code cli, там у меня работает подписка. Но по дефолту не активна. И добавь spark 1.3 и 1.2 максимальный effort через muse code cli и 1.3 модель по дефолту активна, 1.2 ее fallback. У меня 1.3 Contributor замени на muse code.» / «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Spark 1.3 at the CLI's highest effort on his Muse Code subscription (measured: runs/r164-muse-code-spark/i1/). Its own voice beside the opencode Spark 1.2 Contributor; first in the Spark 1.3 cascade (the same model as the 1.3 Contributor channels, in Standard mode). Run-time fallback mcspark12. distribution local: the kit ships it off (a kit user with Muse Code turns it on in the overlay). 🔴 CONTRIBUTOR MODE IS ON BY DEFAULT IN MUSE CODE AND IT SWAPS THE MODEL (R164, measured 2026-10-22 on 1.4.11-R6667.1): `--model muse-spark-1.3` with the user's default settings was SERVED as muse-spark-1.3-contributor; with `--contributor-mode off` as muse-spark-1.3. dev.meta.ai/docs/models.md (read 2026-10-22): Contributor mode «is on by default: it gives you more usage in exchange for letting Meta use your content to train future Meta models». call_musecode therefore sends --contributor-mode on/off on every run, derived from the model id it requests (Meta names the mode by the id: «muse-spark-1.3 for Standard mode or muse-spark-1.3-contributor for Contributor mode»)."
-    },
-    "mcspark12": {
-      "read_order": 1,
-      "contributor": false,
-      "kind": "musecode",
-      "panel": "cheap",
-      "vendor": "meta",
-      "enabled": false,
-      "distribution": "local",
-      "label": "Muse Code Spark 1.2",
-      "cost": "subscription",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "model": "muse-spark-1.2",
-      "effort": "xhigh",
-      "timeout": "40m",
-      "max_turns": 120,
-      "models": {
-        "muse-spark-1.2": {
-          "label": "Muse Spark 1.2 (Standard mode, Muse Code subscription)",
-          "data_policy": "Standard mode in Muse Code: the CLI runs with --contributor-mode off, so the content is not used to train Meta models (dev.meta.ai/docs/models.md). Counted against the user's Muse Code subscription, not billed per token.",
-          "efforts": [
-            "xhigh",
-            "high",
-            "medium",
-            "low",
-            "minimal"
-          ],
-          "aliases": [
-            "muse-spark-1.2 muse code"
-          ]
-        }
-      },
-      "aliases": [
-        "mcspark12"
-      ],
-      "notes": "R164 (2026-10-22), the operator: «1.2 ее fallback». mcspark13's run-time fallback, off as a voice. xhigh = the 1.2 ceiling (Muse Code's catalogue lists no max for 1.2). In the Spark 1.2 cascade with ocspark12go / spark12cont / orspark12cont (the same model, Standard vs Contributor mode), so after a round orchestrate skips it when that 1.2 voice already answered - one model is not asked twice."
-    },
-    "ocspark13go": {
-      "read_order": 1,
-      "contributor": true,
-      "_contributor": "2026-10-22 (R165 И-2): the model is muse-spark-1.3-contributor (a training tier, its prompt_suffix says so) - the flag was missing because the census keyed on the channel NAME and label; the operator: «Нельзя читать только моделям, которые бесплатные или обучаются (contributor), остальным можно.»",
-      "kind": "opencode",
-      "panel": "cheap",
-      "vendor": "meta",
-      "enabled": true,
-      "_off_r164": "SUPERSEDED 2026-11-17 by R187 (both Go Contributor Sparks in parallel, on his machine and in the kit). R164 (2026-10-22), the operator: «У меня и в kit spark 1.3 contributor заменить на 1.2 contributor и тоже сделать дефольно активной. Пулочается у меня будет чеерз muse 1.3 max а через opencode 1.2 cont» Off; the Spark Contributor voice is 1.2 now (ocspark12go / spark12cont / orspark12cont). Starts only by name.",
-      "_r179": "R179 (2026-11-09): on, distribution local -> kit - the kit's Spark 1.3 Contributor voice through opencode's Go plan, orspark13cont where that plan is missing (the operator's sentence: ocspark12go's _r179). [SUPERSEDED 2026-11-17 by R187: mcspark13 left this cascade; on the operator's machine ocspark13go runs beside it] On the operator's machine mcspark13 leads this cascade, so his plan does not change.",
-      "distribution": "both",
-      "_r187": "R187 (2026-11-17), the operator: «И пусть на всякий случай у меня и в kit будет 2 паралельно spark contributor по подписке go. Просто если посмотреть бенчмарк по Legal вопросам spark 1.2 лучше чем 1.3 А 1.3 лучше чем 1.2 по ИТ вопросам. ... А стоит contributor дешево, поэтому пусть оба паралельно работают. А у меня плюс еще spark 1.3 max через muse подписку и Wonder в стандартной панели, в идеале конечно что бы работал только по подписке, а не напрямую, если подписка закончилась.» distribution kit -> both: the Spark 1.3 Contributor voice on his machine too, beside ocspark12go and his Muse Code mcspark13 (which left this cascade). A Go failure still does not fall through to a paid copy at run time.",
-      "_distribution": "SUPERSEDED 2026-11-17 (R187: distribution both). LOCAL ONLY: it runs on the operator's own OpenCode Go subscription (opencode's own login for the opencode-go provider). package.py flips enabled to false in the kit tree, so an employee's Spark voice stays ocspark13free.",
-      "label": "OC Spark 1.3 (OpenCode Go)",
-      "cost": "subscription",
-      "fallback": "orspark13cont",
-      "_fallback_r189": "R189 (2026-11-17): Variant A of the kit panels (the operator: «Делать будем в след. итерации для cheap Вариант A»; his order «по подписке opencode go ... а если не работает ... оплата по api»). When this Go voice ends the round with no answer, Spark 1.3 Contributor on OpenRouter (orspark13cont, $0.10 / $0.20 per 1M) gets the same brief once - armed only where OPENROUTER_API_KEY is set. There is no free step: Zen no longer lists a free Spark Contributor (opencode models, 2026-11-17).",
-      "_cost": "OpenCode Go plan, not a charge per call: Muse Spark 1.3 Contributor counts $0.10 in / $0.20 out / $0.002 cached read per 1M tokens against the plan's limits - per 5 hours 20%, per week 50%, per month 100% of the monthly amount, $60 for this model (opencode.ai/docs/go, read 2026-10-08). opencode's store records that figure as the session cost (R146 И-3: $0.0015-0.0019 per one-line call, ~14-18K tokens of opencode's own prompt). With the console's «Use balance» option ON, usage past the limits is charged to the Zen balance instead of being refused (same page).",
-      "fetch_fallback_hint_ref": "mcp_fallback",
-      "model": "opencode-go/muse-spark-1.3-contributor",
-      "_model": "MEASURED R146 И-3 (2026-10-08): `opencode models` (v2.0.24) lists it among 30 opencode-go models; 8 one-line calls answered (D:/Claude Code/runs/r146-i3-spark-go/go_variants.log).",
-      "effort": "xhigh",
-      "_effort": "MEASURED R146 И-3: #max -> `provider.no-route: Variant unavailable for opencode-go/muse-spark-1.3-contributor: max` (2 of 2); xhigh, high, minimal and none all answer - the same ceiling as ocspark13free (R132). xhigh is the top variant opencode accepts, not a measured depth.",
-      "supported_efforts": [
-        "xhigh",
-        "high",
-        "minimal"
-      ],
-      "timeout": "40m",
-      "_timeout": "Same as ocspark13free. A Go run that times out hands the brief to its fallback, which can take up to 40 more minutes after the round.",
-      "_fallback_removed_r154_i3": "R154 И-3 (2026-10-18): `fallback: ocspark13free` removed - that free model is gone from opencode (see ocspark13free._disabled_r154_i3), so the fallback could only fail a second time. No paid channel took its place: a run-time fallback must not start spending on its own. When the Go plan's limit is spent, this voice fails and says so. Was: R146 И-3 (2026-10-08), the operator: «перенесем spark на подписку go а без подписки free как fallback если закончатся деньги и лимиты на аккаунте». The R142 run-time mechanism (run_fallbacks): when this channel ends the round with no answer (failed, under 2000 bytes of text), ocspark13free runs the same brief once after the round. The death the operator named is the plan's limit: the server's GoUsageLimitError, which opencode 2.0.24 files under `provider.quota` together with FreeUsageLimitError, billing_error, insufficient_quota, usage_not_included and creditlimitexceeded (read in its binary: runs/r146-i3-spark-go/oc_bin_quota_set.log); a lapsed plan, a timeout or any other death triggers it too. Both channels sit in the Spark `_cascade_groups` entry, so a round still runs ONE Spark: this one where opencode is installed, ocspark13free otherwise (the kit, where this channel is off). Not run when ocspark13free was excluded (--skip, a route), with --no-fallback, or in --task mode.",
-      "models": {
-        "opencode-go/muse-spark-1.3-contributor": {
-          "label": "Muse Spark 1.3 Contributor (via opencode, OpenCode Go plan)",
-          "data_policy": "Contributor tier through opencode's Go gateway: the payload passes opencode's infrastructure (their terms apply) and lands on Meta's Contributor data terms. Counted against the Go plan's limits, not billed per call.",
-          "aliases": [
-            "opencode-go/muse-spark-1.3-contributor",
-            "oc spark 1.3 go",
-            "opencode spark go"
-          ]
-        }
-      },
-      "aliases": [
-        "ocspark13go"
-      ],
-      "_added": "2026-10-08 (R146 И-3), the operator: «Тогда в след. промте давай перенесем spark на подписку go а без подписку free как fallback если закончатся деньги и лимиты на аккаунте». Why: since 2026-10-05 ocspark13free answered 1 of 9 real rounds - 7 died on opencode's free daily allowance (provider.quota at 0.7-5.8 s; R157: per client, one counter for most free models), 1 mid-run (runs/r146-i3-spark-go/find_spark_runs.log).",
-      "notes": "Spark 1.3 Contributor through the operator's OpenCode Go subscription, on the plan's own quota. The cheap panel's Spark on this machine since R146 И-3. Its free twin ocspark13free is OFF since R154 И-3 (the free model left opencode on 2026-10-17). A Go failure does NOT fall through at run time: the cascade picks ONE member when the plan is made (by readiness), and only a channel's `fallback` field switches channels during a run - this one has none (corrected R154 И-9: the И-6 text said a Go failure falls through). Local only: the kit has no Go channel.",
-      "_prompt_suffix": "R146 И-3: the same training-tier text as ocspark13free (R135) - the same Contributor model.",
-      "bypass_permissions": false
+      "notes": "R209 (2026-12-16): the kit's Ember voice for a user with an OpenRouter key only, and the paid fallback of the two opencode Ember channels.",
+      "must_read": true,
+      "_must_read_doc": "★ R209: see ocember11go._must_read_doc - one voice, four transports."
     },
     "wonder10": {
       "read_order": 1,
@@ -2756,7 +2460,7 @@
     "agy4neon": {
       "read_order": 1,
       "kind": "agy",
-      "panel": "cheap",
+      "panel": "standard",
       "_explicit_only_r195": "SUPERSEDED 2026-11-22 by _panel_r195i2 (it now runs in the standard panel). Was: R195, the operator: «У меня в agy появились новые модели, добавь их тоже и ко мне и в kit, что бы я мог их вызывать по названия. Это gemini 4, argon, neon, carbon.» - by its name only (explicit_only): no panel or group started it.",
       "_panel_r195i2": "R195 И-2 (2026-11-22), the operator: «Да, давай Neon добавил в Standart.» - his answer to R195's offer (Artificial Analysis index: Neon xhigh 61, Argon high 50). Beside agy4argon, not instead of it: `--panel standard` and `--only <group> --panel standard` run it, `--panel cheap` (the default) does not (`panel: standard`; `--only <group>` keeps the panel, R124); its own words still start it alone in any run. Quota: agy's /usage says a group's models share one weekly + one 5-hour limit and «Quota is consumed proportionally to the cost of the tokens» - Neon sits in «Gemini Models» with agy38flash (the cheap panel's Gemini voice), so a Neon review spends the 5-hour window that voice draws on (R195 smoke: 2.2 % of the 5 h, 0.62 % of the week; a real review is several times that - not measured). One run without it: «стандартная панель, не используй неон».",
       "vendor": "google",
@@ -2797,9 +2501,10 @@
         "неон cli",
         "неон в agy"
       ],
-      "notes": "Gemini 4 Neon through the Antigravity subscription CLI (R195) - a standard-panel voice since R195 И-2, beside Gemini 4 Argon. xhigh is its ceiling in agy (no max). It shares the «Gemini Models» weekly + 5-hour quota with Gemini 4 Hydrogen and Gemini 3.8 Flash (agy38flash, the cheap panel's Gemini voice): a long Neon review spends what agy38flash would use. No paid fallback (none is set up for this model).",
+      "notes": "Gemini 4 Neon through the Antigravity subscription CLI (R195) - a standard-panel voice (R195 И-2; in the default cheap panel only from 2026-12-07 to 2026-12-14, R206 -> R208); its words and the agy / gemini groups start it in any run. xhigh is its ceiling in agy (no max). It shares the «Gemini Models» weekly + 5-hour quota with Gemini 4 Hydrogen and Orchestrator (Neon). No paid fallback (none is set up for this model).",
       "_aliases_r200": "R200 (2026-11-29): the Neon words name the VOICE now (group gemini4neon), so in a cheap room «только неон» runs the browser seat; these words name the agy transport itself.",
-      "_panel_r206": "R206 (2026-12-07), the operator: «сделаем neon дефолтом» - the cheap panel's Gemini voice after Antigravity dropped gemini-3.8-flash (2026-11-30). standard includes cheap, so the standard panel keeps it; explicit_only stays absent. The browser twin geminiseat stays explicit_only (R203 И-9) - one Neon voice per default round, through agy. Quota note: Neon, Hydrogen and Orchestrator (Neon) share the «Gemini Models» weekly bucket (R195), so every default cheap round now spends it at xhigh."
+      "_panel_r206": "SUPERSEDED 2026-12-14 by _panel_r208 (back in the standard panel). Was: R206 (2026-12-07), the operator: «сделаем neon дефолтом» - the cheap panel's Gemini voice after Antigravity dropped gemini-3.8-flash (2026-11-30). standard includes cheap, so the standard panel keeps it; explicit_only stays absent. The browser twin geminiseat stays explicit_only (R203 И-9) - one Neon voice per default round, through agy. Quota note: Neon, Hydrogen and Orchestrator (Neon) share the «Gemini Models» weekly bucket (R195), so every default cheap round now spends it at xhigh.",
+      "_panel_r208": "R208 (2026-12-14), the operator: «в других чатах я говорю запусти второе мнение cli cheap и потом запускается и gemini, хотя по дефолту не должно» - back in the standard panel (as R195 И-2 had it), in line with his R203 И-9 ruling for the browser twin («Исключи тогда из дефолта cheap панели»). `--panel cheap` (the default: «второе мнение», «CLI cheap», `--only cli`) runs no Gemini voice; `--panel standard` runs it at xhigh; its own words and the groups agy / gemini still start it in any run («только неон», «дешёвая панель, включая неон», `--only gemini`). Census 2026-12-08..14 (runs/r208-neon-out-of-cheap): all 9 default cheap runs in other projects started it unnamed."
     },
     "agy4hydrogen": {
       "read_order": 2,
@@ -4371,9 +4076,10 @@
   "default_panel": "cheap",
   "_default_panel_is_cheap_SINCE_2026_08_16": "Flipped 2026-08-16 (R45) on the operator's instruction «Дефолт сделай на дешевые», after being offered and declined in R42 and R44. WHAT THE OLD NOTE FEARED, kept because it names the real cost: a cheaper default silently removes codex, kimik3, qwen38max and spark11 from every round launched with no flag - including legal rounds in another project, where the loss is four VENDORS on a question with a filing deadline. A default that quietly spends more is a bug; a default that quietly reviews LESS is also a bug, and the second is harder to notice.\n\nWHY IT IS SAFE TO TAKE NOW, and this is a property of the code rather than a promise: the plan printer is SYMMETRIC. It already prints «--panel standard would ALSO run: codex, kimik3, qwen38max, spark11» on every cheap run, by name, from the same `gain`/`lose` computation that used to print the drop list on standard runs. So the loss the old note called invisible is printed before anything is spent, on every single round, and a reader who wants the four vendors back is told the exact flag. Verified by reading routing.py's panel block, not assumed from the fact that a feature with that name exists.\n\n🔴 WHAT STILL BITES, said plainly: this changes the default for OTHER PROJECTS' scripts too, and a script that passed no --panel now gets 4 vendors fewer without being edited. The mitigation is the printed line, not a guarantee - if a caller pipes the plan to a file nobody reads, the loss is silent again. Pass `--panel standard` explicitly in anything whose value depends on vendor breadth.",
   "ask_default": [
-    "ocspark12go",
-    "spark12cont",
-    "orspark12cont"
+    "ocember11go",
+    "ocember11free",
+    "ember11",
+    "orember11"
   ],
   "_cascade_groups": [
     [
@@ -4381,16 +4087,10 @@
       "orgrok420"
     ],
     [
-      "ocspark12go",
-      "mcspark12",
-      "spark12cont",
-      "orspark12cont"
-    ],
-    [
-      "ocspark13go",
-      "ocspark13free",
-      "spark13cont",
-      "orspark13cont"
+      "ocember11go",
+      "ocember11free",
+      "ember11",
+      "orember11"
     ],
     [
       "mimov26pro",

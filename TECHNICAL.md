@@ -17,9 +17,10 @@ channels that established them. The live roster is `python routing.py`; it has c
 
 | Channel | What it is | Transport | Typical time | Billed against |
 |---|---|---|---|---|
-| **spark** (`http`) | Muse Spark 1.1 | Messages API over HTTPS | 1–5 min | metered API key |
+| **spark** (`http`) | Muse Spark 1.1 (off by default; runs only when named) | Messages API over HTTPS | 1–5 min | metered API key |
+| **ember11** (`http`) | Muse Ember 1.1 | Messages API over HTTPS | 1–5 min | metered API key |
 | **codex** | OpenAI Codex CLI | local subprocess | **7–35 min** | your subscription's heaviest tier |
-| **agy** | Antigravity CLI (Gemini 4 Neon on both panels since 1.129.0; Hydrogen and Carbon by name) | local subprocess | depends on the model (Gemini 3.8 Flash took ~1 min, Argon 17.5 min on one release review; both gone from agy since 2026-11-30) | your Google subscription |
+| **agy** | Antigravity CLI (Gemini 4 Neon in the standard panel, both panels in 1.129.0–1.130.1; Hydrogen and Carbon by name) | local subprocess | depends on the model (Gemini 3.8 Flash took ~1 min, Argon 17.5 min on one release review; both gone from agy since 2026-11-30) | your Google subscription |
 
 Threads, not asyncio: the CLI channels are blocking subprocesses, and on Windows asyncio
 subprocess support depends on the event-loop policy. Threads just work.
@@ -166,7 +167,7 @@ Every model name lives in `channels.json` and nowhere else. Adding, disabling or
 channel is an edit to that file, never to `orchestrate.py`.
 
 ```
---only spark codex          restrict to named channels (any alias works)
+--only ember codex          restrict to named channels (any alias works)
 --skip gemini               exclude
 --set codex=gpt-5.4         pin a specific model
 --route "<free text>"       parse an instruction as written, in Russian or English
@@ -259,7 +260,7 @@ the same record.
 
 ### A refused free allowance is skipped until 00:00 UTC (1.113.7; edges fixed in 1.115.1)
 
-opencode's free MiMo v2.6 Flash, GLM 5.3 Flash and DeepSeek V4.1 Flash (and the retired free Spark)
+opencode's free MiMo v2.6 Flash, GLM 5.3 Flash and DeepSeek V4.1 Flash (and retired free voices: Spark, Nemotron)
 carry one `quota_group` in `channels.json`, `opencode-free`: they behave as one daily allowance of
 requests per network address (measured 2026-10-18/19; the vendor's limiter is not public). The kit
 starts one of them, MiMo Flash. Its `fallback` is GLM 5.3 Flash: run once after the round when
@@ -292,6 +293,13 @@ file and `os.replace`. There is no lock: two rounds writing at the same moment c
 with one quota group, as in this registry, that is one extra start at worst; with two groups a
 stale write can also bring back a refusal another round had just cleared, and that group then
 skips until 00:00 UTC.
+
+### What 1.131.0 changed in a run
+
+- **Muse Ember 1.1 replaces Spark Contributor (R209).** Deleted: `spark12cont`, `spark13cont`, `orspark12cont`, `orspark13cont`, `ocspark12go`, `ocspark13go`, `ocspark13free`, `mcspark12`, `mcspark13`, and the `spark` group (Meta retired the Contributor models on 2026-12-16; the Model API answers 404, opencode 410). Added: `ocember11go` (`opencode-go/muse-ember-1.1`), `ocember11free` (`opencode/muse-ember-1.1-free`, off), `ember11` (`http`, `muse-ember-1.1`), `orember11` (`meta/muse-ember-1.1`), the cascade `[ocember11go, ocember11free, ember11, orember11]` and the `ember` group. Both opencode copies fall back to `orember11`. `must_read` (★) moved to the Ember channels; `ask_default` is the same four.
+- **The Spark words** (`spark`, `спарк`, `http`) are aliases of `spark11` (Muse Spark 1.1 Standard, off) - «только спарк» plans `spark11` alone.
+- **`_free_extras`** no longer adds the named channel's own cascade twins: `--ask-channel ember11` ran `ocember11free` before.
+- **`agy4neon` left the cheap panel (R208)**: it runs in `--panel standard` and when named; `--panel cheap` and `--only cli` plan no Gemini voice.
 
 ### What 1.129.0 changed in a run
 
@@ -509,9 +517,11 @@ skips until 00:00 UTC.
 - **Muse Code** calls pass `--contributor-mode` from the model id (INSTALL.md, Muse Code CLI).
 - **Key files** follow `channel_may_read_keys` (SECURITY.md, «Key and credential files»).
 - **The default line-up.** Grok Build plans `grok-4.6`; MiMo v2.6 Pro (`ormimopro`,
-  `mimov26pro`) and Spark 1.3 Contributor (`spark13cont`, `orspark13cont`, `ocspark13go`) are off
-  and start only by name; the Spark voice is Spark 1.2 Contributor (`spark12cont`, or
-  `orspark12cont` on OpenRouter). A channel meant to be off in the kit is `distribution: both` (or
+  `mimov26pro`) starts only by name. The cheap panel's Meta voice is Muse Ember 1.1 (cascade:
+  `ocember11go` on the Go plan, `ember11` on a Meta key, `orember11` on OpenRouter, which is
+  also the Go voice's run-time fallback; the free copy `ocember11free` is off and runs only when named).
+  Muse Spark 1.1 (`spark11`, Standard price) is off and runs only when named; since R209 the Spark
+  words (`--only spark`, «только спарк») name it. A channel meant to be off in the kit is `distribution: both` (or
   `local`) with `enabled: false`: `package.py` switches a `distribution: kit` channel that is off
   back on.
 
@@ -723,7 +733,7 @@ non-existence claim requires positive evidence of absence, with a URL.
 
 ## 8. Cost discipline
 
-1. **Spark first** for anything a competent researcher with a search engine would settle.
+1. **Ember first** for anything a competent researcher with a search engine would settle.
 2. **agy** when that is inconclusive, for large-context reading, and as the fast sanity check.
 3. **Codex last.** It is for judgement calls and line-level audits of a finished artifact.
    Sending it a lookup wastes half an hour and the most expensive quota you have.
@@ -777,7 +787,7 @@ confirm.
 has verified nothing, whatever its exit code said.
 
 **Know which channel you can audit.** Only the agy channel exposes per-call telemetry
-(`--output-format stream-json` → every tool call and a cited-vs-opened check). Spark reports a
+(`--output-format stream-json` → every tool call and a cited-vs-opened check). Ember (and Spark) report a
 search count. Codex reports nothing at all — for that channel the answer and its URLs are the only
 evidence there is, which is exactly why `--resolve-urls` accepts an answer with no event log.
 

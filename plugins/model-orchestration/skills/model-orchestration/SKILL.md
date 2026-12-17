@@ -74,7 +74,7 @@ changes a decision is in this block.
   `--panel standard` unless the user explicitly asks for the standard panel by name — «стандартная
   панель», «все модели», «all channels», «standard», «full panel». When in doubt, omit `--panel`
   entirely — the code defaults to cheap. The standard panel adds expensive models (Codex, Kimi K3
-  paid, Qwen, Spark Standard) and is slower and costlier.
+  paid, Qwen) and is slower and costlier.
 
 ## 0.3 Reference files — read on demand
 
@@ -267,7 +267,7 @@ anything from source. Three that decide what you do next:
 - **A status field is not evidence.** `agy` reports `SUCCESS` on an empty answer; `codex exec`
   exits 0 on a hard 400; an HTTP 200 can mean only that the request parsed. Judge by the end
   marker and the counters.
-- **`FILTERED` on the Spark probe**: neutralise the phrasing **in the sent copy only**, never on
+- **`FILTERED` on the Ember probe**: neutralise the phrasing **in the sent copy only**, never on
   disk, and strip appendices. Do not retry unchanged.
 - **A channel is off and nothing explains why**: your own settings file, whose path and changed
   fields the plan prints at the top.

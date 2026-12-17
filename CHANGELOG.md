@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.131.0 — 2026-12-17
+
+- **Muse Spark Contributor is gone; the cheap panel's Meta voice is Muse Ember 1.1.** On 2026-12-16 Meta removed the
+  Spark Contributor models: the Model API answers 404 for `muse-spark-1.2-contributor` and `muse-spark-1.3-contributor`,
+  and opencode answers 410. OpenRouter still listed both, and a review sent there was answered by the Standard model
+  `meta/muse-spark-1.2` / `-1.3` at the Standard price ($1.25 / $4.25 per 1M tokens) without saying so. Every Spark
+  Contributor channel is removed. The new voice is Muse Ember 1.1 ($0.07 / $0.35 per 1M tokens, Meta's Standard mode;
+  PRIVACY.md has the terms). Its cascade runs the first transport your machine has: `ocember11go` on the OpenCode Go
+  plan, `ember11` on a Meta key (`MODEL_API_KEY`), `orember11` on OpenRouter (paid; also the Go voice's fallback, once,
+  when the Go plan fails). opencode's free copy `ocember11free` ships off and runs only when named.
+- **Fewer Meta voices.** The cheap panel had two Spark Contributor voices; it now has one Ember voice (7 voices in
+  all with every channel ready).
+- **The Spark words now name Muse Spark 1.1 Standard** (`spark11`, off, $1.25 / $4.25 per 1M tokens, about 18x
+  Ember): «только спарк» runs it. No Spark word starts a cheap Meta voice any more.
+- **Muse Code Spark channels removed.** The Spark models on the Muse Code CLI went with Contributor; Muse Wonder on Muse
+  Code (`mcwonder10cont`) is unchanged and still runs only when named.
+- **`--ask` falls back to Ember.** The one-shot `--ask` form and its fallback use the Ember voices where they used the
+  Spark ones, and `--ask-channel ember11` runs `ember11`: it used to add that channel's own cascade twins and run the
+  free opencode copy instead.
+- **Gemini 4 Neon is back in the standard panel only.** Since 1.130.0 the default cheap panel started it; a plain
+  «second opinion», «CLI cheap» or `--only cli` now runs no Gemini voice. «только неон», «дешёвая панель, включая
+  неон», `--only agy` and `--only gemini` still start it.
+- **PRIVACY.md names what the update commands download and write**: `update_check.py --apply` (and a session start
+  with automatic updates on) downloads this project's release archive from GitHub; `--install-hook` adds a
+  SessionStart entry to `~/.claude/settings.json`; `--auto-update` records your choice; and the two repair scripts,
+  `patch_agy_permissions.py` and `patch_codex_firecrawl.py`, edit the Antigravity and Codex CLIs' own settings files,
+  each after a backup.
+- **The Antigravity page says when a review gets its own permission file**: only from an `agy` that takes
+  `--settings`. An older `agy` runs the review under agy's global permission file, which applies to every agy session.
+- New selftest suites: `suite_r209_ember`, `suite_r208_neon_not_in_default_cheap`.
+
 ## 1.130.1 — 2026-12-10
 
 - **A run log states a permission bypass only when one is on.** Since 1.129.0 Claude Code and Qwen Code run their

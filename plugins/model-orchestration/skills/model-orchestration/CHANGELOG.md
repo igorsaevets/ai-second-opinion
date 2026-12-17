@@ -2,6 +2,37 @@
 
 This copy inside the plugin holds the newest releases only: Anthropic's plugin directory does not inspect a file of 256 KiB or more, and the whole history is larger. The full file is `CHANGELOG.md` at the repository root: https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md
 
+## 1.131.0 — 2026-12-17
+
+- **Muse Spark Contributor is gone; the cheap panel's Meta voice is Muse Ember 1.1.** On 2026-12-16 Meta removed the
+  Spark Contributor models: the Model API answers 404 for `muse-spark-1.2-contributor` and `muse-spark-1.3-contributor`,
+  and opencode answers 410. OpenRouter still listed both, and a review sent there was answered by the Standard model
+  `meta/muse-spark-1.2` / `-1.3` at the Standard price ($1.25 / $4.25 per 1M tokens) without saying so. Every Spark
+  Contributor channel is removed. The new voice is Muse Ember 1.1 ($0.07 / $0.35 per 1M tokens, Meta's Standard mode;
+  PRIVACY.md has the terms). Its cascade runs the first transport your machine has: `ocember11go` on the OpenCode Go
+  plan, `ember11` on a Meta key (`MODEL_API_KEY`), `orember11` on OpenRouter (paid; also the Go voice's fallback, once,
+  when the Go plan fails). opencode's free copy `ocember11free` ships off and runs only when named.
+- **Fewer Meta voices.** The cheap panel had two Spark Contributor voices; it now has one Ember voice (7 voices in
+  all with every channel ready).
+- **The Spark words now name Muse Spark 1.1 Standard** (`spark11`, off, $1.25 / $4.25 per 1M tokens, about 18x
+  Ember): «только спарк» runs it. No Spark word starts a cheap Meta voice any more.
+- **Muse Code Spark channels removed.** The Spark models on the Muse Code CLI went with Contributor; Muse Wonder on Muse
+  Code (`mcwonder10cont`) is unchanged and still runs only when named.
+- **`--ask` falls back to Ember.** The one-shot `--ask` form and its fallback use the Ember voices where they used the
+  Spark ones, and `--ask-channel ember11` runs `ember11`: it used to add that channel's own cascade twins and run the
+  free opencode copy instead.
+- **Gemini 4 Neon is back in the standard panel only.** Since 1.130.0 the default cheap panel started it; a plain
+  «second opinion», «CLI cheap» or `--only cli` now runs no Gemini voice. «только неон», «дешёвая панель, включая
+  неон», `--only agy` and `--only gemini` still start it.
+- **PRIVACY.md names what the update commands download and write**: `update_check.py --apply` (and a session start
+  with automatic updates on) downloads this project's release archive from GitHub; `--install-hook` adds a
+  SessionStart entry to `~/.claude/settings.json`; `--auto-update` records your choice; and the two repair scripts,
+  `patch_agy_permissions.py` and `patch_codex_firecrawl.py`, edit the Antigravity and Codex CLIs' own settings files,
+  each after a backup.
+- **The Antigravity page says when a review gets its own permission file**: only from an `agy` that takes
+  `--settings`. An older `agy` runs the review under agy's global permission file, which applies to every agy session.
+- New selftest suites: `suite_r209_ember`, `suite_r208_neon_not_in_default_cheap`.
+
 ## 1.130.1 — 2026-12-10
 
 - **A run log states a permission bypass only when one is on.** Since 1.129.0 Claude Code and Qwen Code run their
@@ -307,18 +338,6 @@ The free voices' daily-allowance memory, fixed at its edges, and `--ask` without
 - **`--ask` no longer prints Nemotron's answer into your session.** `channels.json` marks every Nemotron channel `never_read` (run it, never read its answer); `--ask` still runs it and prints one line with its answer file instead.
 - Docs: naming a channel on a refused day means its name, an alias, its model id or a `--set` pin (a group word such as "only opencode" does not); PRIVACY describes the state file as it is now; TROUBLESHOOTING says the allowance is counted per network address. On a refused day the cheap panel runs 5 models, the standard one 11, «CLI only» 4 (on a machine with every key and CLI); the README names StepFun's Step among the models.
 
-## 1.115.0 — 2026-10-24
-
-Gemini 4 Argon on the standard panel, Gemini 3.1 Pro off, and «don't use openrouter» that leaves out all of OpenRouter.
-
-- **Gemini 4 Argon joins the standard panel** (`agy4argon`): Google's Gemini 4 Argon through the agy CLI at effort `high`, the top of the low / medium / high agy 1.4.7 offers for it (`xhigh` and `max` exit 1). The cheap panel, the default, does not run it. "gemini 4 cli", «gemini 4 аргон» or `agy4argon` start it alone.
-- **What Argon costs:** no money by itself, but on a Google AI Pro plan it has its own weekly limit, and one review of ours used 22% of it (n=1: a release brief with seven attachments, 17.5 minutes) — about four standard runs a week. Past the limit agy spends AI credits if its «Use AI Credits» setting is on. `--skip agy4argon` leaves it out (README, the standard panel).
-- **`agy31pro` (Gemini 3.1 Pro) is off.** agy 1.4.7 no longer offered `gemini-3.1-pro` on our Google AI Pro account (2026-10-24, «not recognized as a known model»); naming it still starts it, and where the model is gone agy refuses at the start in seconds.
-- **"don't use openrouter" / `--skip openrouter` now leaves out the OpenRouter Spark too.** `orspark12cont` (Muse Spark 1.2 Contributor on OpenRouter, the kit's Spark without a Meta key) was outside the `openrouter` group since 1.113.8, so those words still ran it on your OpenRouter key. A selftest now checks that the group holds every OpenRouter channel.
-- **The update check is once a day:** README, PRIVACY and SECURITY said «at most once a week»; the code checks at most every 24 hours, as INSTALL says.
-- On a machine with every key and CLI the cheap panel stays 6 models, the standard panel is 12 (was 11), «CLI only» 5, «CLI only, standard panel» 7 (was 6); `python routing.py` prints yours. Without the agy CLI the standard plan still lists `agy4argon`, which fails at dispatch with «binary not found»; Argon has no other transport in the kit.
-- The two fixes above came from Gemini 4 Argon's first review (of the 1.113.8 release brief); it refuted the brief's planted false claim, as the six voices before it did.
-
 ## Older releases
 
-179 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).
+180 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).
