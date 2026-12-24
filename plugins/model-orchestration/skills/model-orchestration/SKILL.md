@@ -24,11 +24,10 @@ prerequisite, prints the live version of each CLI, and its last line is the exac
 | install method | `<SKILL_DIR>` |
 |---|---|
 | Claude Code plugin | `${CLAUDE_PLUGIN_ROOT}/skills/model-orchestration` |
-| `install.ps1`/`install.sh` | `~/.claude/skills/model-orchestration`, `~/.agents/skills/model-orchestration`, `~/.config/opencode/skills/model-orchestration` (all three) |
+| `install.ps1`/`install.sh` | `model-orchestration` in `~/.claude/skills/`, `~/.agents/skills/` and `~/.config/opencode/skills/` (all three) |
+| Codex / Antigravity plugin | `~/.codex/plugins/cache/review-channels/model-orchestration/<version>/skills/model-orchestration`; `~/.gemini/config/plugins/model-orchestration/skills/model-orchestration` |
 
-Fallback (no discovery): `python "$HOME/.claude/skills/model-orchestration/orchestrate.py" --ask "question"` (Win: `%USERPROFILE%/.claude/skills/model-orchestration/orchestrate.py`)
-
-Everything here is empirical: each rule exists because it failed at least once, on a real run.
+Fallback (no discovery): `python "$HOME/.claude/skills/model-orchestration/orchestrate.py" --ask "question"` (Windows: `%USERPROFILE%` for `$HOME`)
 
 ---
 
@@ -310,5 +309,4 @@ session, let a fresh context read. Detail: `references/reading-the-answers.md`.
 
 ## 11. Policy rules
 
-Rule A, Rule B and sub-agent discipline: `references/policy.md` (merged from
-`second-opinion-consult`, R115).
+Rule A, Rule B and sub-agent discipline: `references/policy.md`.

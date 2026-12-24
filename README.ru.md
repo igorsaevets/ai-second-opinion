@@ -97,14 +97,14 @@
 | «только мимо флеш», "only mimo flash"; «только глм 5.3 флеш», "only glm 5.3 flash"; «только дипсик флеш», "only deepseek flash" | Тот же голос, что в дешёвой панели, на первом транспорте, который есть на вашей машине (с 1.121.0 сначала подписка OpenCode Go; дешёвая панель ниже). До 1.121.0 «глм 5.3 флеш» на любой машине, в том числе без opencode, запускал бесплатную копию opencode `ocglm53flashfree`, а «дипсик флеш» отклонялся. С 1.120.1: раньше «мимо флеш» запускал платную копию в mimo CLI, "mimo flash" отклонялся, а "glm 5.3 flash" запускал платный GLM 5.3. С 1.122.0 «дипсик флеш» работает и на машине с opencode без подписки Go и без ключа NVIDIA (платная копия; 1.121.0 там отказывал), а в день отказа бесплатной квоты opencode «мимо флеш» и «глм 5.3 флеш» идут на следующий транспорт: GLM — на бесплатную копию NVIDIA при ключе, иначе оба — на свои платные копии (в 1.121.0 в такой день они ничего не запускали) |
 | «только вондер», «muse wonder», "only wonder"; «добавь вондер» | Одна Muse Wonder — по подписке Muse Code, где установлен Muse Code CLI. Без него прогон остановится до любой оплаты и назовёт платные: «только wonder10» (ключ Meta) или «только orwonder» (OpenRouter) запускает выбранный |
 | «only gemini 4 cli», «only agy 3.8 flash», «only agy31pro» | С 1.129.0 останавливаются с ошибкой маршрута: 2026-11-30 Google убрал из Antigravity Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash и 3.1 Pro, и их каналов agy (`agy4argon`, `agy38flash`, `agy36flash`, `agy31pro`) больше нет. Ошибка говорит, что она узнала и какие слова знает; копия Gemini 3.8 Flash в OpenRouter запускается словами «only 3.8 flash api» (ниже, «Только по имени») |
-| «только неон», «only gemini 4 neon», «only neon», «только гидроген», «only gemini 4 hydrogen», «only gemini 4 carbon», «только карбон» | Только эта Gemini 4 через agy, на её потолке (Neon и Hydrogen — xhigh, Carbon — high). Neon — Gemini стандартной панели (в 1.129.0–1.130.1 и дешёвой); Hydrogen и Carbon запускаются только по имени и только там, где их предлагает ваш аккаунт Google. Просто «only gemini 4» останавливается и перечисляет модели Gemini |
+| «только неон», «only gemini 4 neon», «only neon», «только гидроген», «only gemini 4 hydrogen», «only gemini 4 carbon», «только карбон», «только гелий», «only gemini helium» | Только эта модель Gemini через agy, на её потолке (Neon, Hydrogen и Helium — xhigh, Carbon — high). Neon — Gemini стандартной панели (в 1.129.0–1.130.1 и дешёвой); Hydrogen, Carbon и Helium запускаются только по имени и только там, где их предлагает ваш аккаунт Google. Просто «only gemini 4» останавливается и перечисляет модели Gemini |
 | «только опус 4.7», «only opus 4.7», «add opus 4.7» | Claude Opus 4.7 через ваш Claude Code CLI по подписке claude.ai — одна или вместе с дешёвой панелью; где CLI не вошёл по подписке, запуск останавливается до любых трат ([только по имени](#только-по-имени)) |
 | «только глм 5.3», "only glm 5.3" | Только GLM 5.3, через OpenRouter (`orglm53`, платно). «только глм 5.3 флеш» — это GLM 5.3 Flash из дешёвой панели |
 | «только deepseek v4 pro», «добавь deepseek v4 pro» | DeepSeek V4 Pro через OpenRouter (`ordeepseekv4pro`, платно), одна или вместе с дешёвой панелью. С 1.125.0 ни одна панель не запускает её сама |
 | «только qwen», «только qwen 3.8 max» | Qwen 3.8 Max как один голос, как в стандартной панели: Qwen Code CLI, где он установлен и в нём выполнен вход, иначе копия OpenRouter `qwen38max` (платно - план это пишет). «только qwen38max» запускает одну копию OpenRouter, «только qwen cli» - одну CLI-копию |
 | «только gpt 6.1 sol», «только grok 4.6» | То же для GPT-6.1 Sol (Codex, где он установлен) и Grok 4.6 (Grok Build CLI); «только codex» и «только grokbuild» называют сам CLI |
-| «только codex 5.6 sol xhigh» | Codex с этой моделью и этим усилием на этот запуск (low, medium, high, xhigh или max; «ultra» = max) - план печатает усилие, с которым пойдёт |
-| «только codex 6.2 sol», «только гпт 6.2 астра» | GPT-6.2 Sol или GPT-6.2 Astra в вашем Codex CLI (усилия от low до max, без Ultra), на уровне обслуживания Standard, как и любой вызов Codex, - план это пишет. С 1.128.0 одно слово «astra» не называет модель (Astra есть у GPT-6 и у GPT-6.2): пишите «6.2 астра» или «gpt-6 astra» |
+| «только codex 6.2 sol xhigh» | Codex с этой моделью и этим усилием на этот запуск (low, medium, high, xhigh или max; «ultra» = max) - план печатает усилие, с которым пойдёт |
+| «только codex 6.2 sol», «только гпт 6.2 астра», «только codex 6.3 astra max», «только гпт 6.3 астра» | GPT-6.2 Sol, GPT-6.2 Astra или GPT-6.3 Astra (новейшая у OpenAI, вышла 2026-12-11) в вашем Codex CLI (усилия от low до max; без Ultra и без Persistent - это режимы, а не глубина), на уровне обслуживания Standard, как и любой вызов Codex, - план это пишет. С 1.128.0 одно слово «astra» не называет модель (Astra есть у GPT-6, GPT-6.2 и GPT-6.3): пишите «6.3 астра», «6.2 астра» или «gpt-6 astra». GPT-5.6 Sol ушла из Codex 2026-12-23: её слова по-прежнему ставят её в план, с пометкой, а если Codex откажет ей на старте, голос пойдёт на вашей модели Codex по умолчанию |
 | «добавь мимо 2.6 про», «только mimo 2.6 pro», «только мимо про», "only mimo pro" | MiMo v2.6 Pro через OpenRouter (`ormimopro`, платно, ≈ $0.06 за прогон) — вместе с дешёвой панелью или одна. С 1.119.3: раньше «mimo 2.6 pro» запускал выключенный Gemini 3.1 Pro (он отзывался на голое слово «pro»), а MiMo Pro не запускался. Голые слова «pro» и «flash» ничего не называют. «мимо про» и "mimo pro" называют её с 1.120.1 (раньше — старую MiMo v2.5 Pro и бесплатную MiMo Flash) |
 | «не используй openrouter» | Все, кроме каналов OpenRouter |
 
@@ -125,7 +125,7 @@
 | Харнесс | Чей | На чём работает | Его голоса здесь |
 |---|---|---|---|
 | [opencode](https://opencode.ai/docs) | Anomaly | подписка [OpenCode Go](https://opencode.ai/docs/go) ($10 в месяц) или бесплатные модели opencode (OpenCode Zen) | Muse Ember 1.1, MiMo v2.6 Flash, DeepSeek V4.1 Flash, GLM 5.3 Flash, Hy4 |
-| [Antigravity CLI](https://antigravity.google) (`agy`) | Google | аккаунт Google: бесплатно, с недельным лимитом; Google AI Pro и Ultra его поднимают, а Gemini 4 нужна одна из них | Gemini 4 Neon (стандартная панель; в 1.129.0–1.130.1 обе); по имени Gemini 4 Hydrogen и Carbon |
+| [Antigravity CLI](https://antigravity.google) (`agy`) | Google | аккаунт Google: бесплатно, с недельным лимитом; Google AI Pro и Ultra его поднимают, а Gemini 4 нужна одна из них | Gemini 4 Neon (стандартная панель; в 1.129.0–1.130.1 обе); по имени Gemini 4 Hydrogen, Gemini 4 Carbon и Gemini Helium |
 | [Grok Build](https://docs.x.ai/build/overview) (`grok`) | xAI | аккаунт или подписка xAI | Grok 4.6 |
 | [Codex CLI](https://github.com/openai/codex) (`codex`) | OpenAI | подписка ChatGPT | GPT-6.1 Sol |
 | [Qwen Code](https://github.com/QwenLM/qwen-code) (`qwen`) | Alibaba (Qwen) | ваш вход в Qwen Code: подписка или ключ API | Qwen 3.8 Max |
@@ -213,7 +213,8 @@ Muse Wonder ушла из этой панели в 1.113.0, DeepSeek V4 Pro — 
 | Gemini 3.8 Flash (Google), копия через API | OpenRouter (`orgemini38flash`) | нет | high (потолок этой модели) | **платно**: $0.825 / $4.125 (2026-11-13) |
 | MiMo v2.6 Pro (Xiaomi) — выключена | OpenRouter (`ormimopro`) | нет | — | **платно**: $0.435 / $0.87, ≈ $0.06 за прогон (n=9). Выключена с 1.113.8: на неё приходилась почти вся стоимость дешёвой панели, и она была самым медленным голосом |
 | Claude Opus 4.6 [1M] (Anthropic) — выключена | Claude Code CLI (`cclopus46`) | нет | max | подписка Claude. По умолчанию выключена; включённая, с 1.129.0 работает только с веб-инструментами и чтением, если вы не разрешите обход на один запуск ([SECURITY.md](SECURITY.md#permission-controls-in-the-published-kit-since-11290)) |
-| Gemini 4 Hydrogen (Google) | Antigravity CLI (`agy4hydrogen`) | нет | xhigh (потолок) | ваша подписка Google: лимит «Gemini Models», общий с Neon |
+| Gemini 4 Hydrogen (Google) | Antigravity CLI (`agy4hydrogen`) | нет | xhigh (потолок) | ваша подписка Google: лимит «Gemini Models», общий с Neon, Carbon и Helium |
+| Gemini Helium (Google) | Antigravity CLI (`agyhelium`) | нет | xhigh (потолок: agy даёт low, medium, high, xhigh) | ваша подписка Google: тот же лимит «Gemini Models». Более быстрая и дешёвая преемница Hydrogen от Google, в Antigravity с 2026-12-18 |
 | Gemini 4 Carbon (Google) | Antigravity CLI (`agy4carbon`) | нет | high (потолок: agy даёт low, medium, high) | ваша подписка Google: на Google AI Pro предлагается с 2026-11-23. С 1.129.0 запускается только по имени (раньше поставлялась выключенной); где `agy models` её не показывает, голос не запускается, и план пишет почему |
 | Claude Opus 4.7 (Anthropic) | Claude Code CLI (`cclopus47`), только когда он вошёл по подписке claude.ai | нет: без такого входа запуск останавливается и пишет почему, ничего не тратя | max | ваша подписка Claude, сверх неё $0. С 1.129.0 работает только с веб-инструментами и чтением, как `cclopus46`, если вы не разрешите обход на один запуск ([SECURITY.md](SECURITY.md#permission-controls-in-the-published-kit-since-11290)) |
 | Step 5 Preview (StepFun) — выключена | opencode на эндпоинте NVIDIA (`ocstep5previewnv`) | API NVIDIA (`nvstep5preview`, путь без opencode) | max | бесплатно, нужен ключ NVIDIA. Выключена с 1.118.0: в двух наших раундах не уложилась в свои 20 минут |
@@ -450,6 +451,20 @@ Citation existence check (no vendor cost; fetches the cited pages directly):
 /plugin marketplace add igorsaevets/ai-second-opinion
 /plugin install model-orchestration@review-channels
 ```
+
+**Из Codex или Antigravity.** Codex читает этот репозиторий как каталог плагинов, а Antigravity (его
+приложение, IDE и CLI `agy` пользуются одной папкой плагинов) ставит папку плагина по ссылке:
+
+```
+codex plugin marketplace add igorsaevets/ai-second-opinion
+codex plugin add model-orchestration@review-channels
+```
+
+```
+agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration
+```
+
+Обе команды ставят текущий выпуск из `main`; куда каждая кладёт файлы, написано в [INSTALL.md](INSTALL.md).
 
 **2 — Скрипт установки.** Скачайте репозиторий, затем:
 

@@ -97,14 +97,14 @@ In Claude Code with the plugin (and in any agent you gave the line from the top 
 | "only wonder", "muse wonder", «вондер»; "add wonder" | One Muse Wonder, on your Muse Code subscription where the Muse Code CLI is installed. Without it the run stops before paying and names the paid ones: "only wonder10" (Meta key) or "only orwonder" (OpenRouter) runs that one |
 | "only kimi" | The run stops and says why: the cheap panel has no free Kimi since 1.112.0. On the standard panel ("standard panel, only kimi") the Kimi K3 voice runs through OpenRouter, paid. "only kimik3" runs the OpenRouter copy by its name |
 | "only gemini 4 cli", "only agy 3.8 flash", "only agy31pro" | Stop with a route error since 1.129.0: on 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and their agy channels (`agy4argon`, `agy38flash`, `agy36flash`, `agy31pro`) are gone. The error says what it matched and which words it knows; the OpenRouter copy of Gemini 3.8 Flash runs as "only 3.8 flash api" (below, «By name only») |
-| "only gemini 4 neon", "only neon", «только неон», "only gemini 4 hydrogen", «только гидроген», "only gemini 4 carbon", «только карбон» | That Gemini 4 alone through agy, at its ceiling (Neon and Hydrogen xhigh, Carbon high). Neon is the standard panel's Gemini voice (in 1.129.0–1.130.1 the cheap panel's too); Hydrogen and Carbon run only by name, and only where your Google account offers them. A bare "only gemini 4" stops and lists the Gemini models |
+| "only gemini 4 neon", "only neon", «только неон», "only gemini 4 hydrogen", «только гидроген», "only gemini 4 carbon", «только карбон», "only gemini helium", «только гелий» | That Gemini model alone through agy, at its ceiling (Neon, Hydrogen and Helium xhigh, Carbon high). Neon is the standard panel's Gemini voice (in 1.129.0–1.130.1 the cheap panel's too); Hydrogen, Carbon and Helium run only by name, and only where your Google account offers them. A bare "only gemini 4" stops and lists the Gemini models |
 | "only opus 4.7", «только опус 4.7», "add opus 4.7" | Claude Opus 4.7 through your Claude Code CLI on a claude.ai subscription, alone or with the cheap panel; where the CLI is not signed in with a subscription the run stops before spending anything ([by name only](#by-name-only)) |
 | "only glm 5.3", «только глм 5.3» | GLM 5.3 alone, through OpenRouter (`orglm53`, paid). "only glm 5.3 flash" is the cheap panel's GLM 5.3 Flash |
 | "only deepseek v4 pro", "add deepseek v4 pro" | DeepSeek V4 Pro through OpenRouter (`ordeepseekv4pro`, paid), alone or with the cheap panel. Since 1.125.0 no panel starts it by itself |
 | "only qwen", "only qwen 3.8 max" | Qwen 3.8 Max as one voice, like the standard panel: the Qwen Code CLI where it is installed and signed in, else the OpenRouter copy `qwen38max` (paid - the plan says so). "only qwen38max" runs the OpenRouter copy alone, "only qwen cli" the CLI copy alone |
 | "only gpt 6.1 sol", "only grok 4.6" | The same for GPT-6.1 Sol (Codex where it is installed) and Grok 4.6 (the Grok Build CLI); "only codex" and "only grokbuild" name the CLI itself |
-| "only codex 5.6 sol xhigh" | Codex with that model at that effort for this run (low, medium, high, xhigh or max; "ultra" runs max) - the plan prints the effort it will use |
-| "only codex 6.2 sol", "only gpt 6.2 astra", «только гпт 6.2 астра» | GPT-6.2 Sol or GPT-6.2 Astra on your Codex CLI (efforts low to max, no Ultra), at the Standard service tier like every Codex call - the plan says so. Since 1.128.0 the bare "astra" names no model (GPT-6 and GPT-6.2 both have an Astra): say "6.2 astra" or "gpt-6 astra" |
+| "only codex 6.2 sol xhigh" | Codex with that model at that effort for this run (low, medium, high, xhigh or max; "ultra" runs max) - the plan prints the effort it will use |
+| "only codex 6.2 sol", "only gpt 6.2 astra", «только гпт 6.2 астра», "only codex 6.3 astra max", «только гпт 6.3 астра» | GPT-6.2 Sol, GPT-6.2 Astra or GPT-6.3 Astra (OpenAI's newest, out 2026-12-11) on your Codex CLI (efforts low to max; no Ultra and no Persistent, which are modes, not depths), at the Standard service tier like every Codex call - the plan says so. Since 1.128.0 the bare "astra" names no model (GPT-6, GPT-6.2 and GPT-6.3 each have an Astra): say "6.3 astra", "6.2 astra" or "gpt-6 astra". GPT-5.6 Sol left Codex on 2026-12-23: its words still plan it, with a note, and if Codex refuses it at the start the voice runs your default Codex model |
 | "add mimo 2.6 pro", "only mimo 2.6 pro", "only mimo pro", «добавь мимо 2.6 про», «только мимо про» | MiMo v2.6 Pro through OpenRouter (`ormimopro`, paid, ≈ $0.06 a run), with the cheap panel or alone. Since 1.119.3: before, "mimo 2.6 pro" started the retired Gemini 3.1 Pro (it answered to the bare word "pro") and no MiMo Pro. The bare words "pro" and "flash" name nothing. "mimo pro" and «мимо про» name it since 1.120.1 (before: the older MiMo v2.5 Pro and the free MiMo Flash) |
 | "don't use openrouter" | Everything except the OpenRouter channels |
 
@@ -125,7 +125,7 @@ How to read the tables:
 | Harness | Maker | What it runs on | Its voices here |
 |---|---|---|---|
 | [opencode](https://opencode.ai/docs) | Anomaly | the [OpenCode Go](https://opencode.ai/docs/go) plan ($10 a month), or opencode's free models (OpenCode Zen) | Muse Ember 1.1, MiMo v2.6 Flash, DeepSeek V4.1 Flash, GLM 5.3 Flash, Hy4 |
-| [Antigravity CLI](https://antigravity.google) (`agy`) | Google | a Google account: free, with a weekly limit; Google AI Pro and Ultra raise it, and Gemini 4 needs one of them | Gemini 4 Neon (the standard panel; both panels in 1.129.0–1.130.1); by name Gemini 4 Hydrogen and Carbon |
+| [Antigravity CLI](https://antigravity.google) (`agy`) | Google | a Google account: free, with a weekly limit; Google AI Pro and Ultra raise it, and Gemini 4 needs one of them | Gemini 4 Neon (the standard panel; both panels in 1.129.0–1.130.1); by name Gemini 4 Hydrogen, Gemini 4 Carbon and Gemini Helium |
 | [Grok Build](https://docs.x.ai/build/overview) (`grok`) | xAI | an xAI account or plan | Grok 4.6 |
 | [Codex CLI](https://github.com/openai/codex) (`codex`) | OpenAI | a ChatGPT plan | GPT-6.1 Sol |
 | [Qwen Code](https://github.com/QwenLM/qwen-code) (`qwen`) | Alibaba (Qwen) | your Qwen Code sign-in: a plan or an API key | Qwen 3.8 Max |
@@ -209,7 +209,8 @@ Muse Wonder left this panel in 1.113.0 and DeepSeek V4 Pro in 1.125.0: both star
 | Gemini 3.8 Flash (Google), API copy | OpenRouter (`orgemini38flash`) | none | high (this model's ceiling) | **paid**: $0.825 / $4.125 (2026-11-13) |
 | MiMo v2.6 Pro (Xiaomi) — off | OpenRouter (`ormimopro`) | none | — | **paid**: $0.435 / $0.87, ≈ $0.06 a run (n=9). Off since 1.113.8: it was almost all of the cheap panel's cost and its slowest voice |
 | Claude Opus 4.6 [1M] (Anthropic) — off | Claude Code CLI (`cclopus46`) | none | max | a Claude plan. Off by default; when on, since 1.129.0 it runs with web and read tools only, unless you opt in for one run ([SECURITY.md](SECURITY.md#permission-controls-in-the-published-kit-since-11290)) |
-| Gemini 4 Hydrogen (Google) | Antigravity CLI (`agy4hydrogen`) | none | xhigh (the ceiling) | your Google subscription: the «Gemini Models» limit shared with Neon |
+| Gemini 4 Hydrogen (Google) | Antigravity CLI (`agy4hydrogen`) | none | xhigh (the ceiling) | your Google subscription: the «Gemini Models» limit shared with Neon, Carbon and Helium |
+| Gemini Helium (Google) | Antigravity CLI (`agyhelium`) | none | xhigh (the ceiling: agy offers low, medium, high, xhigh) | your Google subscription: the same «Gemini Models» limit. Google's faster, cheaper successor to Hydrogen, in Antigravity since 2026-12-18 |
 | Gemini 4 Carbon (Google) | Antigravity CLI (`agy4carbon`) | none | high (the ceiling: agy offers low, medium, high) | your Google subscription: offered on Google AI Pro since 2026-11-23. Runs only when named since 1.129.0 (it shipped off before); where `agy models` does not list it, the voice is not started and the plan says why |
 | Claude Opus 4.7 (Anthropic) | Claude Code CLI (`cclopus47`), only when it is signed in with a claude.ai subscription | none: without that sign-in the run stops and says why, spending nothing | max | your Claude plan, $0 beyond it. Since 1.129.0 it runs with web and read tools only, like `cclopus46`, unless you opt in for one run ([SECURITY.md](SECURITY.md#permission-controls-in-the-published-kit-since-11290)) |
 | Step 5 Preview (StepFun) — off | opencode on NVIDIA's endpoint (`ocstep5previewnv`) | NVIDIA API (`nvstep5preview`, the route without opencode) | max | free, needs an NVIDIA key. Off since 1.118.0: it ran out of its 20 minutes in two of our rounds |
@@ -448,6 +449,20 @@ Three ways, in order of how much you want to think about it. Full detail in
 /plugin marketplace add igorsaevets/ai-second-opinion
 /plugin install model-orchestration@review-channels
 ```
+
+**From Codex or Antigravity.** Codex reads this repository as a plugin catalog, and Antigravity (its App, IDE
+and `agy` CLI share one plugins folder) installs the plugin folder from its URL:
+
+```
+codex plugin marketplace add igorsaevets/ai-second-opinion
+codex plugin add model-orchestration@review-channels
+```
+
+```
+agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration
+```
+
+Both install the current release from `main`; [INSTALL.md](INSTALL.md) says where each one puts the files.
 
 **2 — Installer script.** Download the repo, then:
 

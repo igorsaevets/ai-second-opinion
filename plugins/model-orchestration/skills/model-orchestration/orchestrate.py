@@ -16188,6 +16188,9 @@ def _pick_ask_channel(reg, key_ready):
     kept by ORDER, not by code. SUPERSEDED order (R209, 2026-12-16 - Meta retired Spark Contributor
     that day): `ask_default` is [ocember11go, ocember11free, ember11, orember11] - Muse Ember 1.1 on
     the Go plan first where it is set up, then opencode's free copy, then Meta's key, then OpenRouter.
+    R209 И-3 (2026-12-17, Igor «И ember у меня должен идти если подписки нет, то через muse code»):
+    the Muse Code copy is second - [ocember11go, mcember11, ocember11free, ember11, orember11];
+    mcember11 is distribution local, so a kit skips it (it ships off).
     R69's point stands: a kit user whose only key is OPENROUTER_API_KEY gets the Ember voice
     (orember11) instead of a preflight failure on a channel they cannot run.
     """

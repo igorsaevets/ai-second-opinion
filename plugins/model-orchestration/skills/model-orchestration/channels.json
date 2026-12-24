@@ -46,6 +46,7 @@
         "mcwonder10cont",
         "mcwonder10",
         "ocember11go",
+        "mcember11",
         "ocember11free",
         "ember11",
         "orember11"
@@ -63,6 +64,7 @@
       "label": "every Muse Ember 1.1 voice, on all transports",
       "channels": [
         "ocember11go",
+        "mcember11",
         "ocember11free",
         "ember11",
         "orember11"
@@ -81,7 +83,8 @@
       "channels": [
         "agy4neon",
         "agy4hydrogen",
-        "agy4carbon"
+        "agy4carbon",
+        "agyhelium"
       ],
       "_lost_the_gemini_aliases_2026_08_07": "🔴 This group used to answer to `gemini` / `джемини` / `гемини`, and on 2026-08-07 that became a lie the moment a Gemini arrived on a different transport. «не используй gemini» would have dropped two of three Gemini channels and left the third running - the failure mode where a word keeps working, keeps printing a plan, and silently means less than it used to. The vendor words now belong to the `gemini` group below, which is the family; `agy` stays the TRANSPORT. Same disease as `_model_was_decorative` and the dispatch literals: a name that used to describe the thing and no longer does.",
       "_membership_updated_2026_08_13": "agy37flash added round 36; UPGRADED to agy38flash R80 (2026-09-03). `label` renamed from «both» to «all» because there are three now - the same rot as calling `agy` a synonym for `gemini` once a second transport arrived. A group's label has to describe its actual contents.",
@@ -98,6 +101,7 @@
         "agy4neon",
         "agy4hydrogen",
         "agy4carbon",
+        "agyhelium",
         "geminiseat",
         "orgemini36flash",
         "orgemini38flash",
@@ -441,9 +445,11 @@
         "agy4neon",
         "agy4hydrogen",
         "agy4carbon",
+        "agyhelium",
         "grokbuild",
         "qwen38maxcli",
         "mcwonder10cont",
+        "mcember11",
         "mcwonder10",
         "ochy4go",
         "ocember11go",
@@ -487,7 +493,8 @@
       "label": "every channel that runs through the Muse Code CLI (Meta's subscription)",
       "channels": [
         "mcwonder10",
-        "mcwonder10cont"
+        "mcwonder10cont",
+        "mcember11"
       ],
       "_added_r164": "R164 (2026-10-22): «musecode» / «muse code» were ALIASES of mcwonder10cont, the one Muse Code channel until now - with Spark on Muse Code «только muse code» would have started Wonder and no Spark (R154 И-6's opencode class). The words name the transport now; Wonder stays explicit_only, so the word starts mcspark13 and a Wonder only by its own name.",
       "aliases": [
@@ -637,6 +644,48 @@
       "must_read": true,
       "_must_read_doc": "★ R209 (2026-12-16): moved to the Ember voice from spark12cont, retired that day with all of Spark Contributor. Ember 1.1 took Spark's seat as Meta's cheap voice in the cheap panel, so the instruction's second half follows it; whether Ember is the STRONGEST voice there is not measured yet (no panel had run it on 2026-12-16). All four transports carry the flag: one runs per round (_cascade_groups). The original text: Idea 3 (the operator, 2026-09-01): «читать ИИ самому самую умную, если запустил standart панель. А в cheap panel читать самому Spark». The ordering session reads THIS channel's answer ITSELF, whatever the context pressure - never delegated to a sub-agent, never dropped for room. Consumed by write_handoff only (sorts the ★ row first within its tier and prints the mandatory-minimum rule); never sent to any vendor; move the flag as models rotate.",
       "bypass_permissions": false
+    },
+    "mcember11": {
+      "read_order": 1,
+      "contributor": false,
+      "kind": "musecode",
+      "panel": "cheap",
+      "vendor": "meta",
+      "enabled": false,
+      "distribution": "local",
+      "_distribution": "R209 И-3 (2026-12-17), the operator: «И ember у меня должен идти если подписки нет, то через muse code». «У меня» is his machine: local, so the kit build ships this channel OFF and a kit install keeps the Ember order [ocember11go, ocember11free, ember11, orember11]. Who gets a channel is his call.",
+      "label": "Muse Code Ember 1.1",
+      "cost": "subscription",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "model": "muse-ember-1.1",
+      "effort": "max",
+      "_effort": "Measured 2026-12-17 with Muse Code 1.5.0 (runs/r209-meta-models/i3/probe_musecode_i3.out): `--reasoning-effort max` with `--contributor-mode off` answered OK (24 208 in / 102 out / 94 reasoning tokens); `ultra` is NOT a higher rung here - stderr «reasoning effort ultra is not available (gate ultra_reasoning_effort is closed); using xhigh». Max is Meta's ceiling and default for Ember (see ocember11go._effort).",
+      "timeout": "40m",
+      "max_turns": 120,
+      "models": {
+        "muse-ember-1.1": {
+          "label": "Muse Ember 1.1 (Standard mode, Muse Code subscription)",
+          "data_policy": "Standard mode in Muse Code: the CLI runs with --contributor-mode off (the id has no -contributor suffix), so the content is not used to train Meta models (dev.meta.ai/docs/models.md). Counted against the user's Muse Code subscription, not billed per token.",
+          "efforts": [
+            "max",
+            "xhigh",
+            "high",
+            "medium",
+            "low",
+            "minimal"
+          ],
+          "aliases": [
+            "muse-ember-1.1 muse code"
+          ]
+        }
+      },
+      "aliases": [
+        "mcember11",
+        "mcember"
+      ],
+      "notes": "R209 И-3 (2026-12-17): Muse Ember 1.1 on the operator's Muse Code subscription - the second transport of the Ember voice on his machine: the cascade runs it when the OpenCode Go copy (ocember11go) cannot run there, and his overlay makes it ocember11go's run-time fallback. Probe that day: a made-up model id was refused («does not exist or you lack access»), muse-ember-1.1 answered in Standard mode; the Muse Code weekly allowance read 86 % used that hour.",
+      "must_read": true,
+      "_must_read_doc": "★ R209 И-3: the Ember voice's must_read (ocember11go._must_read_doc) follows it onto this transport - a new channel of an existing model copies that model's reading rule in the same commit."
     },
     "ocember11free": {
       "read_order": 1,
@@ -2115,16 +2164,15 @@
           ],
           "_efforts_source": "R141: OpenAI's model page AND the server's own list in the 400 for `minimal` (2026-10-04) gave none..max. R178 (2026-11-13): Codex's own catalog (~/.codex/models_cache.json, codex-cli 0.167.2) lists low..max (+ ultra, see gpt-5.6-sol `_ultra_r178`) and no none - the ladder follows what Codex offers."
         },
-        "gpt-5.6-sol": {
-          "label": "GPT-5.6 Sol",
-          "_lost_the_bare_5.6_alias_2026_08_14": "🔴 THIS MODEL USED TO ANSWER TO A BARE `5.6`, and round 38 removed it the moment a SECOND 5.6 model entered the registry (openai/gpt-5.6-terra-pro). Third instance of one class in a single round, after the `openai` alias on this same channel and the `gemini` group on 2026-08-07: a name is unambiguous only until the thing it names gets a sibling, and nothing fails when it stops being so. This one was not theoretical - it broke the exact sentence the operator asked to support. In «используй все модели и 5.6 Terra Pro» the scanner consumed `terra pro` first, leaving `5.6` free to match HERE, so the route reported «mentions codex» and refused. `5.6 sol`, `5.6-sol`, `sol` and `соль` all still work and none of them is ambiguous. A bare version number shared by two models cannot route, and the right answer is to stop accepting it rather than to guess.",
-          "_lost_the_bare_sol_alias_2026_08_19": "🔴 FOURTH INSTANCE OF ONE CLASS, ON THIS SAME MODEL, AND THE SECOND TIME IT HAS BEEN THIS EXACT ENTRY. R38 removed the bare `5.6` from here when openai/gpt-5.6-terra-pro arrived; R54 removes the bare `sol` and `соль` because openai/gpt-5.6-SOL-PRO arrived, and `sol` now names two different models on two different transports - this subscription CLI and a metered OpenRouter channel that is explicit-only precisely so it cannot start by accident. Leaving it would mean «используй sol» quietly resolving to the cheap subscription voice while a human who meant the expensive one watched a plan that named neither ambiguity. `gpt-5.6-sol`, `5.6 sol` and `5.6-sol` all survive and none of them is ambiguous: the alias index sorts LONGEST FIRST, so «5.6 sol pro» is consumed whole by the Sol Pro entry before `5.6 sol` can match a prefix of it. The general rule, now written down for the fourth time: a name is unambiguous only until the thing it names gets a sibling, and NOTHING FAILS when it stops being so - the router keeps working and silently means less than it used to.",
-          "_marketing_spelling_r141": "R141 (2026-10-04) added `gpt-5.6 sol`: OpenAI's own spelling «GPT-5.6 Sol» lowercases to `gpt-5.6 sol`, where `5.6 sol` cannot match (a `-` stands before it) but the NEW `6 sol` of gpt-6-sol can (a `.` before it is not a word character). Without this alias «только codex GPT-5.6 Sol» ran GPT-6 Sol; before R141 the same words were refused loudly (R90). Fifth instance of the sibling class above.",
+        "gpt-6.3-astra": {
+          "label": "GPT-6.3 Astra",
           "aliases": [
-            "gpt-5.6-sol",
-            "gpt-5.6 sol",
-            "5.6 sol",
-            "5.6-sol"
+            "gpt-6.3-astra",
+            "gpt-6.3 astra",
+            "6.3 astra",
+            "6.3-astra",
+            "6.3 астра",
+            "6.3-астра"
           ],
           "efforts": [
             "low",
@@ -2132,9 +2180,7 @@
             "high",
             "xhigh",
             "max"
-          ],
-          "_efforts_source": "R178 (2026-11-13): Codex's own catalog - supported_reasoning_levels in ~/.codex/models_cache.json (codex-cli 0.167.2, fetched 2026-11-13T13:34:40Z): low, medium, high, xhigh, max, ultra. Until R178 this ladder said none..xhigh («same generation as gpt-5.5, assumed, not probed»), so a run asked for max was CLAMPED to xhigh (dry run, runs/r178-route-residuals/dry_codex_before.out); the operator saw Max in the Codex CLI and Codex Desktop on 2026-11-09.",
-          "_ultra_r178": "Codex also lists `ultra` for gpt-6.1-sol, gpt-6-astra, gpt-6-sol and gpt-5.6-sol, in its own words «Maximum reasoning with automatic task delegation» - the depth of max plus sub-agents Codex starts by itself. It is not in any `efforts` list, so the harness never sends it: whether a panel voice should delegate is the operator's decision (R178). Settled 2026-11-13 by the owner: «Ultra не включать.» (do not switch Ultra on) - no ladder carries it. No run here has measured it."
+          ]
         },
         "gpt-6.2-astra": {
           "label": "GPT-6.2 Astra",
@@ -2176,6 +2222,28 @@
           ],
           "_efforts_source": "R141 (2026-10-04): OpenAI's model page AND the server's own 400 for `minimal` («Supported values are: 'low', 'medium', 'high', 'xhigh', and 'max'») - NO `none`. The 09-13 entry listed `none` by assumption: that probe tested max only.",
           "_lost_the_bare_astra_alias_r190_i11": "R190 И-11 (2026-12-01): the bare «astra» / «астра» named THIS model until a second Astra arrived. They had already misrouted before it was listed: «only gpt 6.2 astra» ran GPT-6 Astra in silence - «6.2» dropped, «astra» matched here (i11/phrases_before.out). Same class as the bare `5.6` (round 38) and `openai`: a name is unambiguous only until the thing it names gets a sibling. Now «codex astra» stops on a word not in the registry; say «6 astra» or «6.2 astra»."
+        },
+        "gpt-5.6-sol": {
+          "label": "GPT-5.6 Sol",
+          "_lost_the_bare_5.6_alias_2026_08_14": "🔴 THIS MODEL USED TO ANSWER TO A BARE `5.6`, and round 38 removed it the moment a SECOND 5.6 model entered the registry (openai/gpt-5.6-terra-pro). Third instance of one class in a single round, after the `openai` alias on this same channel and the `gemini` group on 2026-08-07: a name is unambiguous only until the thing it names gets a sibling, and nothing fails when it stops being so. This one was not theoretical - it broke the exact sentence the operator asked to support. In «используй все модели и 5.6 Terra Pro» the scanner consumed `terra pro` first, leaving `5.6` free to match HERE, so the route reported «mentions codex» and refused. `5.6 sol`, `5.6-sol`, `sol` and `соль` all still work and none of them is ambiguous. A bare version number shared by two models cannot route, and the right answer is to stop accepting it rather than to guess.",
+          "_lost_the_bare_sol_alias_2026_08_19": "🔴 FOURTH INSTANCE OF ONE CLASS, ON THIS SAME MODEL, AND THE SECOND TIME IT HAS BEEN THIS EXACT ENTRY. R38 removed the bare `5.6` from here when openai/gpt-5.6-terra-pro arrived; R54 removes the bare `sol` and `соль` because openai/gpt-5.6-SOL-PRO arrived, and `sol` now names two different models on two different transports - this subscription CLI and a metered OpenRouter channel that is explicit-only precisely so it cannot start by accident. Leaving it would mean «используй sol» quietly resolving to the cheap subscription voice while a human who meant the expensive one watched a plan that named neither ambiguity. `gpt-5.6-sol`, `5.6 sol` and `5.6-sol` all survive and none of them is ambiguous: the alias index sorts LONGEST FIRST, so «5.6 sol pro» is consumed whole by the Sol Pro entry before `5.6 sol` can match a prefix of it. The general rule, now written down for the fourth time: a name is unambiguous only until the thing it names gets a sibling, and NOTHING FAILS when it stops being so - the router keeps working and silently means less than it used to.",
+          "_marketing_spelling_r141": "R141 (2026-10-04) added `gpt-5.6 sol`: OpenAI's own spelling «GPT-5.6 Sol» lowercases to `gpt-5.6 sol`, where `5.6 sol` cannot match (a `-` stands before it) but the NEW `6 sol` of gpt-6-sol can (a `.` before it is not a word character). Without this alias «только codex GPT-5.6 Sol» ran GPT-6 Sol; before R141 the same words were refused loudly (R90). Fifth instance of the sibling class above.",
+          "aliases": [
+            "gpt-5.6-sol",
+            "gpt-5.6 sol",
+            "5.6 sol",
+            "5.6-sol"
+          ],
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "_efforts_source": "R178 (2026-11-13): Codex's own catalog - supported_reasoning_levels in ~/.codex/models_cache.json (codex-cli 0.167.2, fetched 2026-11-13T13:34:40Z): low, medium, high, xhigh, max, ultra. Until R178 this ladder said none..xhigh («same generation as gpt-5.5, assumed, not probed»), so a run asked for max was CLAMPED to xhigh (dry run, runs/r178-route-residuals/dry_codex_before.out); the operator saw Max in the Codex CLI and Codex Desktop on 2026-11-09.",
+          "_ultra_r178": "Codex also lists `ultra` for gpt-6.1-sol, gpt-6-astra, gpt-6-sol and gpt-5.6-sol, in its own words «Maximum reasoning with automatic task delegation» - the depth of max plus sub-agents Codex starts by itself. It is not in any `efforts` list, so the harness never sends it: whether a panel voice should delegate is the operator's decision (R178). Settled 2026-11-13 by the owner: «Ultra не включать.» (do not switch Ultra on) - no ladder carries it. No run here has measured it.",
+          "retired": "2026-12-23"
         },
         "gpt-5.5": {
           "label": "GPT-5.5",
@@ -2227,7 +2295,8 @@
       "_lost_the_openai_alias_2026_08_14": "🔴 This channel used to answer to `openai`, and round 38 moved that word to the new `openai` GROUP the moment a second OpenAI channel (orgpt56terrapro) arrived. Identical reasoning to agy's _lost_the_gemini_aliases_2026_08_07, and deliberately caught BEFORE it could mislead rather than after: a vendor word must name the family, and a channel name must name the transport. `--only openai` now means both OpenAI voices; `--only codex` still means this one.",
       "notes": "Strategic questions and final line-level audits only. Never send it a lookup. Reports no tool telemetry of any kind, so the citation-existence audit is the only instrument that works on it.",
       "fallback": "asgpt61sol",
-      "_fallback_r190": "R190: when this subscription voice fails in a round, the paid relay copy runs after the round (asgpt61sol -> wkgpt61sol). The operator ordered the paid relays after the subscriptions himself (17.11), which supersedes for this voice the older «never route around an exhausted limit with a key»."
+      "_fallback_r190": "R190: when this subscription voice fails in a round, the paid relay copy runs after the round (asgpt61sol -> wkgpt61sol). The operator ordered the paid relays after the subscriptions himself (17.11), which supersedes for this voice the older «never route around an exhausted limit with a key».",
+      "_models_r210": "R210 (2026-12-23), the operator: «Проверь у нас есть во втором новые модели в codex Astra 6.3 Max и другие модели актуальные Sol ... Добавь если нету.» Codex's own catalog (~/.codex/models_cache.json, fetched 2026-12-23T23:19:15Z by codex 0.180.0; runs/r210-codex-agy-models/codex_catalog_r210.out): gpt-6.3-astra is priority 1, «Our most capable and intuitive model.», levels low..max + ultra + persistent; OpenAI (openai.com/index/introducing-gpt-6-3-astra/, learn.chatgpt.com/docs/whats-new/gpt-63-astra, read 2026-12-23): released 2026-12-11 in ChatGPT and Codex for Plus, Pro, Business, Edu and Enterprise. Live on the operator's ChatGPT login 2026-12-23 (live_gpt-6.3-astra_max.out): effort max with service_tier default answered OK in 8.5 s. Its ladder stops at max like every model here: ultra («Maximum reasoning with automatic task delegation») stays out (the operator 2026-11-13: «Ultra не включать.»), and so does persistent («Keep working on long-running tasks»: OpenAI says it can work for hours, sometimes more than a day) - a mode, not a depth (my decision, R210). gpt-5.6-sol: the catalog marks it hidden with retirement_at 2026-12-23T20:00:00Z and «Switch to GPT-6.2 Sol to continue working in Codex»; it still answered at 23:2xZ the same day (live_gpt-5.6-sol_low.out; which model served it is not reported), so it stays nameable with the retired NOTE and leaves the fallback list. Not added: gpt-6.1-terra, gpt-6-luna, gpt-5.6-luna (listed lighter models) and the hidden gpt-reserve / codex-auto-review / gpt-5.6-terra - not asked for."
     },
     "asgpt61sol": {
       "read_order": 1,
@@ -2587,6 +2656,48 @@
       ],
       "notes": "Gemini 4 Carbon through the Antigravity CLI (R195): OFF - agy does not offer it on the operator's account. Naming it starts it: where agy has no such model it refuses at start in seconds, spends nothing and prints the models the account has; where agy offers it (see _disabled_r195), it runs. Its effort ladder is not measured: High is the only rung agy's changelog names.",
       "_enabled_r206": "R206 (2026-12-07), the operator: «проверь что Carbon в списке тоже есть» - it is: live `agy models` on agy 1.5.25 lists gemini-4-carbon low/medium/high on his Pro plan (was Ultra-only at R195, 22.11). Ladder measured today by the CLI's own refusal: «gemini-4-carbon has no \"xhigh\" effort (available: low, medium, high)»; t374 (07.12) ran it by name at high, 806 s, answered. Stays explicit_only - by name, like agy4hydrogen; the default voice is agy4neon (the operator, R206). The max tier resolves to high, this model's own top."
+    },
+    "agyhelium": {
+      "read_order": 2,
+      "kind": "agy",
+      "panel": "standard",
+      "explicit_only": true,
+      "_explicit_only_r210": "R210 (2026-12-23): by its name only, like agy4hydrogen - no panel, group or `--only <group>` starts it; its own words below do, here and in the kit. Not in the operator's message (he named Neon and Carbon High, both present); added because it is the new model in his agy, as R195 added Hydrogen beside Neon (my decision).",
+      "vendor": "google",
+      "enabled": true,
+      "_added_r210": "Measured 2026-12-23 on agy 1.6.3 (runs/r210-codex-agy-models/): `agy models` lists gemini-helium-{low,medium,high,xhigh}; `agy -p ping --model gemini-helium --effort max` -> «gemini-helium has no \"max\" effort (available: low, medium, high, xhigh)» (refused before any turn); `agy usage --json`: «Gemini Models» group = Gemini Neon, Gemini Carbon, Gemini Helium, Gemini Hydrogen, Orchestrator (Neon), Orchestrator (Carbon) - one weekly + one 5-hour limit. Google (blog.google «Introducing Gemini Helium», antigravity.google/blog/gemini-helium-in-google-antigravity, read 2026-12-23): released 2026-12-18 to all users across the Antigravity app, CLI and IDE extensions; four thinking levels Low..Extra High; the faster, cheaper successor of Hydrogen (matches Hydrogen's top score at its High setting with over 40% fewer output tokens).",
+      "bypass_permissions": false,
+      "_bypass_permissions": "R210: the same mechanics as the other agy channels (R88, R114; kit/SECURITY.md).",
+      "label": "agy Gemini Helium",
+      "cost": "mid",
+      "model": "gemini-helium",
+      "agent": "deep-researcher",
+      "_one_model_per_call": "agy runs one model per call, so each Gemini model is its own channel (R39, R195).",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "models": {
+        "gemini-helium": {
+          "label": "Gemini Helium",
+          "aliases": [
+            "gemini-helium",
+            "gemini helium",
+            "джемини гелиум",
+            "джемини гелий",
+            "helium",
+            "гелиум",
+            "гелий"
+          ],
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ]
+        }
+      },
+      "aliases": [
+        "agyhelium"
+      ],
+      "notes": "Gemini Helium through the Antigravity subscription CLI (R210), by name only. xhigh is its ceiling in agy (no max). Same «Gemini Models» quota as Neon, Carbon and Hydrogen. No paid fallback."
     },
     "kimik3": {
       "read_order": 1,
@@ -4077,6 +4188,7 @@
   "_default_panel_is_cheap_SINCE_2026_08_16": "Flipped 2026-08-16 (R45) on the operator's instruction «Дефолт сделай на дешевые», after being offered and declined in R42 and R44. WHAT THE OLD NOTE FEARED, kept because it names the real cost: a cheaper default silently removes codex, kimik3, qwen38max and spark11 from every round launched with no flag - including legal rounds in another project, where the loss is four VENDORS on a question with a filing deadline. A default that quietly spends more is a bug; a default that quietly reviews LESS is also a bug, and the second is harder to notice.\n\nWHY IT IS SAFE TO TAKE NOW, and this is a property of the code rather than a promise: the plan printer is SYMMETRIC. It already prints «--panel standard would ALSO run: codex, kimik3, qwen38max, spark11» on every cheap run, by name, from the same `gain`/`lose` computation that used to print the drop list on standard runs. So the loss the old note called invisible is printed before anything is spent, on every single round, and a reader who wants the four vendors back is told the exact flag. Verified by reading routing.py's panel block, not assumed from the fact that a feature with that name exists.\n\n🔴 WHAT STILL BITES, said plainly: this changes the default for OTHER PROJECTS' scripts too, and a script that passed no --panel now gets 4 vendors fewer without being edited. The mitigation is the printed line, not a guarantee - if a caller pipes the plan to a file nobody reads, the loss is silent again. Pass `--panel standard` explicitly in anything whose value depends on vendor breadth.",
   "ask_default": [
     "ocember11go",
+    "mcember11",
     "ocember11free",
     "ember11",
     "orember11"
@@ -4088,6 +4200,7 @@
     ],
     [
       "ocember11go",
+      "mcember11",
       "ocember11free",
       "ember11",
       "orember11"

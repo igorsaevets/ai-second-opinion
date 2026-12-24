@@ -2,6 +2,26 @@
 
 This copy inside the plugin holds the newest releases only: Anthropic's plugin directory does not inspect a file of 256 KiB or more, and the whole history is larger. The full file is `CHANGELOG.md` at the repository root: https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md
 
+## 1.132.0 — 2026-12-24
+
+- **Codex: GPT-6.3 Astra by name; GPT-5.6 Sol retired.** Codex's model catalog lists `gpt-6.3-astra` first (efforts
+  low to max) and retired `gpt-5.6-sol` on 2026-12-23 at 20:00 UTC, naming `gpt-6.2-sol` as its upgrade. The `codex`
+  channel knows GPT-6.3 Astra now: «codex 6.3 astra», «gpt 6.3 astra», «гпт 6.3 астра» run it, up to `max` (Codex's
+  `ultra` and `persistent` modes are not sent). GPT-5.6 Sol is marked retired: its words still plan it, with a
+  «retired from Codex» note and a served fallback model. The kit's Codex default is unchanged.
+- **Antigravity: Gemini Helium by name.** agy 1.6.3 offers `gemini-helium` (low to xhigh). The new channel
+  `agyhelium` runs it at `xhigh` and only when named («gemini helium», «гелий», «helium»); no panel starts it.
+  Helium shares Antigravity's «Gemini Models» weekly quota with Neon, Carbon and Hydrogen.
+- **Installing from Codex or Antigravity is documented.** README (EN / RU / ZH) and INSTALL.md (Method 1b, the new
+  Method 1c) give the commands that install the plugin from this repository: `codex plugin marketplace add
+  igorsaevets/ai-second-opinion` + `codex plugin add model-orchestration@review-channels`, and `agy plugin install
+  https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration`. Both were measured on
+  2026-12-24 (codex-cli 0.179.0, agy 1.6.3). SKILL.md's `<SKILL_DIR>` table names the folder each one installs into.
+- **`mcember11`: Muse Ember 1.1 on a Muse Code subscription**, on the maintainer's machine only; it ships disabled
+  in the kit, so a kit panel does not change.
+- **1.131.0's Muse Code line corrected.** The Muse Code Spark channels did not «go with Contributor»: they still
+  worked and were removed on the maintainer's word. The 1.131.0 entry below, INSTALL.md and TECHNICAL.md say so.
+
 ## 1.131.0 — 2026-12-17
 
 - **Muse Spark Contributor is gone; the cheap panel's Meta voice is Muse Ember 1.1.** On 2026-12-16 Meta removed the
@@ -16,8 +36,11 @@ This copy inside the plugin holds the newest releases only: Anthropic's plugin d
   all with every channel ready).
 - **The Spark words now name Muse Spark 1.1 Standard** (`spark11`, off, $1.25 / $4.25 per 1M tokens, about 18x
   Ember): «только спарк» runs it. No Spark word starts a cheap Meta voice any more.
-- **Muse Code Spark channels removed.** The Spark models on the Muse Code CLI went with Contributor; Muse Wonder on Muse
-  Code (`mcwonder10cont`) is unchanged and still runs only when named.
+- **Muse Code Spark channels removed.** `mcspark13` and `mcspark12` ran Muse Spark 1.3 / 1.2 in Standard mode on a Muse
+  Code subscription, on the maintainer's machine only (off in the kit). They still worked: they were removed because
+  the comparison they existed for (Spark's depth on Muse Code against the direct copies) was no longer needed.
+  (Corrected after the release: this line first said they «went with Contributor».) Muse Wonder on Muse Code
+  (`mcwonder10cont`) is unchanged and still runs only when named.
 - **`--ask` falls back to Ember.** The one-shot `--ask` form and its fallback use the Ember voices where they used the
   Spark ones, and `--ask-channel ember11` runs `ember11`: it used to add that channel's own cascade twins and run the
   free opencode copy instead.
@@ -325,19 +348,6 @@ What the cheap panel found in 1.115.1: the reading list still sent you to Nemotr
 - **Each write of the state file uses its own temporary file**, so two runs ending at the same moment no longer write through one shared `<file>.tmp` (there is still no lock).
 - **The `provider.quota` hint and the README no longer quote opencode's FAQ figure** («200 requests/day»): opencode removed it on 2026-10-21. Our own measurement stands, and the allowance can change.
 
-## 1.115.1 — 2026-10-24
-
-The free voices' daily-allowance memory, fixed at its edges, and `--ask` without Nemotron's answer in your session.
-
-- **A run that crosses 00:00 UTC no longer costs the free voice the next day.** A refusal of opencode's free allowance is now stamped with the start of the part of the run it came in (the round, its retry or its fallback), never later than the refusal; one from a part that began before 00:00 UTC is not kept, since the allowance has reset by then. Until 1.115.0 a refusal at 23:58 UTC written at 00:04 kept MiMo v2.6 Flash out the whole next day.
-- **One run no longer clears another run's newer refusal.** The state file now records when each refusal was written (`recorded`), and an answer from the group clears only a refusal written before its own run began.
-- **The messages say what really happened.** The state file's folder is created when missing, and every `QUOTA:` line and note says whether the refusal was remembered, cleared or could not be cleared (naming the file to delete); until 1.115.0 they promised a skip the run had not written. Every refused voice gets the note, not only the first; the last minute before 00:00 UTC reads «under 1 min», not «0 h 00 min».
-- **No other channel falls back into a group refused in the same run, and a refused call is not auto-retried.**
-- **`python routing.py` shows today's `[skip]` too**, as a run does.
-- **`--ask` names whom it really asks.** The line «--ask goes to N channel(s)» is read off the final plan: on a refused day it no longer counts the skipped MiMo Flash or a twin that does not start, and «not started:» says why.
-- **`--ask` no longer prints Nemotron's answer into your session.** `channels.json` marks every Nemotron channel `never_read` (run it, never read its answer); `--ask` still runs it and prints one line with its answer file instead.
-- Docs: naming a channel on a refused day means its name, an alias, its model id or a `--set` pin (a group word such as "only opencode" does not); PRIVACY describes the state file as it is now; TROUBLESHOOTING says the allowance is counted per network address. On a refused day the cheap panel runs 5 models, the standard one 11, «CLI only» 4 (on a machine with every key and CLI); the README names StepFun's Step among the models.
-
 ## Older releases
 
-180 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).
+181 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).

@@ -91,6 +91,10 @@ The same plugin folder carries a native Antigravity manifest (`.antigravity-plug
 agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration
 ```
 
+Measured on 2026-12-24 with agy 1.6.3: the command exits 0, prints «Installed to
+~/.gemini/config/plugins/model-orchestration», and `agy plugin list` then shows `model-orchestration`
+with its version.
+
 The Antigravity App, the Antigravity IDE and the `agy` CLI read the same plugins folder
 (`~/.gemini/config/plugins/`), so one install serves all three. To update, run the same command again: it
 replaces the installed copy. `agy plugin validate <the same URL>` checks the folder without installing it. The
@@ -108,6 +112,28 @@ python <skill folder>/patch_agy_permissions.py --free-shell
 
 It removes that one rule only, backs the file up first (`--revert` restores it), and refuses on an agy without
 `--settings`.
+
+---
+
+## Method 1c — Codex plugin (`codex` CLI)
+
+Codex reads this repository's plugin catalog (`.claude-plugin/marketplace.json`) as it is. Two commands:
+
+```
+codex plugin marketplace add igorsaevets/ai-second-opinion
+codex plugin add model-orchestration@review-channels
+```
+
+`codex plugin list` then shows `model-orchestration@review-channels  installed, enabled  <version>`. The skill
+is in `~/.codex/plugins/cache/review-channels/model-orchestration/<version>/skills/model-orchestration/`
+(under `$CODEX_HOME` instead of `~/.codex` when that is set), and Codex shows it to the model as
+`model-orchestration:model-orchestration`. Run `python <that folder>/doctor.py` once: its last line is the run
+command with that folder filled in.
+
+Measured on 2026-12-24 with codex-cli 0.179.0: both commands exit 0 and install the release on `main`, and
+`codex debug prompt-input` (it renders the model's input and sends nothing) lists the skill, while a Codex home
+without the plugin does not. `codex plugin marketplace upgrade` refreshes the catalog's snapshot (Codex's own
+help text); updating an installed copy to a newer release that way is not measured yet.
 
 ---
 
@@ -778,8 +804,8 @@ this in `~/.claude/model-orchestration.local.json`:
 { "channels": { "mcwonder10cont": { "explicit_only": false } } }
 ```
 
-The registry also holds Wonder Standard (`mcwonder10`), which ships switched off and starts when you name it or switch it on in your settings file; `musecode` /
-«muse code» is a group word, and like every group it runs only the members that are on. (The Muse Code channels for Muse Spark 1.3 and 1.2, `mcspark13` and `mcspark12`, were removed on 2026-12-16 when Meta retired the Spark Contributor models.)
+The registry also holds Wonder Standard (`mcwonder10`) and Ember 1.1 on Muse Code (`mcember11`, the maintainer's second link of the Ember cascade), which ship switched off and start when you name them or switch them on in your settings file; `musecode` /
+«muse code» is a group word, and like every group it runs only the members that are on. (The Muse Code channels for Muse Spark 1.3 and 1.2, `mcspark13` and `mcspark12`, were removed on 2026-12-16 on the maintainer's word. They still worked; Meta's retirement of the Spark Contributor models that day did not touch them.)
 
 ### Codex CLI
 
@@ -881,7 +907,7 @@ The standard panel's Qwen 3.8 Max runs through the Qwen Code CLI (`qwen38maxcli`
 
 ### Antigravity CLI (Gemini)
 
-**Gemini 4 (since 1.126.0; 1.129.0).** **Neon** (`agy4neon`, xhigh) is the standard panel's Gemini voice (in 1.129.0–1.130.1 the cheap panel's too; a default cheap run now has no Gemini voice, "add neon" adds it); **Hydrogen** (`agy4hydrogen`, xhigh) and **Carbon** (`agy4carbon`, high) run only by name. On 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and their agy channels are gone. Neon needs Google AI Pro or Ultra: Google listed it for neither free accounts nor Google AI Plus (read 2026-11-22); Carbon has been offered on Google AI Pro since 2026-11-23 (low, medium, high). Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon and Hydrogen share agy's «Gemini Models» limit (a 5-hour window and a week).
+**Gemini 4 (since 1.126.0; 1.129.0).** **Neon** (`agy4neon`, xhigh) is the standard panel's Gemini voice (in 1.129.0–1.130.1 the cheap panel's too; a default cheap run now has no Gemini voice, "add neon" adds it); **Hydrogen** (`agy4hydrogen`, xhigh), **Carbon** (`agy4carbon`, high) and **Gemini Helium** (`agyhelium`, xhigh; in Antigravity since 2026-12-18, «только гелий» / "only gemini helium") run only by name. On 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and their agy channels are gone. Neon needs Google AI Pro or Ultra: Google listed it for neither free accounts nor Google AI Plus (read 2026-11-22); Carbon has been offered on Google AI Pro since 2026-11-23 (low, medium, high). Before a round the harness reads `agy models` once (free): a Gemini voice whose model your account does not list is not started, named or not, and the plan says so. Neon, Carbon, Helium and Hydrogen share agy's «Gemini Models» limit (a 5-hour window and a week; `agy usage --json` on agy 1.6.3, measured 2026-12-23).
 
 ```
 agy --version

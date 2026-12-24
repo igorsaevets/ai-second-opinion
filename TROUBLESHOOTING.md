@@ -239,7 +239,7 @@ finished its turn but its process did not exit, so the tool stopped it and kept 
 
 agy checks the model against the list your Google account offers before it starts anything: exit 1 in seconds, nothing spent. `agy models` prints that list (agy fetches it from Google per account). On 2026-10-24 agy 1.4.7 offered our Google AI Pro account Gemini 4 Argon and Gemini 3.8 Flash and no Gemini 3.1 Pro, so `agy31pro` ships off since 1.115.0; on 2026-11-30 Google withdrew Gemini 4 Argon, Gemini 3.8 Flash, 3.6 Flash and 3.1 Pro from Antigravity, and since 1.129.0 their channels are gone. The same error for `gemini-4-neon` means your account does not offer Neon (it needs Google AI Pro or Ultra): `--skip agy4neon`, or switch it off in your settings file.
 
-Gemini 4 Neon and Hydrogen share agy's «Gemini Models» limit (Gemini 4 Argon, gone from agy since 2026-11-30, had its own); `agy -p /usage --output-format json` shows what is left without spending anything. When a limit is used up and agy's «Use AI Credits» setting is on, agy goes on with AI credits (`/credits`).
+Gemini 4 Neon, Carbon, Hydrogen and Gemini Helium share agy's «Gemini Models» limit (Gemini 4 Argon, gone from agy since 2026-11-30, had its own); `agy usage --json` (agy 1.6.3) or `agy -p /usage --output-format json` shows what is left without spending anything. In Git Bash the second form needs `MSYS_NO_PATHCONV=1` in front: otherwise the shell turns `/usage` into a Windows path, and agy answers it as an ordinary prompt, which does spend quota. When a limit is used up and agy's «Use AI Credits» setting is on, agy goes on with AI credits (`/credits`).
 
 ### "It worked yesterday"
 

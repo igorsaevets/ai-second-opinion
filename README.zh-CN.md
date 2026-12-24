@@ -70,7 +70,7 @@
 | [OpenRouter](https://openrouter.ai) 密钥 `OPENROUTER_API_KEY`（[怎么设置](INSTALL.md#openrouter--openrouter_api_key)） | 付费席位：标准档里的 Kimi K3、GLM 5.3，以及没有 Qwen Code CLI 时的 Qwen 3.8 Max；没有免费路线时的付费备用路线；只在点名时运行的 DeepSeek V4 Pro、Grok 4.20 Reasoning 等 | 按 token 付费；充值时 OpenRouter 收 5.5% 手续费 |
 | [opencode](https://opencode.ai/docs) CLI：`npm install -g @opencode/cli` | 免费席位 MiMo v2.6 Flash（小米）和 GLM 5.3 Flash（Z.ai / 智谱），共用一份每日免费额度；有 [OpenCode Go](https://opencode.ai/docs/go) 套餐时，这两个再加上 Muse Ember 1.1、DeepSeek V4.1 Flash 和 Hy4（腾讯混元）都优先走套餐（DeepSeek 需要先在 OpenCode 控制台改一项设置，见英文 README） | 免费模型免费；Go 套餐每月 $10 |
 | NVIDIA 密钥 `NVIDIA_NIM_API_KEY`（[怎么设置](INSTALL.md#nvidia--nvidia_nim_api_key)） | NVIDIA 官方接口上的免费席位：DeepSeek V4.1 Flash 和 Nemotron 3 Ultra | 免费（约每分钟 40 次请求） |
-| Antigravity CLI（`agy`），用 Google 账号登录，并**运行一次** `patch_agy_permissions.py`，否则回答是空的（[说明](INSTALL.md#antigravity-cli-gemini)） | Gemini 4 Neon（标准档的 Gemini 声音；1.129.0–1.130.1 期间经济档也用它；Google 已于 2026-11-30 从 Antigravity 下架 Gemini 3.8 Flash）；Gemini 4 Hydrogen 和 Carbon 按名运行 | Gemini 4 需要 Google AI Pro 或 Ultra 订阅；你的账号不提供该模型时，这个声音不会启动，计划会写明 |
+| Antigravity CLI（`agy`），用 Google 账号登录，并**运行一次** `patch_agy_permissions.py`，否则回答是空的（[说明](INSTALL.md#antigravity-cli-gemini)） | Gemini 4 Neon（标准档的 Gemini 声音；1.129.0–1.130.1 期间经济档也用它；Google 已于 2026-11-30 从 Antigravity 下架 Gemini 3.8 Flash）；Gemini 4 Hydrogen、Gemini 4 Carbon 和 Gemini Helium 按名运行 | Gemini 4 需要 Google AI Pro 或 Ultra 订阅；你的账号不提供该模型时，这个声音不会启动，计划会写明 |
 | Grok Build CLI，运行 `grok login`（[说明](INSTALL.md#grok-build-cli)） | 带实时网页搜索的 Grok 4.6 | xAI 账号或套餐 |
 | Codex CLI，用 ChatGPT 账号登录（[说明](INSTALL.md#codex-cli)） | 标准档里的 GPT-6.1 Sol | ChatGPT 套餐 |
 | [Qwen Code](https://github.com/QwenLM/qwen-code) CLI，设置里指定 `qwen3.8-max` | 标准档里的 Qwen 3.8 Max，走你自己的 Qwen 登录 | 你的 Qwen 套餐或 API 密钥 |
@@ -91,7 +91,7 @@
 | "second opinion, CLI only" | 只运行经济档里的 CLI 智能体 |
 | "standard panel" 或 "all models"（参数 `--panel standard`） | **标准档评审团**：12 个模型 = 经济档 + Gemini 4 Neon、GPT-6.1 Sol、Kimi K3、Qwen 3.8 Max、GLM 5.3 |
 | "only codex"、"only qwen"、"only gpt 6.1 sol"（参数 `--only codex`） | 只运行点名的那一个 |
-| "only codex 6.2 sol"、"only gpt 6.2 astra" | 用你的 Codex CLI 运行 GPT-6.2 Sol 或 GPT-6.2 Astra（effort 从 low 到 max，不含 Ultra），和每次 Codex 调用一样使用 Standard 服务等级，计划里会写明。从 1.128.0 起，单独的 "astra" 不再指代任何模型（GPT-6 和 GPT-6.2 都有 Astra）：请写 "6.2 astra" 或 "gpt-6 astra" |
+| "only codex 6.2 sol"、"only gpt 6.2 astra"、"only codex 6.3 astra max" | 用你的 Codex CLI 运行 GPT-6.2 Sol、GPT-6.2 Astra 或 GPT-6.3 Astra（OpenAI 最新模型，2026-12-11 发布；effort 从 low 到 max，不含 Ultra 和 Persistent，它们是模式而不是推理深度），和每次 Codex 调用一样使用 Standard 服务等级，计划里会写明。从 1.128.0 起，单独的 "astra" 不再指代任何模型（GPT-6、GPT-6.2 和 GPT-6.3 都有 Astra）：请写 "6.3 astra"、"6.2 astra" 或 "gpt-6 astra"。GPT-5.6 Sol 已于 2026-12-23 从 Codex 下架：点它的名字仍会排进计划并附说明；如果 Codex 在启动时拒绝它，这个声音改用你的默认 Codex 模型 |
 | "only gemini 4 carbon"、"only opus 4.7"、"add deepseek v4 pro" | 只在点名时才运行的模型：单独运行（only）或加入经济档（add） |
 | "don't use openrouter"（参数 `--skip openrouter`） | 除 OpenRouter 通道外的所有通道 |
 
@@ -123,7 +123,7 @@
 | Kimi K3（月之暗面） | OpenRouter | 付费，每次约 $1.38 |
 | GLM 5.3（Z.ai / 智谱） | OpenRouter | 付费，每次约 $0.19 |
 
-**只在点名时运行**（任何评审团都不会自动带上它们）：Grok 4.20 Reasoning、Muse Wonder、DeepSeek V4 Pro、GLM 5.3 FlashX Legal、Gemini 4 Hydrogen、Gemini 4 Carbon、Claude Opus 4.7（走 Claude Code 的 claude.ai 订阅）以及 Gemini 3.8 Flash 的 OpenRouter 副本。默认关闭：MiMo v2.6 Pro、Claude Opus 4.6、Step 5 Preview。Google 于 2026-11-30 从 Antigravity 下架了 Gemini 4 Argon、Gemini 3.8 Flash、3.6 Flash 和 3.1 Pro，自 1.129.0 起它们的 agy 通道已删除。
+**只在点名时运行**（任何评审团都不会自动带上它们）：Grok 4.20 Reasoning、Muse Wonder、DeepSeek V4 Pro、GLM 5.3 FlashX Legal、Gemini 4 Hydrogen、Gemini 4 Carbon、Gemini Helium（2026-12-18 进入 Antigravity）、Claude Opus 4.7（走 Claude Code 的 claude.ai 订阅）以及 Gemini 3.8 Flash 的 OpenRouter 副本。默认关闭：MiMo v2.6 Pro、Claude Opus 4.6、Step 5 Preview。Google 于 2026-11-30 从 Antigravity 下架了 Gemini 4 Argon、Gemini 3.8 Flash、3.6 Flash 和 3.1 Pro，自 1.129.0 起它们的 agy 通道已删除。
 
 价格、限额、备用路线和每个通道的细节都在英文 [README.md](README.md) 的“Panels”一节里。🔴 **不要从文档里数通道：** 数字由 `channels.json` 决定，几乎每周都在变；`python routing.py` 打印的才是当前清单，而且不花钱。
 
@@ -233,6 +233,20 @@ Citation existence check (no vendor cost; fetches the cited pages directly):
 /plugin marketplace add igorsaevets/ai-second-opinion
 /plugin install model-orchestration@review-channels
 ```
+
+**从 Codex 或 Antigravity 安装。** Codex 会把本仓库当作插件目录读取；Antigravity（其应用、IDE 和 `agy`
+命令行共用同一个插件文件夹）可以按 URL 安装插件文件夹：
+
+```
+codex plugin marketplace add igorsaevets/ai-second-opinion
+codex plugin add model-orchestration@review-channels
+```
+
+```
+agy plugin install https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration
+```
+
+两种方式都会安装 `main` 上的当前版本；各自把文件放在哪里，见 [INSTALL.md](INSTALL.md)。
 
 **2 — 安装脚本。** 下载仓库，然后：
 

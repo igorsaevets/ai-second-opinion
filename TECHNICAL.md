@@ -20,7 +20,7 @@ channels that established them. The live roster is `python routing.py`; it has c
 | **spark** (`http`) | Muse Spark 1.1 (off by default; runs only when named) | Messages API over HTTPS | 1–5 min | metered API key |
 | **ember11** (`http`) | Muse Ember 1.1 | Messages API over HTTPS | 1–5 min | metered API key |
 | **codex** | OpenAI Codex CLI | local subprocess | **7–35 min** | your subscription's heaviest tier |
-| **agy** | Antigravity CLI (Gemini 4 Neon in the standard panel, both panels in 1.129.0–1.130.1; Hydrogen and Carbon by name) | local subprocess | depends on the model (Gemini 3.8 Flash took ~1 min, Argon 17.5 min on one release review; both gone from agy since 2026-11-30) | your Google subscription |
+| **agy** | Antigravity CLI (Gemini 4 Neon in the standard panel, both panels in 1.129.0–1.130.1; Hydrogen, Carbon and Gemini Helium by name) | local subprocess | depends on the model (Gemini 3.8 Flash took ~1 min, Argon 17.5 min on one release review; both gone from agy since 2026-11-30) | your Google subscription |
 
 Threads, not asyncio: the CLI channels are blocking subprocesses, and on Windows asyncio
 subprocess support depends on the event-loop policy. Threads just work.
@@ -294,9 +294,26 @@ with one quota group, as in this registry, that is one extra start at worst; wit
 stale write can also bring back a refusal another round had just cleared, and that group then
 skips until 00:00 UTC.
 
+### What 1.132.0 changed in a run
+
+- **`codex`**: model `gpt-6.3-astra` added (efforts low..max; Codex's `ultra` and `persistent` are not sent).
+  `gpt-5.6-sol` carries `retired: "2026-12-23"` and leaves `routing.served_alternatives`: a pin on it still
+  plans, with «NOTE: … was retired from Codex on 2026-12-23» and a served fallback. The kit default
+  (`gpt-6.1-sol`, `xhigh`) is unchanged.
+- **`agyhelium`** (new, kind agy): `gemini-helium` at `xhigh`, its top (agy refuses `max`); `explicit_only`, panel
+  standard; the groups `agy`, `gemini` and `cli` hold it, and a group or panel run prints «🔴 agyhelium was NOT
+  started».
+- **`mcember11`** (new, distribution local): Ember through Muse Code, second in the Ember cascade on the
+  maintainer's machine; the kit's registry carries it with `enabled: false`.
+- **Install paths** (documents only, no code change): a Codex plugin install puts the skill in
+  `~/.codex/plugins/cache/review-channels/model-orchestration/<version>/skills/model-orchestration` (`$CODEX_HOME` if set), and Codex lists it as
+  `model-orchestration:model-orchestration`; `agy plugin install <URL>` puts it in
+  `~/.gemini/config/plugins/model-orchestration/skills/model-orchestration`. `doctor.py` run from the Codex copy prints READY and the run
+  command with that folder filled in (measured 2026-12-24).
+
 ### What 1.131.0 changed in a run
 
-- **Muse Ember 1.1 replaces Spark Contributor (R209).** Deleted: `spark12cont`, `spark13cont`, `orspark12cont`, `orspark13cont`, `ocspark12go`, `ocspark13go`, `ocspark13free`, `mcspark12`, `mcspark13`, and the `spark` group (Meta retired the Contributor models on 2026-12-16; the Model API answers 404, opencode 410). Added: `ocember11go` (`opencode-go/muse-ember-1.1`), `ocember11free` (`opencode/muse-ember-1.1-free`, off), `ember11` (`http`, `muse-ember-1.1`), `orember11` (`meta/muse-ember-1.1`), the cascade `[ocember11go, ocember11free, ember11, orember11]` and the `ember` group. Both opencode copies fall back to `orember11`. `must_read` (★) moved to the Ember channels; `ask_default` is the same four.
+- **Muse Ember 1.1 replaces Spark Contributor (R209).** Deleted: `spark12cont`, `spark13cont`, `orspark12cont`, `orspark13cont`, `ocspark12go`, `ocspark13go`, `ocspark13free`, `mcspark12`, `mcspark13`, and the `spark` group (Meta retired the Contributor models on 2026-12-16; the Model API answers 404, opencode 410. `mcspark12` / `mcspark13`, Standard-mode Spark on a Muse Code subscription, still worked: they went on the maintainer's word, not with Contributor). Added: `ocember11go` (`opencode-go/muse-ember-1.1`), `ocember11free` (`opencode/muse-ember-1.1-free`, off), `ember11` (`http`, `muse-ember-1.1`), `orember11` (`meta/muse-ember-1.1`), the cascade `[ocember11go, ocember11free, ember11, orember11]` and the `ember` group. Both opencode copies fall back to `orember11`. `must_read` (★) moved to the Ember channels; `ask_default` is the same four.
 - **The Spark words** (`spark`, `спарк`, `http`) are aliases of `spark11` (Muse Spark 1.1 Standard, off) - «только спарк» plans `spark11` alone.
 - **`_free_extras`** no longer adds the named channel's own cascade twins: `--ask-channel ember11` ran `ocember11free` before.
 - **`agy4neon` left the cheap panel (R208)**: it runs in `--panel standard` and when named; `--panel cheap` and `--only cli` plan no Gemini voice.

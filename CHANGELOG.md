@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.132.0 — 2026-12-24
+
+- **Codex: GPT-6.3 Astra by name; GPT-5.6 Sol retired.** Codex's model catalog lists `gpt-6.3-astra` first (efforts
+  low to max) and retired `gpt-5.6-sol` on 2026-12-23 at 20:00 UTC, naming `gpt-6.2-sol` as its upgrade. The `codex`
+  channel knows GPT-6.3 Astra now: «codex 6.3 astra», «gpt 6.3 astra», «гпт 6.3 астра» run it, up to `max` (Codex's
+  `ultra` and `persistent` modes are not sent). GPT-5.6 Sol is marked retired: its words still plan it, with a
+  «retired from Codex» note and a served fallback model. The kit's Codex default is unchanged.
+- **Antigravity: Gemini Helium by name.** agy 1.6.3 offers `gemini-helium` (low to xhigh). The new channel
+  `agyhelium` runs it at `xhigh` and only when named («gemini helium», «гелий», «helium»); no panel starts it.
+  Helium shares Antigravity's «Gemini Models» weekly quota with Neon, Carbon and Hydrogen.
+- **Installing from Codex or Antigravity is documented.** README (EN / RU / ZH) and INSTALL.md (Method 1b, the new
+  Method 1c) give the commands that install the plugin from this repository: `codex plugin marketplace add
+  igorsaevets/ai-second-opinion` + `codex plugin add model-orchestration@review-channels`, and `agy plugin install
+  https://github.com/igorsaevets/ai-second-opinion/tree/main/plugins/model-orchestration`. Both were measured on
+  2026-12-24 (codex-cli 0.179.0, agy 1.6.3). SKILL.md's `<SKILL_DIR>` table names the folder each one installs into.
+- **`mcember11`: Muse Ember 1.1 on a Muse Code subscription**, on the maintainer's machine only; it ships disabled
+  in the kit, so a kit panel does not change.
+- **1.131.0's Muse Code line corrected.** The Muse Code Spark channels did not «go with Contributor»: they still
+  worked and were removed on the maintainer's word. The 1.131.0 entry below, INSTALL.md and TECHNICAL.md say so.
+
 ## 1.131.0 — 2026-12-17
 
 - **Muse Spark Contributor is gone; the cheap panel's Meta voice is Muse Ember 1.1.** On 2026-12-16 Meta removed the
@@ -14,8 +34,11 @@
   all with every channel ready).
 - **The Spark words now name Muse Spark 1.1 Standard** (`spark11`, off, $1.25 / $4.25 per 1M tokens, about 18x
   Ember): «только спарк» runs it. No Spark word starts a cheap Meta voice any more.
-- **Muse Code Spark channels removed.** The Spark models on the Muse Code CLI went with Contributor; Muse Wonder on Muse
-  Code (`mcwonder10cont`) is unchanged and still runs only when named.
+- **Muse Code Spark channels removed.** `mcspark13` and `mcspark12` ran Muse Spark 1.3 / 1.2 in Standard mode on a Muse
+  Code subscription, on the maintainer's machine only (off in the kit). They still worked: they were removed because
+  the comparison they existed for (Spark's depth on Muse Code against the direct copies) was no longer needed.
+  (Corrected after the release: this line first said they «went with Contributor».) Muse Wonder on Muse Code
+  (`mcwonder10cont`) is unchanged and still runs only when named.
 - **`--ask` falls back to Ember.** The one-shot `--ask` form and its fallback use the Ember voices where they used the
   Spark ones, and `--ask-channel ember11` runs `ember11`: it used to add that channel's own cascade twins and run the
   free opencode copy instead.

@@ -1899,11 +1899,17 @@ def suite_settings_and_upgrade():
     # SUPERSEDED R164: «the Spark 1.2 Contributor voice» - Meta retired Spark Contributor.
     _oc = pristine["channels"].get("ocember11go") or {}
     _ors = pristine["channels"].get("orember11") or {}
+    # R209 И-3 (2026-12-17): ask_default's second entry is mcember11 (Muse Code, kind musecode) - on in the source
+    # (distribution local), off in a built kit. With opencode and http skipped the source picks it; a kit falls
+    # through to the OpenRouter twin. SUPERSEDED: «the OR twin is the fallback» in both layouts.
+    _mce = pristine["channels"].get("mcember11") or {}
     # With predicate rejecting both opencode and http kinds (simulating no binary, no META key):
-    _expect_no_oc_http = "orember11" if _ors.get("enabled") else "ocember11go"
+    _expect_no_oc_http = ("mcember11" if _mce.get("enabled") else "orember11" if _ors.get("enabled")
+                          else "ocember11go")
     check(o._pick_ask_channel(pristine, lambda ch: ch.get("kind") not in ("opencode", "http"))
           == _expect_no_oc_http,
-          "shipped registry: when both opencode and http are skipped, OR twin is the fallback",
+          "shipped registry: when both opencode and http are skipped, the Muse Code copy (where it is on) or the OR "
+          "twin is the fallback",
           "expected " + _expect_no_oc_http)
     # Key-readiness: the predicate reads the right env var per kind; CLI kinds need none.
     _saved_env = o._env_key
@@ -3112,8 +3118,12 @@ def suite_panels():
     _R209_GONE = ("RETIRED - deleted from the registry (R209). Meta retired Spark Contributor on 2026-12-16 (API 404, "
                   "opencode 410 ModelDeprecated «Use muse-ember-1.1 instead», OpenRouter served Standard under the "
                   "contributor id). Igor: «Заменить на ember 1.1 в opencode»")
-    _R209_MC = (_R209_GONE + "; the Muse Code Sparks: «...уже нет цели сравнивать, что напрямую effort больше был, "
-                "то наверное тогда ее удаляем»")
+    # R209 И-3 (2026-12-17): the Muse Code Sparks were NOT retired by Meta - Standard-mode Spark on Igor's Muse Code
+    # subscription, alive, removed on his word. SUPERSEDED: «_R209_GONE + ...», which gave them Contributor's reason.
+    # The RETIRED prefix stays: in this ledger it means «gone from the registry for good» (_retired below reads it).
+    _R209_MC = ("RETIRED from the registry (R209) - not by Meta: Standard-mode Spark 1.3 / 1.2 on Igor's Muse Code "
+                "subscription, still working when deleted (Meta's 2026-12-16 Contributor retirement did not touch "
+                "them). Igor: «...уже нет цели сравнивать, что напрямую effort больше был, то наверное тогда ее удаляем»")
     PANEL_EVENTS = [
         # (when, ADD|REMOVE, channel, why - who decided and on what evidence)
         ("R200 2026-11-29", "ADD", "geminiseat",
@@ -3375,6 +3385,10 @@ def suite_panels():
         ("R209 2026-12-16", "ADD", "orember11",
          "R209: the Ember voice through OpenRouter (kit) - the last link of the cascade and the Go copy's run-time "
          "fallback."),
+        ("R209 2026-12-17", "ADD", "mcember11",
+         "Igor R209 И-3: «И ember у меня должен идти если подписки нет, то через muse code» - Ember 1.1 on his Muse "
+         "Code subscription (Standard mode, max): the Ember cascade's second link, and through his settings file the "
+         "Go copy's run-time fallback. distribution local: off in the kit."),
     ]
     # The fold. Last event per channel wins; order is the file's order, which is why the list is
     # append-only. `ADDED_TO_CHEAP_SINCE` / `REMOVED_FROM_CHEAP_SINCE` keep their names because
@@ -8500,6 +8514,8 @@ def main():
                   suite_r144_qwen_salvage, suite_r144_i7_qwen_hotfix,
                   suite_r146_corrupted_output,
                   suite_r209_ember,
+                  suite_r209_i3_ember_muse_code,
+                  suite_r210_codex63_agy_helium,
                   suite_r146_i4_tokens,
                   suite_r148_i2_out_guard,
                   suite_r149_muse_wonder,
@@ -8577,6 +8593,7 @@ def main():
                   suite_r204_i3_opencode_review, suite_r204_i4_notice_and_kimi,
                   suite_r204_i9_editions, suite_r204_i13_log_lines, suite_r204_i14_opencode_directive,
                   suite_r204_i15b_directory_text, suite_r204_i15_stranger_registry_load,
+                  suite_r204_i17_openai_edition,
                   suite_r208_neon_not_in_default_cheap,
                   suite_r206_i2_r139_attribution, suite_r205_i2_reading_and_money,
                   suite_r168_i3_free_transports,
@@ -14891,6 +14908,10 @@ def suite_r209_ember():
     (g) diagnose() explains a Go-plan quota death and no longer says the Go voice has no fallback;
     (h) _free_extras for `--ask-channel ember11` never adds its own cascade twin ocember11free (it displaced the named
         channel, 2026-12-16); CONTROL: the other free channels still join.
+    R209 И-3 (2026-12-17): Igor «И ember у меня должен идти если подписки нет, то через muse code» - mcember11 (Muse
+    Code, off in the kit) is the cascade's and ask_default's second entry: [ocember11go, mcember11, ocember11free,
+    ember11, orember11]; (a) and (d) check that list (E5). SUPERSEDED: the four-member cascade above.
+    suite_r209_i3_ember_muse_code holds the Muse Code link.
     """
     import concurrent.futures as cf
     import copy as _copy
@@ -14900,6 +14921,7 @@ def suite_r209_ember():
     reg = rt.load_registry(overlay=False)
     ch = reg.get("channels") or {}
     E = ["ocember11go", "ocember11free", "ember11", "orember11"]
+    E5 = ["ocember11go", "mcember11", "ocember11free", "ember11", "orember11"]     # R209 И-3: + Muse Code, second
 
     def g(n):
         return ch.get(n) or {}
@@ -14929,12 +14951,12 @@ def suite_r209_ember():
     if not (op.get("kind") == "openrouter" and op.get("model") == "meta/muse-ember-1.1"
             and (op.get("reasoning") or {}).get("effort") == "xhigh" and op.get("distribution") == "kit"):
         bad.append("orember11")
-    if E not in cas:
+    if E5 not in cas:
         bad.append("cascade=%r" % [c for c in cas if "ocember11go" in c])
-    if reg.get("ask_default") != E:
+    if reg.get("ask_default") != E5:
         bad.append("ask_default=%r" % reg.get("ask_default"))
-    if not all(g(n).get("must_read") is True for n in E):
-        bad.append("must_read missing on %r" % [n for n in E if not g(n).get("must_read")])
+    if not all(g(n).get("must_read") is True for n in E5):
+        bad.append("must_read missing on %r" % [n for n in E5 if not g(n).get("must_read")])
     dead = sorted(n for n, c in ch.items() if isinstance(c, dict)
                   and any("muse-spark-1.2" in str(m) or "muse-spark-1.3" in str(m)
                           or ("muse-spark" in str(m) and str(m).endswith("-contributor"))
@@ -14971,7 +14993,7 @@ def suite_r209_ember():
         if isinstance(c, dict) and c.get("distribution") == "local":
             c["enabled"] = False
     pk = rt.resolve(kit, panel="cheap", ready=yes)
-    seated = [n for n in E if (pk.get(n) or {}).get("enabled")]
+    seated = [n for n in E5 if (pk.get(n) or {}).get("enabled")]
     check(seated == ["ocember11go"],
           "R209 (d) kit-shaped cheap panel, everything ready: exactly one Ember voice, the Go copy", repr(seated))
 
@@ -15037,6 +15059,165 @@ def suite_r209_ember():
     check("ocember11free" not in extras and sorted(extras) == others and bool(others),
           "R209 (h) `--ask-channel ember11` never adds its own cascade twin ocember11free (it displaced the named "
           "channel, 2026-12-16); CONTROL: the other free channels still join", repr((extras, others)))
+
+
+def suite_r209_i3_ember_muse_code():
+    """R209 И-3 (2026-12-17). Igor: «И ember у меня должен идти если подписки нет, то через muse code» - on his machine
+    Ember goes through his Muse Code subscription when the Go plan cannot carry it (and «А почему ты сказал, что мёртвый
+    канал muse code, если там есть muse wonder у меня по подписке»: the Muse Code CLI is alive). `mcember11` = Ember 1.1
+    on Muse Code (kind musecode, Standard mode, max, distribution local -> off in a kit) is the Ember cascade's and
+    ask_default's second entry: [ocember11go, mcember11, ocember11free, ember11, orember11].
+    (a) the registry: mcember11's fields, on in the source and off in a kit; its place in the cascade and ask_default;
+        its groups (ember, muse, musecode, cli - never the opencode transport group or the wonder group);
+    (b) plan time, source-shaped: the Go copy seats the voice and mcember11 waits as the same voice; the Go copy not
+        ready -> mcember11; both not ready -> ember11 (Meta's key), as before R209 И-3;
+    (c) plan time, kit-shaped (package.py's local flip): the Go copy not ready -> ember11, mcember11 never seats;
+    (d) run time, his settings file's `ocember11go.fallback: mcember11`: armed when mcember11 can run, OFF with its
+        reason when it cannot, no paid second step either way; a Go-plan death runs mcember11 once after the round;
+    (e) call_musecode for Ember: `--model muse-ember-1.1`, `--contributor-mode off`, `--reasoning-effort max`;
+    (f) words: «только ember» still runs the Go copy; `--only mcember11` runs it alone; the «muse code» group runs
+        Ember on Muse Code where it is on (source), nothing in a kit, never a Wonder.
+    """
+    import concurrent.futures as cf
+    import copy as _copy
+    import subprocess as _sp
+    import orchestrate as o
+    import routing as rt
+    section("R209 И-3: Ember 1.1 through Muse Code when the Go plan cannot carry it (Igor's machine; off in the kit)")
+    reg = rt.load_registry(overlay=False)
+    ch = reg.get("channels") or {}
+    mc = ch.get("mcember11") or {}
+    E5 = ["ocember11go", "mcember11", "ocember11free", "ember11", "orember11"]
+    _src = os.path.isfile(os.path.join(str(HERE), "package.py"))
+
+    def ready_but(*names):
+        return lambda c: ("simulated: cannot run here" if c in names else True)
+
+    def seated(plan):
+        return [c for c in E5 if (plan.get(c) or {}).get("enabled")]
+
+    def members(gname):
+        gv = (reg.get("groups") or {}).get(gname) or {}
+        return list(gv.get("channels") or []) if isinstance(gv, dict) else []
+
+    bad = []
+    if not (mc.get("kind") == "musecode" and mc.get("model") == "muse-ember-1.1" and mc.get("effort") == "max"
+            and mc.get("distribution") == "local" and mc.get("panel") == "cheap" and mc.get("contributor") is False
+            and mc.get("must_read") is True and mc.get("vendor") == "meta"
+            and ((mc.get("models") or {}).get("muse-ember-1.1") or {}).get("data_policy")):
+        bad.append("mcember11 fields")
+    if mc.get("enabled") is not _src:
+        bad.append("enabled=%r (expected %r: on in the source, off in a kit)" % (mc.get("enabled"), _src))
+    cas = [c for c in reg.get("_cascade_groups") or [] if isinstance(c, list) and "ocember11go" in c]
+    if cas != [E5]:
+        bad.append("cascade=%r" % cas)
+    if reg.get("ask_default") != E5:
+        bad.append("ask_default=%r" % reg.get("ask_default"))
+    for gname in ("ember", "muse", "musecode", "cli"):
+        if "mcember11" not in members(gname):
+            bad.append("not in group %s" % gname)
+    for gname in ("opencode", "wonder"):
+        if "mcember11" in members(gname):
+            bad.append("in group %s" % gname)
+    check(not bad, "R209 И-3 (a) mcember11 = Ember 1.1 on Muse Code (Standard, max, local), second in the Ember "
+          "cascade and ask_default; groups ember / muse / musecode / cli, not opencode / wonder", "; ".join(bad))
+
+    src = _copy.deepcopy(reg)
+    src["channels"]["mcember11"]["enabled"] = True          # the source shape, also when this runs inside a kit
+    p1 = rt.resolve(_copy.deepcopy(src), panel="cheap", ready=ready_but())
+    why1 = " ".join(str(w) for w in (p1.get("mcember11") or {}).get("why") or [])
+    p2 = rt.resolve(_copy.deepcopy(src), panel="cheap", ready=ready_but("ocember11go"))
+    p3 = rt.resolve(_copy.deepcopy(src), panel="cheap", ready=ready_but("ocember11go", "mcember11"))
+    check(seated(p1) == ["ocember11go"] and "takes priority" in why1 and seated(p2) == ["mcember11"]
+          and seated(p3) == ["ember11"],
+          "R209 И-3 (b) source-shaped cheap plan: Go first and mcember11 waits as the same voice; Go not ready -> "
+          "mcember11; both not ready -> ember11", repr((seated(p1), why1[-80:], seated(p2), seated(p3))))
+
+    kit = _copy.deepcopy(reg)
+    for c in kit["channels"].values():                      # package.py's two flips (suite_r160 (d))
+        if isinstance(c, dict) and c.get("distribution") == "local":
+            c["enabled"] = False
+        elif isinstance(c, dict) and c.get("distribution") == "kit":
+            c["enabled"] = True
+    p4 = rt.resolve(_copy.deepcopy(kit), panel="cheap", ready=ready_but())
+    p5 = rt.resolve(_copy.deepcopy(kit), panel="cheap", ready=ready_but("ocember11go"))
+    check(seated(p4) == ["ocember11go"] and seated(p5) == ["ember11"]
+          and ((p4.get("ocember11go") or {}).get("fallback") or {}).get("channel") == "orember11",
+          "R209 И-3 (c) kit-shaped cheap plan: mcember11 never seats; Go not ready -> ember11; the Go copy's "
+          "fallback stays orember11", repr((seated(p4), seated(p5), (p4.get("ocember11go") or {}).get("fallback"))))
+
+    mine = _copy.deepcopy(src)
+    mine["channels"]["ocember11go"]["fallback"] = "mcember11"   # Igor's settings file (R209 И-3)
+    p6 = rt.resolve(_copy.deepcopy(mine), panel="cheap", ready=ready_but())
+    p7 = rt.resolve(_copy.deepcopy(mine), panel="cheap", ready=ready_but("mcember11"))
+    f6 = (p6.get("ocember11go") or {}).get("fallback") or {}
+    f7 = (p7.get("ocember11go") or {}).get("fallback") or {}
+    calls = []
+
+    def fake_submit(_ex, name):
+        calls.append(name)
+        f = cf.Future()
+        f.set_result({"ok": True, "text": "muse code ember answer", "bytes": 22})
+        return f
+    quota = {"ok": False, "text": "", "warnings": ["EXIT 1: provider.quota (HTTP 429): usage limit reached"]}
+    pe = rt.resolve(_copy.deepcopy(mine), only=["ocember11go"], ready=ready_but())
+    res = {"ocember11go": dict(quota)}
+    try:
+        o.run_fallbacks(res, pe, mine, ["ocember11go"], submit=fake_submit, same_voice=rt.same_voice)
+    except Exception as exc:                              # noqa: BLE001
+        calls.append("RAISED " + repr(exc)[:160])
+    check(f6.get("channel") == "mcember11" and f6.get("off") is None and "then" not in f6
+          and f7.get("channel") == "mcember11" and f7.get("off") and "then" not in f7
+          and calls == ["mcember11"] and (res.get("mcember11") or {}).get("fallback_for") == "ocember11go",
+          "R209 И-3 (d) Igor's settings file: the Go copy's run-time fallback is mcember11 - armed, OFF with its reason "
+          "when Muse Code cannot run, no paid second step; a Go-plan death runs mcember11 once",
+          repr((f6, f7, calls)))
+
+    seen = []
+    old = (o._run_tree, o._musecode_usage, o.muse_bin)
+    term = json.dumps({"payload": {"kind": "run_terminal", "terminal": "completed", "text": "fine\nM-R209I3"}})
+
+    def fake_run(cmd, **kw):
+        seen.append(list(cmd))
+        return _sp.CompletedProcess(cmd, 0, stdout=term + "\n", stderr="")
+    try:
+        o._run_tree, o._musecode_usage, o.muse_bin = fake_run, (lambda *a, **k: {}), (lambda: "muse-fake")
+        tmp = tempfile.mkdtemp(prefix="r209i3-")
+        o.call_musecode("brief", "M-R209I3", os.path.join(tmp, "a.md"), model=mc.get("model") or "muse-ember-1.1",
+                        effort=mc.get("effort") or "max", timeout=60, name="mcember11")
+    except Exception as exc:                              # noqa: BLE001
+        seen.append(["RAISED", repr(exc)[:160]])
+    finally:
+        o._run_tree, o._musecode_usage, o.muse_bin = old
+
+    def arg(cmd, flag):
+        return cmd[cmd.index(flag) + 1] if flag in cmd and cmd.index(flag) + 1 < len(cmd) else None
+    c0 = seen[0] if seen else []
+    check(len(seen) == 1 and arg(c0, "--model") == "muse-ember-1.1" and arg(c0, "--contributor-mode") == "off"
+          and arg(c0, "--reasoning-effort") == "max",
+          "R209 И-3 (e) call_musecode runs Ember in Standard mode at max: --model muse-ember-1.1, --contributor-mode "
+          "off, --reasoning-effort max", repr(seen)[:300])
+
+    out = []
+    for words in ("только ember", "только эмбер"):
+        try:
+            out.append(seated(rt.resolve(_copy.deepcopy(src), route=words, ready=ready_but())))
+        except Exception as exc:                          # noqa: BLE001
+            out.append("RAISED " + repr(exc)[:120])
+    try:
+        po = rt.resolve(_copy.deepcopy(src), only=["mcember11"], ready=ready_but())
+        only_mc = sorted(n for n, p in po.items() if (p or {}).get("enabled"))
+        pm = rt.resolve(_copy.deepcopy(src), only=["muse code"], panel="cheap", ready=ready_but())
+        mc_src = sorted(n for n, p in pm.items() if (p or {}).get("enabled"))
+        pk = rt.resolve(_copy.deepcopy(kit), only=["muse code"], panel="cheap", ready=ready_but())
+        mc_kit = sorted(n for n, p in pk.items() if (p or {}).get("enabled"))
+    except Exception as exc:                              # noqa: BLE001
+        only_mc = mc_src = mc_kit = ["RAISED " + repr(exc)[:120]]
+    check(out == [["ocember11go"], ["ocember11go"]] and only_mc == ["mcember11"] and mc_src == ["mcember11"]
+          and mc_kit == [],
+          "R209 И-3 (f) «только ember» / «только эмбер» run the Go copy; --only mcember11 runs it alone; «muse code» "
+          "runs Ember on Muse Code where it is on and nothing in a kit (never a Wonder)",
+          repr((out, only_mc, mc_src, mc_kit)))
 
 
 def suite_r146_i4_tokens():
@@ -21518,7 +21699,8 @@ def suite_r178_route_residuals():
     mx["channels"]["codex"]["effort"] = "max"
     plan, err = run("только codex 5.6 sol", base=mx)
     slot = (plan or {}).get("codex") or {}
-    check(slot.get("effort") == "max" and not any("NOTE" in w for w in slot.get("why") or []),
+    check(slot.get("effort") == "max" and not any("NOTE" in w and "retired from Codex" not in w   # R210: 5.6 Sol's
+                                                  for w in slot.get("why") or []),            # retired NOTE is no clamp
           "[fix] (f) under max «только codex 5.6 sol» sends max, no clamp note", err[:200] or repr(slot.get("effort")))
     plan, err = run("только codex 5.5", base=mx)
     slot = (plan or {}).get("codex") or {}
@@ -25773,6 +25955,150 @@ def suite_r200_gemini_web_seat():
           repr({k: r.get(k) for k in ("ok", "warnings", "chat_slot_spent")}))
 
 
+def suite_r210_codex63_agy_helium():
+    """R210 (2026-12-23). Igor: «Проверь у нас есть во втором новые модели в codex Astra 6.3 Max и другие модели
+    актуальные Sol. А так же в Agy neon и Carbon High. ... Добавь если нету.» Measured that day: Codex's own catalog
+    (~/.codex/models_cache.json, codex 0.180.0) lists gpt-6.3-astra first (levels low..max + ultra + persistent) and
+    retires gpt-5.6-sol at 2026-12-23T20:00Z (its upgrade: gpt-6.2-sol); agy 1.6.3 `agy models` lists
+    gemini-helium-{low,medium,high,xhigh} and refuses `--effort max` for it («available: low, medium, high, xhigh»).
+    [fix] checks fail on the pre-R210 registry, [guard] checks pass on both:
+      (a) [fix] codex `models` has gpt-6.3-astra, efforts low..max (no ultra, no persistent: modes, not depths), its
+          English and Russian words; gpt-5.6-sol is marked retired 2026-12-23
+      (b) [fix] «only codex 6.3 astra», «only gpt 6.3 astra», «только гпт 6.3 астра», «only codex gpt-6.3-astra»,
+          «только codex 6.3 astra» run Codex at GPT-6.3 Astra at the default effort (KIT xhigh, HIS max); «only codex
+          6.3 astra max» runs max on the KIT
+      (c) [fix] the models order = the fallback order: every served model before every retired one, GPT-6.3 Astra
+          before GPT-6.2 Astra; the refused-model fallback never lands on gpt-5.6-sol
+      (d) [fix] «only codex 5.6 sol» still plans GPT-5.6 Sol, with the retired NOTE and a served fallback
+      (e) [guard] the bare «astra» names no model (three Astras); the KIT default stays GPT-6.1 Sol / xhigh
+      (f) [fix] agyhelium: kind agy, model gemini-helium, efforts low..xhigh, on, explicit_only, panel standard, ships,
+          in the groups agy / gemini / cli; by name it runs alone at xhigh with no clamp NOTE
+      (g) [fix] its words start it alone through --only and «только ...»
+      (h) [guard] no panel or group starts it; Neon (xhigh) and Carbon (high) stand as measured
+    """
+    import copy
+    import routing as rt
+    section("R210: Codex GPT-6.3 Astra by name, GPT-5.6 Sol retired, Gemini Helium through agy by name only")
+    kit = rt.load_registry(overlay=False)
+    for c in kit["channels"].values():
+        if isinstance(c, dict) and c.get("distribution") == "local":
+            c["enabled"] = False
+    his = copy.deepcopy(kit)                          # the operator's Codex since R210: GPT-6.2 Sol at max
+    his["channels"]["codex"]["model"], his["channels"]["codex"]["effort"] = "gpt-6.2-sol", "max"
+    models = (kit["channels"].get("codex") or {}).get("models") or {}
+    a63 = models.get("gpt-6.3-astra") or {}
+    words63 = ("gpt-6.3-astra", "gpt-6.3 astra", "6.3 astra", "6.3-astra", "6.3 астра", "6.3-астра")
+    check(a63.get("efforts") == ["low", "medium", "high", "xhigh", "max"]
+          and all(w in (a63.get("aliases") or []) for w in words63) and not a63.get("retired"),
+          "R210 (a) [fix] gpt-6.3-astra: efforts low..max (no ultra / persistent), its English and Russian words",
+          repr((a63.get("efforts"), sorted(set(words63) - set(a63.get("aliases") or [])))))
+    check((models.get("gpt-5.6-sol") or {}).get("retired") == "2026-12-23",
+          "R210 (a) [fix] gpt-5.6-sol is marked retired 2026-12-23 (Codex's catalog: retirement_at 2026-12-23T20:00Z)",
+          repr((models.get("gpt-5.6-sol") or {}).get("retired")))
+
+    def plan_of(reg, **kw):
+        res = rt.resolve(copy.deepcopy(reg), tier="max", ready=lambda _n: True, **kw)
+        return res[0] if isinstance(res, tuple) else res
+
+    def run(ph=None, reg=None):
+        try:
+            return plan_of(reg or kit, route=ph), None
+        except Exception as e:                        # noqa: BLE001 - a stop, or anything the old tree raises
+            return None, "%s: %s" % (type(e).__name__, " ".join(str(e).split())[:90])
+
+    def says(p, words):
+        return bool(p) and words in (" ".join(str(w) for w in p["codex"]["why"]) + " "
+                                     + str(p["codex"].get("_tier_note")))
+
+    def on(**kw):
+        try:
+            return sorted(n for n, v in plan_of(kit, **kw).items() if v.get("enabled"))
+        except Exception as exc:  # noqa: BLE001
+            return "RAISED %r" % exc
+
+    got = {}
+    for reg, eff, wname in ((kit, "xhigh", "KIT"), (his, "max", "HIS")):
+        for ph in ("only codex 6.3 astra", "only gpt 6.3 astra", "только гпт 6.3 астра", "only codex gpt-6.3-astra",
+                   "только codex 6.3 astra"):
+            p, err = run(ph, reg)
+            g = (p["codex"]["enabled"], p["codex"]["model"], p["codex"]["effort"]) if p else err
+            if g != (True, "gpt-6.3-astra", eff):
+                got["%s %s" % (wname, ph)] = g
+    check(not got, "R210 (b) [fix] the 6.3 Astra words run Codex at GPT-6.3 Astra at the default effort (KIT xhigh, "
+          "HIS max)", repr(list(got.items())[:3]))
+    p, err = run("only codex 6.3 astra max")
+    g = (p["codex"]["model"], p["codex"]["effort"]) if p else err
+    check(g == ("gpt-6.3-astra", "max"), "R210 (b) [fix] «only codex 6.3 astra max» (KIT, default xhigh) runs max",
+          repr(g))
+    idx = {m: i for i, m in enumerate(models)}
+    served = [m for m in models if not (models[m] or {}).get("retired")]
+    retired = [m for m in models if (models[m] or {}).get("retired")]
+    check(bool(served) and bool(retired) and max(idx[m] for m in served) < min(idx[m] for m in retired)
+          and idx.get("gpt-6.3-astra", 99) < idx.get("gpt-6.2-astra", -1) and "gpt-5.6-sol" in retired,
+          "R210 (c) [fix] the models order (= the fallback order): every served model before every retired one, GPT-6.3 "
+          "Astra before GPT-6.2 Astra, GPT-5.6 Sol among the retired", repr(list(models)))
+    alts = rt.served_alternatives(kit, "codex", "gpt-6.2-sol") if hasattr(rt, "served_alternatives") else []
+    check(bool(alts) and "gpt-5.6-sol" not in alts and "gpt-6.3-astra" in alts,
+          "R210 (c) [fix] the refused-model fallback never lands on gpt-5.6-sol; GPT-6.3 Astra is a served alternative",
+          repr(alts))
+    p, err = run("only codex 5.6 sol", his)
+    fb = (p["codex"].get("refusal_fallback") if p else None) or ["-", "-"]
+    check(bool(p) and p["codex"]["model"] == "gpt-5.6-sol" and says(p, "retired from Codex")
+          and fb[0] in models and not (models.get(fb[0]) or {}).get("retired"),
+          "R210 (d) [fix] «only codex 5.6 sol» still plans GPT-5.6 Sol, with the retired NOTE and a served fallback",
+          err or repr(fb))
+    bare = [m for m, v in models.items() if {"astra", "астра"} & set((v or {}).get("aliases") or [])]
+    p, err = run("only codex astra")
+    check(not bare and not (p and p["codex"]["enabled"] and "astra" in str(p["codex"]["model"])),
+          "R210 (e) [guard] the bare «astra» / «астра» names no model (three Astras): «only codex astra» picks none "
+          "in silence", repr((bare, err)))
+    kc = kit["channels"]["codex"]
+    check((kc.get("model"), kc.get("effort")) == ("gpt-6.1-sol", "xhigh"),
+          "R210 (e) [guard] the KIT default is unchanged: GPT-6.1 Sol at xhigh", repr((kc.get("model"), kc.get("effort"))))
+
+    ch = kit.get("channels") or {}
+    groups = kit.get("groups") or {}
+    he = ch.get("agyhelium") or {}
+    hm = (he.get("models") or {}).get("gemini-helium") or {}
+    shape = (he.get("kind") == "agy" and he.get("model") == "gemini-helium"
+             and hm.get("efforts") == ["low", "medium", "high", "xhigh"] and he.get("enabled") is True
+             and he.get("explicit_only") is True and he.get("panel") == "standard"
+             and he.get("distribution", "both") != "local"
+             and all("agyhelium" in ((groups.get(g) or {}).get("channels") or []) for g in ("agy", "gemini", "cli")))
+    check(shape, "R210 (f) [fix] agyhelium: agy, gemini-helium, efforts low..xhigh as measured, on, by name only, "
+          "ships, in agy / gemini / cli", repr({k: he.get(k) for k in ("kind", "model", "enabled", "explicit_only")}))
+    try:
+        res = plan_of(kit, only=["agyhelium"])
+        hp = res.get("agyhelium") or {}
+        alone = (sorted(n for n, v in res.items() if v.get("enabled")), hp.get("model"), hp.get("effort"),
+                 [w for w in (hp.get("why") or []) if "has no" in str(w)])
+    except Exception as exc:  # noqa: BLE001 - absent before R210
+        alone = ("RAISED %r" % exc,)
+    check(alone == (["agyhelium"], "gemini-helium", "xhigh", []),
+          "R210 (f) [fix] by name agyhelium runs alone on gemini-helium at xhigh (its ceiling), no clamp NOTE",
+          repr(alone))
+    hw = ("gemini helium", "gemini-helium", "helium", "гелий", "гелиум", "джемини гелий", "джемини гелиум", "agyhelium")
+    bad = [(w, o, r) for w in hw for o, r in [(on(only=[w]), on(route="только " + w))]
+           if not (o == ["agyhelium"] and r == ["agyhelium"])]
+    check(not bad, "R210 (g) [fix] the Helium words start agyhelium alone through --only and «только ...» (8 words)",
+          repr(bad[:3]))
+    runs = {"cheap": on(panel="cheap"), "standard": on(panel="standard")}
+    runs.update({g: on(only=[g]) for g in ("agy", "gemini", "cli")})
+    check(all(isinstance(v, list) and "agyhelium" not in v for v in runs.values()),
+          "R210 (h) [guard] no panel or group starts Helium (--panel cheap / standard, --only agy / gemini / cli)",
+          repr({k: (("agyhelium" in v) if isinstance(v, list) else v) for k, v in runs.items()}))
+    nc = {}
+    for n in ("agy4neon", "agy4carbon"):
+        try:
+            pn = plan_of(kit, only=[n]).get(n) or {}
+            nc[n] = (pn.get("model"), pn.get("effort"))
+        except Exception as exc:  # noqa: BLE001
+            nc[n] = "RAISED %r" % exc
+    check(nc == {"agy4neon": ("gemini-4-neon", "xhigh"), "agy4carbon": ("gemini-4-carbon", "high")},
+          "R210 (h) [guard] the two agy models the operator named stand as measured on agy 1.6.3: Neon xhigh, Carbon high",
+          repr(nc))
+
+
 def suite_r190_i11_codex62():
     """R190 И-11 (2026-12-01): Codex GPT-6.2 Sol / GPT-6.2 Astra by name, the refused-model fallback off the retired
     GPT-5.5, the service tier in the plan and on the argv. Worlds: KIT (the shipped registry, local channels off, all
@@ -26760,8 +27086,9 @@ def suite_r204_i9_editions():
     check(have and "edition.py" not in pkg_src.split("COPY_DIRS")[0].split("COPY_FILES")[1]
           and '"editions"' not in pkg_src,
           "R204 И-9 (a) [fix] edition.py is the source's build tooling, listed in no shipped set")
-    check('"--edition", choices=("public", "directory"), default="public"' in pkg_src,
-          "R204 И-9 (b) [fix] package.py --edition public|directory, public by default")
+    # R204 И-17: a third choice, `openai`; the pin is that public and directory stay and public stays the default
+    check(re.search(r'"--edition", choices=\("public", "directory"(?:, "[a-z]+")*\), default="public"', pkg_src)
+          is not None, "R204 И-9 (b) [fix] package.py --edition public|directory (+ later editions), public by default")
     if not have:
         for name in ("(c) drift pin clean", "(d) drift pin fires", "(e) SKILL.md transform", "(f) transform fails closed",
                      "(g) gate", "(h) registry"):
@@ -27165,6 +27492,226 @@ def suite_r208_neon_not_in_default_cheap():
           "fail", repr(gems(back)))
 
 
+def suite_r204_i17_openai_edition():
+    """R204 И-17 (2026-12-17): `package.py --edition openai --zip <path>` = the directory edition's strip + no paid relay
+    voice + a skills-only ZIP for OpenAI's plugin directory (ChatGPT desktop + Codex). Pins: (a) the CLI; (b) the relay
+    set is derived from the registry by PROVIDER and covers the ten names of FINDINGS-i16 §11 #5, and each relay
+    provider is still labelled «relay» in orchestrate.OAI_PROVIDERS; (c) a kept channel's fallback past a held one is
+    re-pointed or dropped, never left dangling; (d) the root manifest takes its values from the constants of the other
+    two manifests; (e) the ZIP check passes a good package and finds each thing the upload refuses. Every [fix] check
+    fails on the pre-И-17 package.py, which has none of these functions (measured on the archived copy)."""
+    section("R204 И-17 the openai edition: no relay voice, a skills-only ZIP checked as OpenAI's upload reads it")
+    import importlib.util
+    import json as _json
+    import shutil
+    import subprocess as _sp
+    import tempfile
+    import zipfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.isfile(os.path.join(here, "package.py")):
+        return      # a built kit tree: the build script is not shipped
+    pkg = None
+    try:
+        spec = importlib.util.spec_from_file_location("r204i17_package", os.path.join(here, "package.py"))
+        pkg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pkg)
+    except Exception as exc:                                                       # noqa: BLE001
+        check(False, "R204 И-17 package.py imports as a module", repr(exc)[:160])
+    need = ("openai_relay_channels", "repoint_fallbacks", "openai_plugin_json", "openai_zip_findings",
+            "build_openai_zip", "OPENAI_RELAY_PROVIDERS")
+    missing = [n for n in need if not hasattr(pkg, n)]
+    check(not missing, "R204 И-17 (0) [fix] package.py has the openai edition's functions", "missing: %s" % missing)
+    if missing:
+        return
+    tmp = tempfile.mkdtemp(prefix="r204i17-")
+    try:
+        # (a) the CLI: --zip is required with openai, and the refusal comes before anything is built
+        p = _sp.run([sys.executable, "-I", "-B", os.path.join(here, "package.py"), "--edition", "openai",
+                     "--out", os.path.join(tmp, "never")], cwd=tmp, capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=120)
+        check(p.returncode == 2 and "--zip" in p.stderr and not os.path.exists(os.path.join(tmp, "never")),
+              "R204 И-17 (a) [fix] --edition openai without --zip stops before building anything",
+              "exit %s, %r" % (p.returncode, p.stderr.strip()[-160:]))
+        # (b) the relay set, derived by provider
+        import orchestrate as _o
+        reg = _json.load(open(os.path.join(here, "channels.json"), encoding="utf-8"))
+        derived = pkg.openai_relay_channels(reg)
+        i16 = ("asgemini4argon", "asgpt61sol", "askimik3", "wkgemini4argon", "wkglm53", "wkgpt61sol",
+               "wkgrok46", "wkkimik3", "wkopus47", "wkqwen38max")
+        still = [c for c in i16 if c in reg.get("channels", {})]
+        check(bool(still) and set(still) <= set(derived),
+              "R204 И-17 (b1) [fix] every relay of FINDINGS-i16 §11 #5 still in the registry is held back",
+              "still %d, missing %s" % (len(still), sorted(set(still) - set(derived))))
+        labels = {pv: str((_o.OAI_PROVIDERS.get(pv) or {}).get("label", "")) for pv in pkg.OPENAI_RELAY_PROVIDERS}
+        check(bool(labels) and all("relay" in lb.lower() for lb in labels.values()),
+              "R204 И-17 (b2) [fix] each provider the edition holds back is an OAI_PROVIDERS entry labelled «relay»",
+              repr(labels))
+        fx = {"channels": {"x1": {"kind": "oai", "provider": "wokey"}, "x2": {"kind": "opencode", "model": "wokey-anthropic/m"},
+                           "x3": {"kind": "oai", "provider": "moonshot"}, "x4": {"kind": "opencode", "model": "opencode-go/m"},
+                           "x5": {"kind": "oai", "provider": "asale"}, "x6": {"kind": "codex", "model": "wokey-like"}}}
+        got = pkg.openai_relay_channels(fx)
+        check(got == ["x1", "x2", "x5"] and "mskimik3" not in derived,
+              "R204 И-17 (b3) [fix] relays by provider; a vendor's own API (moonshot), opencode's own plans and a model "
+              "string outside opencode stay", "fixture %r" % (got,))
+        # (c) fallbacks past held channels
+        fr = {"channels": {"a": {"fallback": "b", "_fallback_note": "x"}, "b": {"fallback": "c"}, "c": {},
+                           "d": {"fallback": "e", "_fallback_r": "y"}, "e": {"fallback": "f"}, "f": {},
+                           "g": {"fallback": "c", "_fallback_keep": "z"}, "p": {"fallback": "q"}, "q": {"fallback": "q"}}}
+        lines = pkg.repoint_fallbacks(fr, ["b", "e", "f", "q"])
+        ch = fr["channels"]
+        check(ch["a"].get("fallback") == "c" and "_fallback_note" not in ch["a"],
+              "R204 И-17 (c1) [fix] a fallback to a held channel moves to the first kept channel of its chain", repr(ch["a"]))
+        check("fallback" not in ch["d"] and "_fallback_r" not in ch["d"] and "fallback" not in ch["p"],
+              "R204 И-17 (c2) [fix] a chain without a kept channel (or a loop of held ones) drops the fallback and its notes",
+              "%r %r" % (ch["d"], ch["p"]))
+        check(ch["g"] == {"fallback": "c", "_fallback_keep": "z"} and len(lines) == 3,
+              "R204 И-17 (c3) a fallback to a kept channel is untouched; one printed line per change", repr(lines))
+        # (d) one source for the manifests
+        m = pkg.openai_plugin_json("someone", "some-repo")
+        ag = pkg.antigravity_plugin_json("someone", "some-repo")
+        cl = pkg.plugin_json("someone", "some-repo")
+        oa = m["extensions"]["com.openai"]
+        it = oa["interface"]
+        check(m["name"] == ag["name"] == cl["name"] and m["version"] == ag["version"] == cl["version"]
+              and m["description"] == ag["description"] and it["displayName"] == ag["displayName"]
+              and it["defaultPrompt"] == ag["suggestedPrompts"] and m["homepage"] == ag["homepage"],
+              "R204 И-17 (d1) [fix] name / version / description / display name / prompts come from the other manifests' constants")
+        check(oa.get("requires_local_executor") is True and "apps" not in oa and "review" not in oa
+              and "termsOfServiceURL" not in it and m["homepage"] == "https://github.com/someone/some-repo",
+              "R204 И-17 (d2) [fix] requires_local_executor true; no apps, no review block, no terms URL; a fork points at itself")
+        # (e) the ZIP check, a good package and one mutation per refusal
+        svg = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256">'
+               b'<circle cx="16" cy="16" r="9"/></svg>')
+        skill_md = b"---\nname: model-orchestration\ndescription: test\n---\nbody\n"
+
+        def mk(label, files, attrs=None, flags=None):
+            path = os.path.join(tmp, re.sub(r"\W+", "-", label) + ".zip")
+            with zipfile.ZipFile(path, "w") as z:
+                for arc, data in files.items():
+                    zi = zipfile.ZipInfo(arc)
+                    zi.create_system = 3
+                    zi.external_attr = (attrs or {}).get(arc, 0o100644 << 16)
+                    z.writestr(zi, data)
+                    # after the write: writing resets flag_bits; the central directory, written at close from this
+                    # same ZipInfo, then carries the bit - which is what infolist() reads
+                    zi.flag_bits |= (flags or {}).get(arc, 0)
+            return path
+
+        def good():
+            return {"plugin.json": _json.dumps(m).encode("utf-8"), "skills/model-orchestration/SKILL.md": skill_md,
+                    "assets/logo.svg": svg, "assets/composer-icon.svg": svg}
+
+        def with_manifest(fn):
+            mm = _json.loads(_json.dumps(m))
+            fn(mm)
+            g = good()
+            g["plugin.json"] = _json.dumps(mm).encode("utf-8")
+            return g
+
+        expect = {k: m[k] for k in ("name", "version", "description")}
+        f0 = pkg.openai_zip_findings(mk("good", good()), expect)
+        check(f0 == [], "R204 И-17 (e0) [fix] a good skills-only package has no finding", repr(f0)[:300])
+        _oa = lambda mm: mm["extensions"]["com.openai"]             # noqa: E731
+        _it = lambda mm: mm["extensions"]["com.openai"]["interface"]   # noqa: E731
+        cases = [
+            ("lifecycle hooks", dict(good(), **{"hooks/hooks.json": b"{}"}), None, "hooks"),
+            # the two guards one at a time: a hooks.json outside hooks/, and a hooks/ folder without a hooks.json
+            ("a hooks.json", dict(good(), **{"hooks.json": b"{}"}), None, "hooks.json"),
+            ("a hooks folder", dict(good(), **{"hooks/pre.sh": b"exit 0"}), None, "hooks/pre.sh"),
+            ("an .app.json", dict(good(), **{".app.json": b"{}"}), None, ".app.json"),
+            ("an apps declaration", with_manifest(lambda mm: _oa(mm).__setitem__("apps", [])), None, "apps"),
+            ("no requires_local_executor", with_manifest(lambda mm: _oa(mm).pop("requires_local_executor")), None,
+             "requires_local_executor"),
+            ("a displayName of 31", with_manifest(lambda mm: _it(mm).__setitem__("displayName", "x" * 31)), None,
+             "displayName"),
+            ("a tab in the subtitle", with_manifest(lambda mm: _it(mm).__setitem__("shortDescription", "a\tb")), None,
+             "control character"),
+            ("a key outside the schema", with_manifest(lambda mm: mm.__setitem__("skills", "./skills/")), None,
+             "outside the 1.0.0 schema"),
+            ("test_credentials", with_manifest(lambda mm: _oa(mm).__setitem__("review", {"test_credentials": "x"})), None,
+             "test_credentials"),
+            ("a symlink entry", good(), {"skills/model-orchestration/SKILL.md": 0o120777 << 16}, "symlink"),
+            ("a .. path", dict(good(), **{"skills/../evil.txt": b"x"}), None, "unsafe path"),
+            ("a non-square icon", dict(good(), **{"assets/composer-icon.svg": svg.replace(b'height="256"', b'height="128"')}),
+             None, "square"),
+            ("a missing icon file", {k: v for k, v in good().items() if k != "assets/composer-icon.svg"}, None,
+             "not in the ZIP"),
+            # the error-code page (developers.openai.com/plugins/deploy/submission-errors, read 2026-12-17)
+            ("a description of 1,025", with_manifest(lambda mm: mm.__setitem__("description", "x" * 1025)), None,
+             "plugin_description_too_long"),
+            ("a name with a dot", with_manifest(lambda mm: mm.__setitem__("name", "model.orchestration")), None,
+             "plugin_name_format"),
+            ("a name with an underscore", with_manifest(lambda mm: mm.__setitem__("name", "model_orchestration")), None,
+             "plugin_name_format"),
+            ("an unknown category", with_manifest(lambda mm: _it(mm).__setitem__("category", "Dev Tools")), None,
+             "categories"),
+            ("a two-line prompt", with_manifest(lambda mm: _it(mm).__setitem__("defaultPrompt", ["a\nb"])), None,
+             "one-line prompts"),
+            ("a nested skill", dict(good(), **{"skills/model-orchestration/inner/SKILL.md": skill_md}), None,
+             "immediate"),
+            ("a hidden skill folder", dict(good(), **{"skills/.hidden/SKILL.md": skill_md}), None, "immediate"),
+            ("a folded skill description over 1,024",
+             dict(good(), **{"skills/model-orchestration/SKILL.md": b"---\nname: model-orchestration\ndescription: >\n"
+                             + b"".join(b"  " + b"w" * 99 + b"\n" for _ in range(11)) + b"---\nbody\n"}), None,
+             "skill_description_too_long"),
+            ("an empty folded skill description",
+             dict(good(), **{"skills/model-orchestration/SKILL.md": b"---\nname: model-orchestration\ndescription: >\n"
+                             b"---\nbody\n"}), None, "without name / description"),
+            ("an empty skill body",
+             dict(good(), **{"skills/model-orchestration/SKILL.md": b"---\nname: model-orchestration\ndescription: t\n"
+                             b"---\n  \n"}), None, "skill_body_empty"),
+            ("21 path segments", dict(good(), **{"skills/model-orchestration/" + "d/" * 18 + "x.md": b"x"}), None,
+             "20 segments"),
+            ("a case collision", dict(good(), **{"skills/model-orchestration/A.md": b"x",
+                                                 "skills/model-orchestration/a.md": b"y"}), None, "collide"),
+            ("an empty segment", dict(good(), **{"skills/model-orchestration//x.md": b"x"}), None, "empty segment"),
+            ("outer whitespace", dict(good(), **{"skills/model-orchestration/x.md ": b"x"}), None, "outer whitespace"),
+            ("a file that is also a folder", dict(good(), **{"skills/model-orchestration/x": b"a",
+                                                             "skills/model-orchestration/x/y.md": b"b"}), None,
+             "a file and a folder"),
+            ("a device entry", dict(good(), **{"skills/model-orchestration/dev": b""}),
+             {"skills/model-orchestration/dev": 0o020644 << 16}, "not a regular file"),
+        ]
+        for label, files, attrs, word in cases:
+            fs = pkg.openai_zip_findings(mk("neg " + label, files, attrs), expect)
+            check(any(word in x for x in fs), "R204 И-17 (e) [fix] the ZIP check finds %s" % label, repr(fs)[:240])
+        fs = pkg.openai_zip_findings(mk("neg encrypted", dict(good(), **{"skills/model-orchestration/e.md": b"x"}),
+                                        flags={"skills/model-orchestration/e.md": 0x1}), expect)
+        check(any("encrypted" in x for x in fs), "R204 И-17 (e) [fix] the ZIP check finds an encrypted entry",
+              repr(fs)[:240])
+        fs = pkg.openai_zip_findings(mk("other name", good()), dict(expect, name="another-name"))
+        check(any("the source says" in x for x in fs),
+              "R204 И-17 (e) [fix] the ZIP check finds a manifest name that is not the source's", repr(fs)[:240])
+        # (f) the whole build, end to end. The first real build (2026-12-17 07:46Z) passed every check above and
+        # still died at its own stranger load: holding codex's two relay copies back folded group `gpt` into codex,
+        # and codex's model entry kept `names_voice: gpt` - a group the registry no longer had (RouteError). A pin on
+        # one function cannot see the next reference of that kind; the build's own checks can, so run it.
+        bo, bz = os.path.join(tmp, "build"), os.path.join(tmp, "openai.zip")
+        env = dict(os.environ, TEMP=tmp, TMP=tmp, PYTHONIOENCODING="utf-8")
+        p = _sp.run([sys.executable, "-B", os.path.join(here, "package.py"), "--edition", "openai", "--out", bo,
+                     "--zip", bz], cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    timeout=900, env=env)
+        out = p.stdout + p.stderr
+        check(p.returncode == 0 and os.path.isfile(bz) and "ZIP check: 0 findings" in out
+              and "the ZIP's own registry LOADS" in out,
+              "R204 И-17 (f) [fix] `package.py --edition openai --zip` builds end to end: the ZIP is written, checked "
+              "clean, and its registry loads as a stranger loads it",
+              "exit %s: %s" % (p.returncode, " | ".join(ln for ln in out.splitlines()
+                                                         if "FAIL" in ln or "Error" in ln)[-300:]))
+        if os.path.isfile(bz):
+            with zipfile.ZipFile(bz) as z:
+                breg = _json.loads(z.read("skills/model-orchestration/channels.json").decode("utf-8"))
+            grp = breg.get("groups") or {}
+            bad = ["%s/%s -> %s" % (c, mn, mv["names_voice"])
+                   for c, ch in (breg.get("channels") or {}).items() for mn, mv in (ch.get("models") or {}).items()
+                   if isinstance(mv, dict) and mv.get("names_voice")
+                   and c not in ((grp.get(mv["names_voice"]) or {}).get("channels") or [])]
+            check(not bad, "R204 И-17 (f2) [fix] no model in the built registry names a voice group that lost it",
+                  repr(bad))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def suite_r204_i15b_directory_text():
     """R204 И-15b (2026-12-14). The directory validator flagged doctor.py with RUNTIME_FETCH_EXEC («Contains a
     download-and-run command», 09.12): the Store-PowerShell hint showed an install command, and a comment named
@@ -27214,8 +27761,12 @@ def suite_r204_i15b_directory_text():
           "R204 И-15b (b) negative control: the source doctor.py and orchestrate.py still hold that text",
           "doctor %s, orchestrate %s" % (_left(doc_src), _left(orc_src)))
     pkg = open(os.path.join(here, "package.py"), encoding="utf-8").read()
-    check('a.edition == "directory" and name in ("upgrade.py", "doctor.py")' in pkg,
-          "R204 И-15b (c) [fix] package.py runs doctor.py through the directory transforms")
+    # R204 И-17: the condition became `strict` (directory OR openai, `strict = a.edition in ("directory", "openai")`);
+    # (a) above already proves the transforms run, this pin only has to find the branch in either spelling.
+    check(bool(re.search(r'(?:a\.edition == "directory"|strict) and name in \("upgrade\.py", "doctor\.py"\)', pkg))
+          and bool(re.search(r'strict = a\.edition in \("directory"(?:, "[a-z]+")*\)', pkg)
+                   or 'a.edition == "directory" and name in' in pkg),
+          "R204 И-15b (c) [fix] package.py runs doctor.py through the directory transforms (every strict edition)")
     ov = open(os.path.join(here, "editions", "directory", "update_check.py"), encoding="utf-8").read()
     full = open(os.path.join(here, "update_check.py"), encoding="utf-8").read()
     check('open(dest, "wb")' not in ov and "dest=None" not in ov and 'open(dest, "wb")' in full,

@@ -143,7 +143,7 @@ Every CLI reviewer in the published registry ships `bypass_permissions: false`, 
 | Claude Code (`cclopus46`, `cclopus47`) | `--permission-mode dontAsk`; only WebSearch, WebFetch, Read, Grep and Glob pre-approved; Bash, PowerShell, Edit, Write and NotebookEdit removed |
 | Qwen Code (`qwen38maxcli`) | `--approval-mode plan`; only its web fetch and web search pre-approved |
 | Codex (`codex`) | `--sandbox read-only` |
-| Antigravity (`agy4neon`, `agy4hydrogen`, `agy4carbon`) | `--sandbox` with a per-run permission file (below) |
+| Antigravity (`agy4neon`, `agy4hydrogen`, `agy4carbon`, `agyhelium`) | `--sandbox` with a per-run permission file (below) |
 | Grok Build (`grokbuild`) | `--permission-mode dontAsk` with a web-and-read tool list |
 | opencode voices, and the relay voices run through opencode | a private opencode server whose per-run config denies every action except read, glob, grep, webfetch and websearch; no `--auto`. An opencode binary without that server mode refuses to run them |
 | Kimi CLI (`kimik3free`) | refuses to start: its non-interactive mode approves every tool by the vendor's own default and the harness cannot fence it. The channel also ships disabled |
@@ -157,7 +157,7 @@ run time. The sections below are the history of the bypass switch up to 1.128.0.
 ## Bypass opt-in for the other CLI channels (R88, v1.63.0)
 
 Since v1.63.0 the other CLI channels — `codex`, `grokbuild` and the agy channels (today `agy4neon`,
-`agy4hydrogen`, `agy4carbon`) — carry a `bypass_permissions` field in `channels.json`. It shipped **false** at first,
+`agy4hydrogen`, `agy4carbon`, `agyhelium`) — carry a `bypass_permissions` field in `channels.json`. It shipped **false** at first,
 **true** from R114 (2026-09-21) to 1.128.0, and **false** again since 1.129.0 (above); read the live value in `channels.json`, not here. When it is
 `true`, or you pass `--bypass-permissions <name>` / `--all-bypass` on the command line, the
 channel launches with its vendor's own bypass flag:
@@ -167,7 +167,7 @@ channel launches with its vendor's own bypass flag:
 | `codex` | codex-cli 0.154.0 | `--dangerously-bypass-approvals-and-sandbox` | `--sandbox read-only` |
 | `grokbuild` | grok 1.0.46 | `--permission-mode bypassPermissions`, and since v1.100.0 NO `--tools` allowlist (full toolset + MCP gateway; firecrawl MCP denied by rule; credential files readable - a paid channel, see below) | `--permission-mode dontAsk` + the web-only allowlist |
 | `kimik3free` (local; `nvkimik3` removed in 1.126.0) | kimi 2.1.1 | none: `-p` already runs every tool with no prompt (vendor default; `--auto` next to `-p` is refused, so it was dropped in v1.100.1). Since 1.129.0 the harness refuses to start a Kimi CLI reviewer without the opt-in. The safety directive rides every brief, the child env is an allowlist with no other vendor's key, and since v1.107.0 a timeout stops the agent's own commands too | — |
-| `agy4neon` / `agy4hydrogen` / `agy4carbon` (`agy38flash`, `agy4argon`, `31pro`, `36flash` until 1.128.0) | agy 1.2.2 (Gemini 4: 1.4.7) | `--dangerously-skip-permissions` | `--sandbox` |
+| `agy4neon` / `agy4hydrogen` / `agy4carbon` / `agyhelium` (`agy38flash`, `agy4argon`, `31pro`, `36flash` until 1.128.0) | agy 1.2.2 (Gemini 4: 1.4.7) | `--dangerously-skip-permissions` | `--sandbox` |
 | `cclopus46` | claude 2.1.270 | `--permission-mode bypassPermissions` (always on from v1.61.0 to 1.128.0; since 1.129.0 only under the opt-in) | — |
 | `cclopus47` (1.126.0) | claude 2.1.331 | `--permission-mode bypassPermissions` (always until 1.128.0; since 1.129.0 only under the opt-in) | — |
 | `ocmimo26flashfree`, `ocnemotron3ultrafree`, `ocglm53flashfree`, `ocdeepseekv41flashfree`, `ocember11go`, `ocember11free` | opencode | (until 1.128.0 no field — `opencode run --auto` ran everything; since 1.129.0 the field ships false and the voice runs fenced, above) | — |
