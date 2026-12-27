@@ -132,8 +132,9 @@ command with that folder filled in.
 
 Measured on 2026-12-24 with codex-cli 0.179.0: both commands exit 0 and install the release on `main`, and
 `codex debug prompt-input` (it renders the model's input and sends nothing) lists the skill, while a Codex home
-without the plugin does not. `codex plugin marketplace upgrade` refreshes the catalog's snapshot (Codex's own
-help text); updating an installed copy to a newer release that way is not measured yet.
+without the plugin does not. To update, run `codex plugin marketplace upgrade`: measured on 2026-12-24 from
+1.131.0 to 1.132.0, that one command replaced the installed copy (the cache then held only the new version, and
+`codex plugin list` showed it).
 
 ---
 
@@ -361,7 +362,7 @@ From 1.7.0 your settings live in a file **outside** the skill folder, which noth
 {
   "channels": {
     "goog36flash": { "enabled": true },
-    "ornemotron3ultra": { "enabled": false }
+    "ornemotron35supervl": { "enabled": false }
   }
 }
 ```
@@ -499,7 +500,7 @@ disagreement this tool exists to produce. Everything else is optional.
 | what it needs | what that unlocks | cost |
 |---|---|---|
 | the opencode CLI v2 (`npm install -g @opencode/cli`) | one **free** voice, in the cheap panel and in `--ask` (not on a day the free allowance was refused): `ocmimo26flashfree` (MiMo v2.6 Flash). `ocglm53flashfree` (GLM 5.3 Flash) and `ocdeepseekv41flashfree` (DeepSeek V4.1 Flash) start only when named; the Nemotron copy retired in 1.116.1, and `ocstep5previewnv` (Step 5 Preview on your NVIDIA key) runs only when named since 1.118.0. With an OpenCode Go plan: Muse Ember 1.1 (`ocember11go`), MiMo v2.6 Flash, DeepSeek V4.1 Flash, GLM 5.3 Flash and Hy4 on the plan; without it the Ember voice falls to a Meta key or OpenRouter (opencode's free copy `ocember11free` is off and runs only when named) | **free**; the Go plan is an opencode subscription |
-| `NVIDIA_NIM_API_KEY` (free, [below](#nvidia--nvidia_nim_api_key)) | two **free** voices on NVIDIA's own endpoint: DeepSeek V4.1 Flash (`nvdeepseekv41flash`, since 1.118.0; GLM 5.3 Flash, `nvglm53flash`, is its fallback) and Nemotron 3 Ultra (`nvnemotron3ultra`); Step 5 Preview, the voice of 1.114.0–1.117.2, by name only | **free** |
+| `NVIDIA_NIM_API_KEY` (free, [below](#nvidia--nvidia_nim_api_key)) | **free** voices on NVIDIA's own endpoint: Nemotron 3.5 Super (`nvnemotron35supervl`, since 1.133.0, in place of Nemotron 3 Ultra) and GLM 5.3 Flash (`nvglm53flash`, its model's third transport); DeepSeek V4.1 Flash (`nvdeepseekv41flash`, 1.118.0–1.132.0) ships off since NVIDIA retired it (HTTP 410); Step 5 Preview, the voice of 1.114.0–1.117.2, by name only | **free** |
 | ~~the Kimi Code CLI~~ — **not needed since 1.112.0** ([why](#kimi-code-cli-retired-free-kimi-k3-through-nvidia)) | `nvkimik3` shipped switched off and is removed since 1.126.0: NVIDIA retired its free Kimi K3 on 2026-10-15. Kimi K3 answers in the standard panel through `OPENROUTER_API_KEY` (`kimik3`) | — |
 | `OPENROUTER_API_KEY` | **the largest group** — Kimi, Qwen, Gemini, MiMo, Grok, GLM, DeepSeek, the Muse Ember voice where you have neither opencode nor a Meta key, and a **free** NVIDIA Nemotron, all on one account | metered per token, **plus per web search**; the Nemotron model itself is free |
 | `MODEL_API_KEY` | Muse Ember 1.1 reached directly from Meta (its third route, after opencode) | metered API |
@@ -589,8 +590,8 @@ export MODEL_API_KEY="<your key>"
 To point at a different endpoint, also set `MODEL_API_BASE`.
 
 **No Meta key?** `--ask` works without one. Its Ember cascade is: `ocember11go` on an OpenCode Go plan, `ember11` with this key, `orember11` on the OpenRouter key (paid, $0.07 / $0.35 per 1M tokens); opencode's free copy `ocember11free` is off and runs only when named. The opencode CLI's free voices answer `--ask` as
-well, key or no key (MiMo Flash not on a day its free allowance was refused). Without the opencode CLI, an OpenRouter key makes `--ask` ask Nemotron 3 Ultra
-through `ornemotron3ultra`, a free model on OpenRouter (with opencode it answers there instead): the
+well, key or no key (MiMo Flash not on a day its free allowance was refused). `--ask` also asks Nemotron 3.5 Super: on NVIDIA's free endpoint with an `NVIDIA_NIM_API_KEY`, else
+through `ornemotron35supervl`, a free model on OpenRouter, with an OpenRouter key: there the
 model costs nothing, but each web search it makes bills that key.
 
 ### Google — `GEMINI_API_KEY`
@@ -627,16 +628,19 @@ illustration, not a schema.**
 
 ### NVIDIA — `NVIDIA_NIM_API_KEY`
 
-Optional and free, since 1.114.0. One key gives two voices on NVIDIA's own free endpoint, both API
-calls: DeepSeek V4.1 Flash (`nvdeepseekv41flash`, since 1.118.0; Step 5 Preview held this seat until
-1.117.2) and Nemotron 3 Ultra (`nvnemotron3ultra`). GLM 5.3 Flash on the same key (`nvglm53flash`)
-answers once, after the round, when DeepSeek does not. Step 5 Preview still starts when you name it:
+Optional and free, since 1.114.0. The key opens NVIDIA's own free endpoint, as API calls: Nemotron
+3.5 Super (`nvnemotron35supervl`, since 1.133.0; Nemotron 3 Ultra held this seat until 1.132.0, and
+NVIDIA's function for it answers 404 since December 2026) and GLM 5.3 Flash (`nvglm53flash`, its
+model's third transport, after the Go plan and opencode's free copy). DeepSeek V4.1 Flash
+(`nvdeepseekv41flash`) ran here in 1.118.0–1.132.0 (Step 5 Preview before it); NVIDIA retired the
+model on 2026-11-16 (HTTP 410), so the channel ships off. Step 5 Preview still starts when you name it:
 with the opencode CLI as an opencode agent (`ocstep5previewnv`; opencode reads the key under the name
 `NVIDIA_API_KEY`, and the tool sets that name from your `NVIDIA_NIM_API_KEY` in the opencode process
 only; a `NVIDIA_API_KEY` you set yourself is used as it is), without it as an API call
-(`nvstep5preview`). Without the key the plan names it («NVIDIA_NIM_API_KEY is not set. This channel
-will fail; set it or exclude the channel with --skip nvdeepseekv41flash.») and both voices end at
-once, spending nothing; the GLM fallback is off in that run (it needs the same key).
+(`nvstep5preview`). Without the key Nemotron's voice goes to its OpenRouter copy when an OpenRouter
+key is set (each of its web searches bills that key), and GLM 5.3 Flash keeps its other transports;
+a channel you name that needs the key says «NVIDIA_NIM_API_KEY is not set» in the plan and ends at
+once, spending nothing.
 
 Create the key at **build.nvidia.com** in **your own browser**: sign in and create an API key.
 
@@ -733,9 +737,9 @@ opencode --version              # must print 2.x
 The package `opencode-ai` is the v1 line (1.19.2 on 2026-10-16). The harness speaks v2 (`model#variant`, `run --standalone`); on v1 those calls fail at once and the harness says so.
 
 No key, no account, no sign-in for the `opencode/` models whose names end in `-free`. This
-installs the opencode CLI from [opencode.ai](https://opencode.ai/); the cheap panel's two free
-voices run through it: MiMo v2.6 Flash (`ocmimo26flashfree`) and Nemotron 3 Ultra
-(`ocnemotron3ultrafree`). GLM 5.3 Flash (`ocglm53flashfree`) is MiMo Flash's fallback and
+installs the opencode CLI from [opencode.ai](https://opencode.ai/); the cheap panel's free
+voice runs through it: MiMo v2.6 Flash (`ocmimo26flashfree`); opencode no longer lists Nemotron 3
+Ultra (`ocnemotron3ultrafree` ships off). GLM 5.3 Flash (`ocglm53flashfree`) is MiMo Flash's fallback and
 DeepSeek V4.1 Flash (`ocdeepseekv41flashfree`) starts only when named; all four ran live on
 2026-10-18. They are free relays: one can disappear (opencode stopped serving its free Muse
 Spark 1.3 on 2026-10-17; Meta retired the Spark Contributor models on 2026-12-16) — and MiMo, GLM and DeepSeek draw on one daily
@@ -744,11 +748,11 @@ until 00:00 UTC (the README's cheap panel section says what the harness then doe
 so for that voice and what to do; `opencode models` is the live list.
 
 **`--ask` goes to the free voices too**, except one whose free allowance was refused earlier this
-UTC day; with every key and CLI it asks 5 channels (Muse Ember, MiMo v2.6 Flash, Nemotron 3 Ultra,
-DeepSeek V4.1 Flash, GLM 5.3 Flash), 4 on such a day (no paid copy
-and no Grok 4.20 joins `--ask`). Since 1.115.1 its line «--ask goes to N channel(s): …» is read
+UTC day; with every key and CLI it asks 4 channels (Muse Ember, MiMo v2.6 Flash, Nemotron 3.5 Super,
+GLM 5.3 Flash; DeepSeek V4.1 Flash left `--ask` in 1.133.0 with its last free copy), fewer on such a
+day (no paid copy and no Grok 4.20 joins `--ask`). Since 1.115.1 its line «--ask goes to N channel(s): …» is read
 off the final plan: it names who starts, and after «not started:» who does not and why («quota
-group «opencode-free» refused earlier today», «one voice with <channel>»). Nemotron 3 Ultra runs,
+group «opencode-free» refused earlier today», «one voice with <channel>»). Nemotron 3.5 Super runs,
 but its answer is not printed: channels.json marks every Nemotron channel `never_read`, and
 `--ask` prints one line «ANSWER [<channel>] … NOT PRINTED … its file: <path>» in its place. Its
 first channel is Muse Ember: `ocember11go` on an OpenCode Go plan, `ember11` with a Meta key (`MODEL_API_KEY`), or
@@ -756,8 +760,8 @@ first channel is Muse Ember: `ocember11go` on an OpenCode Go plan, `ember11` wit
 
 If the CLI is absent, the others work the same as before. The two free voices stay in the plan as
 `[RUN ]` and each fails at dispatch with «binary not found», spending nothing (MiMo Flash's fallback
-is OFF in that run; say "without opencode" to leave them out), and Nemotron 3 Ultra then answers the standard panel through OpenRouter
-(`ornemotron3ultra`).
+is OFF in that run; say "without opencode" to leave them out); Nemotron 3.5 Super is an API call (NVIDIA, else OpenRouter's
+`ornemotron35supervl`) and does not need the CLI.
 `doctor.py` reports whether the CLI is found and where. If yours is installed in an unusual
 location, set `OPENCODE_BIN` to the full path.
 
@@ -771,7 +775,7 @@ talking to NVIDIA's free endpoint with an `NVIDIA_NIM_API_KEY`. NVIDIA retired t
 Since 1.112.0 the cheap panel has no Kimi voice, and 1.126.0 removed `nvkimik3` from the registry. Kimi K3 answers in
 the standard panel through OpenRouter (`kimik3`, about $1.38 a run), and «only kimik3» / `--only kimik3`
 starts that channel alone (the family word «only kimi» stops first and names the paid copies: a family word never switches you to paid in silence). If you installed the CLI for the free route, nothing uses it any more;
-keep the `NVIDIA_NIM_API_KEY`: DeepSeek V4.1 Flash (Step 5 Preview until 1.117.2) and Nemotron 3 Ultra use it ([NVIDIA](#nvidia--nvidia_nim_api_key)). Since 1.126.0 `nvkimik3` names nothing: a run that asks for it stops at once, before spending.
+keep the `NVIDIA_NIM_API_KEY`: Nemotron 3.5 Super (Nemotron 3 Ultra until 1.132.0) and GLM 5.3 Flash use it (DeepSeek V4.1 Flash did in 1.118.0–1.132.0, Step 5 Preview before it) ([NVIDIA](#nvidia--nvidia_nim_api_key)). Since 1.126.0 `nvkimik3` names nothing: a run that asks for it stops at once, before spending.
 
 ### Muse Code CLI (Muse Wonder on a Muse Code subscription)
 
@@ -904,6 +908,8 @@ any of the others) in your user environment, or `mcps = false` under `[compat.cl
 ### Qwen Code CLI (Qwen 3.8 Max on your Qwen plan — since 1.125.0)
 
 The standard panel's Qwen 3.8 Max runs through the Qwen Code CLI (`qwen38maxcli`) when `qwen` is installed and signed in AND your user settings file names the model: `qwen3.8-max` as `model.name`, or as the `id` of an entry under `modelProviders`, in `~/.qwen/settings.json` (or `$QWEN_HOME/settings.json`). Otherwise the voice goes to wokey.ai, then OpenRouter, and the plan says why. Qwen Code has no command that lists your plan's models, so the harness reads that one file: a model declared only in Qwen Code's system-level settings is not seen. Which Alibaba plan includes `qwen3.8-max` is Alibaba's to say; on 2026-11-17 Qwen Code's docs named the QwenCloud Token Plan and pay-as-you-go keys, not the Coding Plan. The harness runs `qwen` with `--chat-recording`, so these dialogs are kept in Qwen Code's history: its budget salvage resumes them.
+
+**DeepSeek V4 Pro and GLM 5.4 on a Token Plan (since 1.133.0).** Three more channels run through the same CLI: `qcdeepseekv4pro0813` (`deepseek-v4-pro-0813`), `qcdeepseekv4pro` (`deepseek-v4-pro`) and `qcglm54` (`glm-5.4`). Each starts only by name ("only deepseek v4 pro", "only glm 5.4") and is ready when your user settings file declares its model the same way: as `model.name` or as the `id` of a `modelProviders` entry. DeepSeek V4 Pro falls back to the paid OpenRouter copy `ordeepseekv4pro` when neither Token Plan copy is ready, and the plan says so; GLM 5.4 has no other copy. On 2026-12-27 QwenCloud's Token Plan Individual page listed all three models for every tier, Lite included (20,000 Credits a month, 1-2 concurrent agents recommended), and its terms limit the plan to interactive use in programming and agent tools such as Qwen Code - read them for your own case. Qwen Code has no `--effort` flag, so the harness writes the channel's effort (`max` for these three, `xhigh` for `qwen38maxcli`) as `model.reasoningEffort` into the per-run system settings file it already uses to switch Qwen Code's memory off. If you set `QWEN_CODE_SYSTEM_SETTINGS_PATH` yourself, or your machine has a system settings file (Windows: `C:\ProgramData\qwen-code\settings.json`), the harness does not replace it, Qwen Code's own default effort runs, and the run log says «NOT applied».
 
 ### Antigravity CLI (Gemini)
 

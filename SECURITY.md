@@ -148,6 +148,8 @@ Every CLI reviewer in the published registry ships `bypass_permissions: false`, 
 | opencode voices, and the relay voices run through opencode | a private opencode server whose per-run config denies every action except read, glob, grep, webfetch and websearch; no `--auto`. An opencode binary without that server mode refuses to run them |
 | Kimi CLI (`kimik3free`) | refuses to start: its non-interactive mode approves every tool by the vendor's own default and the harness cannot fence it. The channel also ships disabled |
 
+**1.129.0 to 1.132.0: the first attempt of three kinds ignored this** (found 2026-12-27, fixed in 1.133.0). The round's first dispatch of a Claude Code (`cclopus46`, `cclopus47`), Qwen Code (`qwen38maxcli`) or MiMo CLI (`mimov26pro`, `mimov26flash`) voice did not pass the registry's `false`, so that attempt ran with the CLI's full auto-approve (`--permission-mode bypassPermissions`, `-y`, `--dangerously-skip-permissions`); a retry ran in the mode above. Codex, Antigravity, Grok Build, Kimi CLI and the opencode voices passed it on every dispatch. The selftest now checks that every dispatch of a channel call that takes this switch passes it.
+
 A bypass exists only as an explicit opt-in for one run, `--bypass-permissions <name>` or `--all-bypass`,
 and the plan prints it before anything runs. The plugin ships no SessionStart hook; its one hook
 (PostToolUse) is a local duplicate-JSON-key check with no network access. The end-of-round update
@@ -194,7 +196,7 @@ key-file `--deny Read(...)` rules go to a free or contributor channel and to no 
 those rules, from Grok's own docs: while any Read rule is set, a shell command whose files Grok
 cannot tell is refused in an unattended run. The other CLIs carry no key-file rule today, whatever
 their cost; until they do, what keeps a free voice out of these files is not a mechanism: in the
-kit, the cheap panel's free opencode voices (`ocmimo26flashfree`, `ocnemotron3ultrafree`; `ocember11free` when named) are
+kit, the cheap panel's free opencode voice (`ocmimo26flashfree`; `ocember11free` when named; `ocnemotron3ultrafree` ships off) is
 not kept out of key files today, and neither is a Kimi Code CLI channel you switch on. Under
 `--task` the TASK DIRECTIVE follows the same answer: a free or contributor channel is told never to
 open credential files, any other may read one the task needs and never copy a key into a file or its

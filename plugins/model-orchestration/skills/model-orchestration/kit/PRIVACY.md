@@ -123,7 +123,7 @@ channels, nothing is transmitted.
 ## Some channels are cheap because of their data terms
 
 Some tiers are discounted, or free, **in exchange for permission to train on what you send**. As
-published, the channels on such a tier are: `ornemotron3ultra` (a free
+published, the channels on such a tier are: `ornemotron35supervl` (`ornemotron3ultra` until 1.133.0; a free
 tier, which on OpenRouter requires the account-level prompt-training setting to be on), and the free
 voices through opencode Zen: `ocmimo26flashfree`, `ocnemotron3ultrafree` and the switched-off `ocember11free` (opencode's Zen page, read
 2026-10-23: during its free period MiMo's data may be used to improve the model; Nemotron runs on
@@ -140,7 +140,7 @@ anything is spent — that printout, not the list above, is the current set — 
 those channels cost almost nothing. If a brief should not be trained on, drop them for that run:
 
 ```
---skip ornemotron3ultra ocmimo26flashfree ocnemotron3ultrafree ocember11free
+--skip ornemotron35supervl ocmimo26flashfree ocnemotron3ultrafree ocember11free
 ```
 
 Assume retention on those tiers is permanent.

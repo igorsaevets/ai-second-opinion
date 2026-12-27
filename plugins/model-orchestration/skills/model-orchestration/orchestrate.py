@@ -8184,6 +8184,7 @@ def _qwencli_panel_home():
     """
     import tempfile
     import shutil
+    import uuid
     panel_home = os.path.join(tempfile.gettempdir(), "qwen-panel-home")
     os.makedirs(panel_home, exist_ok=True)
     real_home = os.path.expanduser("~/.qwen")
@@ -8192,22 +8193,62 @@ def _qwencli_panel_home():
         dst = os.path.join(panel_home, name)
         if not os.path.exists(src):
             continue  # OAuth tokens are optional — only present if an OAuth MCP was authed
+        # R213-2 (2026-12-27): ONE panel home serves every qwencli voice of a round, and a round can start several
+        # at once (Qwen 3.8 Max + the Token Plan's DeepSeek V4 Pro / GLM 5.4). The old remove-then-link left a
+        # moment with NO settings.json in it, and a qwen starting then ran without auth or models. Now a link that
+        # already IS the user's file is left alone, and a stale one is replaced in one step (os.replace).
         try:
-            if os.path.exists(dst):
-                os.remove(dst)
-            os.link(src, dst)
+            if os.path.exists(dst) and os.path.samefile(src, dst):
+                continue
         except OSError:
-            # Different filesystem, insufficient perms, or file lock — fall back to a copy.
+            pass
+        tmp = "%s.%s.tmp" % (dst, uuid.uuid4().hex[:12])
+        try:
             try:
-                shutil.copy2(src, dst)
+                os.link(src, tmp)
+            except OSError:
+                # Different filesystem, insufficient perms, or file lock — fall back to a copy.
+                shutil.copy2(src, tmp)
+            os.replace(tmp, dst)
+        except OSError:
+            try:
+                os.remove(tmp)
             except OSError:
                 pass  # Panel can still run without the auxiliary file; auth may be lost though
     return panel_home
 
 
-def _qwencli_memory_off(panel_home):
+def _qwen_saved_preference_keys(model):
+    """R213-2 (2026-12-27): the keys of `model.preferences` in the user's Qwen Code settings that belong to MODEL -
+    the effort / thinking switch an interactive session SAVED for it. Key form (cli 0.32.0, getModelPreferenceKey):
+    `<authType>/<encodeURIComponent(model)>[#<sha256 of the endpoint>]`. Only key NAMES leave this function; the file
+    (it holds the user's key) is parsed in memory and dropped, never printed or kept."""
+    if not model:
+        return []
+    try:
+        with open(_qwen_settings_path(), encoding="utf-8") as fh:
+            prefs = ((json.load(fh) or {}).get("model") or {}).get("preferences")
+    except (OSError, ValueError, AttributeError):
+        return []
+    if not isinstance(prefs, dict):
+        return []
+    import urllib.parse
+    want = {str(model), urllib.parse.quote(str(model), safe="-_.!~*'()")}
+    return [k for k in prefs
+            if "/" in str(k).split("#", 1)[0] and str(k).split("#", 1)[0].split("/", 1)[1] in want]
+
+
+def _qwencli_memory_off(panel_home, model=None, effort=None):
     """(env additions, a fresh per-call folder, notes) that keep Qwen Code's auto-memory out of a
-    panel run. R144 И-4: both levers read from cli 0.25.0's bundle and measured live
+    panel run - and, since R213-2, carry the channel's EFFORT to the wire.
+
+    🔴 R213-2 (2026-12-27): Qwen Code has no effort flag, and until now the registry effort of a qwencli channel was
+    only printed: 0.32.0 sent DeepSeek V4 Pro / its 0813 snapshot / GLM 5.4 `reasoning_effort: "high"`, one tier
+    below their `max` (R213, `--openai-logging`, 3/3). `model.reasoningEffort` in this same per-call file put `max`
+    on the wire 3/3. That setting is only the default «for models without a saved effort»: an effort saved in an
+    interactive session (`model.preferences`, resolveModelPreferenceReasoning: savedEffort ?? the default) outranks
+    it, so each saved entry of THIS model is restated here by its own key with the channel's effort (system
+    settings merge last). When the file cannot be ours, a note says the effort was not applied. R144 И-4: both levers read from cli 0.25.0's bundle and measured live
     (runs/r144-qwen-fix/knob_probe.py, arms M0/M1 - control: 1 more model call after the answer
     and 2 MEMORY.md files; with these: 0 and 0, and the run took 12 s instead of 21 s).
 
@@ -8230,20 +8271,34 @@ def _qwencli_memory_off(panel_home):
             pass
     memdir = tempfile.mkdtemp(prefix="memory-off-", dir=panel_home)
     env, notes = {"QWEN_CODE_MEMORY_BASE_DIR": memdir}, []
+    eff = str(effort or "").strip().lower()
+    settings = json.loads(json.dumps(QWENCLI_PANEL_SYSTEM_SETTINGS))       # a copy: the constant stays as it is
+    if eff:
+        settings["model"] = {"reasoningEffort": eff}
+        saved = _qwen_saved_preference_keys(model)
+        if saved:
+            settings["model"]["preferences"] = {k: {"reasoning": {"enabled": True, "effort": eff}} for k in saved}
     default_sys = QWENCLI_DEFAULT_SYSTEM_SETTINGS.get(sys.platform, "/etc/qwen-code/settings.json")
     if os.environ.get("QWEN_CODE_SYSTEM_SETTINGS_PATH") or os.path.exists(default_sys):
         notes.append("Qwen auto-memory extraction left as configured: a system settings file is "
                      "in use (QWEN_CODE_SYSTEM_SETTINGS_PATH or %s); recall still starts empty"
                      % default_sys)
+        if eff:
+            notes.append("effort %s NOT applied: a system settings file is in use (QWEN_CODE_SYSTEM_SETTINGS_PATH or "
+                         "%s), so Qwen Code's own default for %s runs (for the Token Plan's DeepSeek V4 Pro / GLM 5.4 "
+                         "one tier below max, R213)" % (eff, default_sys, model or "the model"))
     else:
         path = os.path.join(memdir, "panel-system-settings.json")
         try:
             with open(path, "w", encoding="utf-8") as fh:
-                json.dump(QWENCLI_PANEL_SYSTEM_SETTINGS, fh)
+                json.dump(settings, fh)
             env["QWEN_CODE_SYSTEM_SETTINGS_PATH"] = path
         except OSError as exc:
             notes.append("Qwen auto-memory extraction NOT switched off (%s); recall still starts "
                          "empty" % exc.__class__.__name__)
+            if eff:
+                notes.append("effort %s NOT applied (%s): Qwen Code's own default for %s runs"
+                             % (eff, exc.__class__.__name__, model or "the model"))
     return env, memdir, notes
 
 
@@ -8477,11 +8532,10 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
     # ToolNames.AGENT in cli 0.25.0 (task/Task are aliases of it); live probe arm S: control made
     # 1 `agent` call, with this flag 0.
     cmd += ["--exclude-tools", "agent"]
-    # qwen3.8-max accepts effort via native reasoning_effort; qwen has no CLI flag for it, so
-    # the per-model `defaultEffort: "xhigh"` in ~/.qwen/settings.json governs. We leave `effort`
-    # in the channel config as advisory (printed in the plan line) and let the registry be the
-    # single source — mirroring the "ask the vendor's own config" rule for depth knobs.
-    # (If a `--effort`-equivalent appears in a future qwen release, add it here.)
+    # 🔴 SUPERSEDED R213-2 (2026-12-27): «effort is advisory, the per-model defaultEffort in ~/.qwen/settings.json
+    # governs» left every qwencli voice at Qwen Code's default - `high` on the wire for the Token Plan's DeepSeek V4
+    # Pro / 0813 / GLM 5.4, one tier below their max. qwen still has no effort flag (0.32.0); the channel's effort
+    # now goes into the per-call system settings as `model.reasoningEffort` (_qwencli_memory_off, measured 3/3).
 
     # R128 FINDING A (2026-09-30 panel): qwen DOES have --fallback-model (verified live via
     # `qwen --help` on 0.24.7 — the help text reads "Fallback model(s) for capacity errors
@@ -8502,17 +8556,21 @@ def call_qwencli(brief, marker, outfile, model=None, effort=None, system=None,
     # this call. See _qwencli_panel_home() docstring above. Saves ~24 K input tokens / call.
     env["QWEN_HOME"] = _qwencli_panel_home()
     panel_home = env["QWEN_HOME"]
-    mem_env, memdir, mem_notes = _qwencli_memory_off(panel_home)    # R144 И-4
+    # R144 И-4 memory off; R213-2: the channel's effort rides in the same per-call system settings file
+    mem_env, memdir, mem_notes = _qwencli_memory_off(panel_home, model or "qwen3.8-max", effort)
     env.update(mem_env)
+    eff_how = ("per-call system settings model.reasoningEffort" if effort and "QWEN_CODE_SYSTEM_SETTINGS_PATH" in mem_env
+               else "NOT applied - Qwen Code's own default" if effort else "Qwen Code's own default")
 
     try:
         # R204 И-13: the approval mode follows the flags above. «--yolo auto-approve» was printed on every run, also
-        # in plan mode (the kit's default since 1.129.0).
-        log("  [%s] Qwen Code CLI (qwen3.8-max via BAILIAN_TOKEN_PLAN_API_KEY); "
-            "brief via stdin (%d chars), effort=%s (vendor-side), %s, "
+        # in plan mode (the kit's default since 1.129.0). R213-2: the model named is the one sent (was always
+        # «qwen3.8-max via BAILIAN_TOKEN_PLAN_API_KEY»); the provider is whatever the qwen CLI's settings give it.
+        log("  [%s] Qwen Code CLI (%s, provider from the qwen CLI's own settings); "
+            "brief via stdin (%d chars), effort=%s (%s), %s, "
             "max_turns=%d, tool calls<=%d, no sub-agents, wall=%ds + at least %ds to salvage, all "
             "inside %ds, session %s"
-            % (name, len(text_in), effort or "default",
+            % (name, model or "qwen3.8-max", len(text_in), effort or "default", eff_how,
                ("--yolo auto-approve (every tool, no prompts)" if bypass else
                 "plan mode (--approval-mode plan): web_fetch and web_search only, no shell, no file edits"),
                turns, calls_cap, run_secs, salvage_secs, wall_secs, sid[:8]))
@@ -18431,11 +18489,12 @@ def main():
                                         timeout=_seconds(p.get("timeout"), 2400),
                                         name=cname, bypass=_opencode_bypass(cname, a, reg))
             elif kind == "mimocli":
+                # R213-2: `bypass` from the registry / --bypass, as _submit_again passes it (it ran -y by default here)
                 jobs[cname] = ex.submit(call_mimocli, cbrief, a.marker, outfile,
                                         model=p.get("model"), effort=p.get("effort"),
                                         system=_system_for(system, p),
                                         timeout=_seconds(p.get("timeout"), 2400),
-                                        name=cname)
+                                        name=cname, bypass=bool(cli_bypass_active(cname, a, reg)))
             elif kind == "musecode":
                 jobs[cname] = ex.submit(call_musecode, cbrief, a.marker, outfile,
                                         model=p.get("model"), effort=p.get("effort"),
@@ -18443,14 +18502,21 @@ def main():
                                         timeout=_seconds(p.get("timeout"), 2700),
                                         name=cname, max_steps=p.get("max_turns"))
             elif kind == "claudecli":
+                # R213-2: `bypass` from the registry / --bypass, as _submit_again passes it (it ran with every
+                # permission bypassed by default here)
                 jobs[cname] = ex.submit(call_claudecli, cbrief, a.marker, outfile,
                                         model=p.get("model"), effort=p.get("effort"),
                                         system=_system_for(system, p),
                                         fallback_model=p.get("fallback_model"),
                                         timeout=_seconds(p.get("timeout"), 2400),
                                         max_turns=p.get("max_turns"),
-                                        name=cname)
+                                        name=cname, bypass=bool(cli_bypass_active(cname, a, reg)))
             elif kind == "qwencli":
+                # 🔴 R213-2 (2026-12-27): this first dispatch passed no `bypass` - nor did mimocli's and claudecli's
+                # above - so the callers' default (True: qwen -y, mimo / claude with every permission bypassed) ran
+                # every round's FIRST attempt even where the registry says bypass_permissions false (the kit since
+                # R204 И-2, kit 1.129.0); only the in-round retry (_submit_again) passed it. Pinned for every caller
+                # with a `bypass` parameter: selftest suite_r213_2_token_plan_qwen (e).
                 jobs[cname] = ex.submit(call_qwencli, cbrief, a.marker, outfile,
                                         model=p.get("model"), effort=p.get("effort"),
                                         system=_system_for(system, p),
@@ -18458,7 +18524,7 @@ def main():
                                         timeout=_seconds(p.get("timeout"), 2400),
                                         max_turns=p.get("max_turns"),
                                         max_tool_calls=p.get("max_tool_calls"),
-                                        name=cname)
+                                        name=cname, bypass=bool(cli_bypass_active(cname, a, reg)))
             elif kind == "kimicli":
                 jobs[cname] = ex.submit(call_kimicli, cbrief, a.marker, outfile,
                                         model=p.get("model"), effort=p.get("effort"),

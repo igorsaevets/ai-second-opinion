@@ -294,6 +294,56 @@ with one quota group, as in this registry, that is one extra start at worst; wit
 stale write can also bring back a refusal another round had just cleared, and that group then
 skips until 00:00 UTC.
 
+### What 1.133.0 changed in a run
+
+- **Two dead free NVIDIA voices replaced** (R211-2, measured 2026-12-26). `nvdeepseekv41flash` answered HTTP 410
+  «end of life on 2026-11-16», `nvnemotron3ultra` 404 «Function ... Not found for account» while NVIDIA's
+  `/v1/models` still lists the id, and its OpenRouter `:free` twin `ornemotron3ultra` was down too. The three ship
+  `enabled: false` with a dated `_enabled_r211_2` note and start only by their own ids, as `nvkimik3` did before its
+  deletion; the family words moved on.
+- **Nemotron 3.5 Super holds the Nemotron seat**: `nvnemotron35supervl` (oai / nvidia,
+  `nvidia/nemotron-3.5-super-vl-120b-a12b`; effort `high`, the top of NVIDIA's documented `none / low / high` - the
+  gateway also accepts `xhigh` and `max`, with no more reasoning tokens, n=2 each; `max_tokens` 131072, the documented
+  cap; `served_as` `private/nvidia/nemotron-3.5-super-120b-a12b`, the id NVIDIA answers with), then
+  `ornemotron35supervl` (OpenRouter `nvidia/nemotron-3.5-super-vl:free`, Exa web search billed per request) as its
+  fallback. One cascade group, both `never_read`, `distribution` both. The family words (nemotron, nvidia,
+  «немотрон», «nemotron 3.5 super» ...) are the cascade group `nemotron`, as `mimoflash` / `glmflash` /
+  `deepseekflash`: as a channel alias, «только немотрон» printed the OpenRouter fallback `OFF ... your route text
+  excludes it` while `--only nemotron` kept it armed. Live: NVIDIA 12/12 direct calls and 2/2 harness runs,
+  OpenRouter 4/4 and 2/2, $0.
+- **DeepSeek V4.1 Flash has no free transport left**: `ocdeepseekv41flashgo` falls back to the paid
+  `ordeepseekv41flash` ($0.50 `spend_guard`) directly, and where the Go plan is not listed the paid copy carries the
+  voice (`twin_only`, printed PAID). `--ask` takes `free` channels only, so it no longer asks DeepSeek: 4 channels
+  with every key and CLI (was 5).
+- The plan line «twin_only: a / b are switched off in this install, so they does not hold this PAID copy back» reads
+  «they do not» now.
+- **Three Token Plan voices through Qwen Code** (R213-2, measured 2026-12-27): `qcdeepseekv4pro0813`
+  (`deepseek-v4-pro-0813`, efforts max / high / low), `qcdeepseekv4pro` (`deepseek-v4-pro`, max / high) and `qcglm54`
+  (`glm-5.4`, max / high / low): kind `qwencli`, effort `max`, `explicit_only`, `distribution` both, `cost` subscription.
+  A channel is ready where Qwen Code is installed and the user settings file declares its model (`_qwen_model_problem`,
+  the check `qwen38maxcli` uses); elsewhere the plan says why it is not. DeepSeek V4 Pro is ONE voice: the cascade group
+  `deepseekv4pro` = `[qcdeepseekv4pro0813, qcdeepseekv4pro, ordeepseekv4pro]` carries the family words («deepseek v4
+  pro», «дипсик v4 pro» ...) with `paid_steps_ordered`, so where no Token Plan copy is ready those words still run the
+  OpenRouter copy, printed PAID, as in 1.132.0 - without it the R153 family rule stopped the run. GLM 5.4 has no other
+  copy; «glm 5.4» names `qcglm54`, and the group `glm` lists it first. Live: 6 harness calls, 2 per channel, up to 3 at
+  once, 6 answered. The Token Plan console shows the plan's total Credits only, not Credits per call.
+- **A `qwencli` effort reaches the wire.** Qwen Code has no `--effort` flag and 1.132.0 sent no effort, so Qwen Code
+  0.32.0 sent its own default, `reasoning_effort: "high"` for these models. The harness now writes `model.reasoningEffort`
+  into the run's own system settings file (`QWEN_CODE_SYSTEM_SETTINGS_PATH`, the file that already switches memory off;
+  Qwen Code merges it last, key by key), and restates there a saved per-model choice (`model.preferences`, keyed
+  `<authType>/<model>[#<endpoint hash>]`), which would otherwise outrank it. Qwen Code's request log: `"reasoning_effort":
+  "max"` on 6 of 6 calls. Where `QWEN_CODE_SYSTEM_SETTINGS_PATH` is already set, or the machine has a system settings
+  file (on Windows `C:\ProgramData\qwen-code\settings.json`), the harness leaves both alone and the run log says
+  «effort ... NOT applied». `qwen38maxcli` keeps `xhigh`, the default Qwen Code's own entry gives `qwen3.8-max`; it is
+  now sent, not yet measured live.
+- **The first attempt honours `bypass_permissions`** for `qwencli`, `claudecli` and `mimocli`: the round's first
+  dispatch did not pass `bypass`, so it ran with the CLI's full auto-approve even where the registry says
+  `bypass_permissions: false` (the kit's copy sets it false); only a retry passed it. The selftest now checks that every
+  dispatch of a `call_*` that takes `bypass` passes it.
+- **Two `qwencli` voices of one round share the panel home safely**: its links to the user's Qwen Code settings are
+  replaced in one step (a temporary link, then `os.replace`), never deleted first, so a voice starting at the same moment
+  cannot find `settings.json` missing.
+
 ### What 1.132.0 changed in a run
 
 - **`codex`**: model `gpt-6.3-astra` added (efforts low..max; Codex's `ultra` and `persistent` are not sent).
@@ -402,7 +452,7 @@ skips until 00:00 UTC.
 ### What 1.121.0 changed in a run
 
 - **GLM 5.3 Flash cascade** (R180): `[ocglm53flashgo, ocglm53flashfree, nvglm53flash, orglm53flash]`, all on; the Go copy `distribution both` (ready only where `opencode models` lists it, R179), `orglm53flash` `twin_only` with a $0.50 `spend_guard`. Measured on the kit-shaped source in seven simulated worlds (in-process, no model called): the cheap panel plans 8 voices where 1.120.1 planned 7, except on a machine with opencode, no Go plan and no NVIDIA key, where it plans 7 (no DeepSeek voice: `_twin_only_gate` counts the switched-off `ocdeepseekv41flashfree` as a free twin that can run there).
-- **Go first** (R181 И-1): the MiMo v2.6 Flash cascade is `[ocmimo26flashgo, ocmimo26flashfree, mimov26flash, ormimo26flash]` and DeepSeek V4.1 Flash `[ocdeepseekv41flashgo, nvdeepseekv41flash, ocdeepseekv41flashfree, ordeepseekv41flash]` (`ocdeepseekv41flashfree` stays off). Fallbacks: Go -> the free copy (MiMo, GLM: opencode's; DeepSeek: NVIDIA's), free -> the paid OpenRouter copy (`ormimo26flash`, `orglm53flash`, the new `ordeepseekv41flash`).
+- **Go first** (R181 И-1): the MiMo v2.6 Flash cascade is `[ocmimo26flashgo, ocmimo26flashfree, mimov26flash, ormimo26flash]` and DeepSeek V4.1 Flash `[ocdeepseekv41flashgo, nvdeepseekv41flash, ocdeepseekv41flashfree, ordeepseekv41flash]` (`ocdeepseekv41flashfree` stays off). Fallbacks: Go -> the free copy (MiMo, GLM: opencode's; DeepSeek: NVIDIA's), free -> the paid OpenRouter copy (`ormimo26flash`, `orglm53flash`, the new `ordeepseekv41flash`). (SUPERSEDED in 1.133.0: NVIDIA retired DeepSeek V4.1 Flash, so its Go copy falls back to `ordeepseekv41flash` directly.)
 - **The second link** (R181 И-2): `routing.apply_fallback` arms `fallback.then` = the free first link's own fallback only when the voice costs `subscription`, the first link `free` and the second link is paid, each step the same model (`routing.same_model`: the cascade group, or an overlay channel's `same_model_as`). `orchestrate.run_fallbacks` waits FIRST_COMPLETED and starts a second link as soon as its own first link ended with no answer, re-reading the guards (`_second_link_why_not`: off, `--no-fallback`, its quota group refused in this run, already ran, already taken, the same model answered); records carry `fallback_after`, HANDOFF names it. A first link that is off in the plan (cannot run here, or its quota group refused earlier today) starts no second link. A free voice keeps one fallback; `apply_quota_skip` turns a second link off by the same rule as a first.
 - **Groups** `glmflash` (R180 И-2) and `deepseekflash` (R181 И-1) are one-voice groups; their words moved off the free channels' model aliases.
 - **`only_with_system`** (R180): a channel that runs only with a named `--system` preset (`routing.apply_system_gate`, after the explicit_only gate); used by the maintainer-only GLM 5.3 FlashX Legal.
@@ -440,7 +490,7 @@ skips until 00:00 UTC.
 
 ### What 1.118.0 changed in a run
 
-- **DeepSeek V4.1 Flash takes Step 5 Preview's seat** in the cheap panel: `nvdeepseekv41flash` (oai, NVIDIA's free endpoint, `NVIDIA_NIM_API_KEY`), effort `max` (NVIDIA accepts none..max; n=3 high against max overlapped, so no depth verdict), `max_tokens` 131072, `timeout` 61m (one live review was still reasoning at 20 minutes), the page-fetch tool on, no web search. Its fallback is GLM 5.3 Flash on the same key (`nvglm53flash`: off as a voice, effort `max`, 20m), started once after the round when DeepSeek ends with under 2000 bytes of text - a timeout counts, and a silent stream death is first retried once with the full budget (the AUTO-RETRY rule, unchanged). Without the key the plan names it and prints the fallback `OFF in this run`. `ocstep5previewnv` / `nvstep5preview` are off and start by name. Kit counts: cheap 6, standard 12, «CLI only» 3 (2 on a refused day), `--ask` 4 (3).
+- **DeepSeek V4.1 Flash takes Step 5 Preview's seat** in the cheap panel: `nvdeepseekv41flash` (oai, NVIDIA's free endpoint, `NVIDIA_NIM_API_KEY`), effort `max` (NVIDIA accepts none..max; n=3 high against max overlapped, so no depth verdict), `max_tokens` 131072, `timeout` 61m (one live review was still reasoning at 20 minutes), the page-fetch tool on, no web search. Its fallback is GLM 5.3 Flash on the same key (`nvglm53flash`: off as a voice, effort `max`, 20m), started once after the round when DeepSeek ends with under 2000 bytes of text - a timeout counts, and a silent stream death is first retried once with the full budget (the AUTO-RETRY rule, unchanged). Without the key the plan names it and prints the fallback `OFF in this run`. `ocstep5previewnv` / `nvstep5preview` are off and start by name. Kit counts: cheap 6, standard 12, «CLI only» 3 (2 on a refused day), `--ask` 4 (3). (SUPERSEDED in 1.133.0: NVIDIA retired the model on 2026-11-16 - HTTP 410 - and `nvdeepseekv41flash` ships off.)
 - **Family words**: `deepseek` / `дипсик` and `glm` / `глм` / `zai` are groups over every transport (as `kimi` and `grok`): «не используй glm» also turns DeepSeek's fallback off; `--only glm` on the cheap panel stops, because its only startable member there is the paid `orglm53`.
 - **The page-fetch fence**: `citecheck._resolve_public` refuses every address that is not `is_global` (Python calls 100.64.0.0/10, the range Tailscale uses, neither private nor global, so it used to pass) and every `*.ts.net` name before it is resolved (this includes Tailscale Funnel pages, which are public by design but still resolve to tailnet addresses). One function serves the citation check and the model-facing page-fetch tool; before it, a tailnet admin page counted as public and a panel's API reviewer fetched it.
 - **Two more causes in `diagnose()`**: Qwen Code's «403 Access to model denied. Please make sure you are eligible» (the account's Token Plan lapsed or its monthly credits are spent: renewing is the owner's step, and re-running the brief on a paid channel is a spending decision, not a repair) and OpenRouter's «would exceed your available credits» (402; tokens generated before the refusal are billed).
@@ -497,7 +547,7 @@ skips until 00:00 UTC.
   Flash = `nvdeepseekv41flash` (NVIDIA's API), then `ocdeepseekv41flashfree` / `ocdeepseekv41flashgo` where switched
   on; Step 5 Preview = `ocstep5previewnv`, `nvstep5preview` (off since 1.118.0, by name); Nemotron 3
   Ultra = `nvnemotron3ultra`, `ocnemotron3ultrafree`, `ornemotron3ultra` (the last on the standard
-  panel); MiMo v2.6 Flash = `ocmimo26flashfree`, `ormimo26flash`. When no member can run, the plan names
+  panel; SUPERSEDED in 1.133.0: Nemotron 3.5 Super = `nvnemotron35supervl`, `ornemotron35supervl`, and the 3 Ultra and NVIDIA DeepSeek channels ship off); MiMo v2.6 Flash = `ocmimo26flashfree`, `ormimo26flash`. When no member can run, the plan names
   what each one lacks («opencode CLI not found», «NVIDIA_NIM_API_KEY not set (a free key:
   build.nvidia.com)», «OPENROUTER_API_KEY not set») and the first member's preflight says it again.
 - **A PAID copy that stands in for a free one is `twin_only`** (`ormimo26flash`): it takes the voice only

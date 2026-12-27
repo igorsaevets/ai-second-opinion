@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.133.0 — 2026-12-27
+
+- **Security: the first attempt of a Claude Code, Qwen Code or MiMo CLI voice now honours `bypass_permissions`.** In
+  1.129.0 to 1.132.0 the published kit turned the switch off for every CLI reviewer, but only a retry passed it on:
+  the first attempt of these three kinds ran with the CLI's full auto-approve (`--permission-mode bypassPermissions`,
+  `-y`, `--dangerously-skip-permissions`). Codex, Antigravity, Grok Build, Kimi CLI and the opencode voices were
+  not affected. SECURITY.md says so; the selftest now checks every dispatch.
+- **Two dead free voices of the cheap panel replaced.** NVIDIA retired DeepSeek V4.1 Flash on its free endpoint (HTTP
+  410, end of life 2026-11-16), and Nemotron 3 Ultra's function there answers 404 while OpenRouter's free copy of it is
+  down too; 1.132.0 still started both. `nvdeepseekv41flash`, `nvnemotron3ultra` and `ornemotron3ultra` now ship
+  switched off and start only by their own names.
+- **Nemotron 3.5 Super takes the Nemotron seat**: NVIDIA's free endpoint first (`nvnemotron35supervl`, effort high,
+  NVIDIA's documented top; 131072 tokens, its documented cap), OpenRouter's free copy (`ornemotron35supervl`) as its
+  fallback - whose web searches bill your OpenRouter key, as before. «немотрон», «nemotron» and «nvidia» are a group
+  now, so «only nemotron» in any form keeps that fallback armed. Like every Nemotron channel, its answer is never read
+  or printed.
+- **DeepSeek V4.1 Flash has no free copy left.** With the OpenCode Go plan its Go voice falls back to the paid
+  OpenRouter copy directly (printed PAID, $0.50 cap per review); without the plan the paid copy is the voice, as it
+  already was where NVIDIA's copy could not run. `--ask` asks free channels only, so it no longer asks DeepSeek: four
+  channels with every key and CLI.
+- A plan line read «so they does not hold this PAID copy back»; it reads «they do not» now.
+- **DeepSeek V4 Pro and GLM 5.4 on an Alibaba Cloud Token Plan, through Qwen Code** (by name only, like the
+  OpenRouter copy): `qcdeepseekv4pro0813` (the 0813 snapshot), `qcdeepseekv4pro` and `qcglm54`, effort max. They run
+  where Qwen Code is installed and your Qwen Code settings declare the model; otherwise the plan says why. «only
+  deepseek v4 pro» is still one voice: the first ready of the two Token Plan copies, else the paid OpenRouter copy,
+  printed PAID, as before. «only glm 5.4» has no other copy.
+- **Qwen Code now gets the channel's effort.** It has no `--effort` flag, and earlier releases sent none, so Qwen Code
+  used its own default (for these models one tier below max). The harness now writes it as `model.reasoningEffort`
+  into the per-run settings file it already used to switch Qwen Code's memory off; if you run Qwen Code with your own
+  system settings file, it is left alone and the run log says the effort was not applied.
+- Two Qwen Code voices starting at the same moment no longer race on the links to your Qwen Code settings.
+
 ## 1.132.0 — 2026-12-24
 
 - **Codex: GPT-6.3 Astra by name; GPT-5.6 Sol retired.** Codex's model catalog lists `gpt-6.3-astra` first (efforts

@@ -3110,9 +3110,9 @@ def _twin_only_gate(plan, reg, ready=None, named=None):
                     "name %s to pay for it" % (c, " / ".join(m for m in free if m not in off_here), can[0], c, c))
             elif off_here:
                 plan[c]["why"].append(
-                    "twin_only: %s %s switched off in this install, so %s does not hold this PAID copy back (R181 "
+                    "twin_only: %s %s switched off in this install, so %s not hold this PAID copy back (R181 "
                     "И-4)" % (" / ".join(off_here), "is" if len(off_here) == 1 else "are",
-                              "it" if len(off_here) == 1 else "they"))
+                              "it does" if len(off_here) == 1 else "they do"))   # R211-2: «they does» with two
     return plan
 
 
@@ -3753,17 +3753,20 @@ def resolve(reg, route=None, only=None, skip=None, sets=None, tier=None, panel=N
                 p["_tier_note"] = ("effort %s (the seat's own picker, read back by the driver), timeout %s - the "
                                    "tier changes nothing" % (p.get("effort") or "-", p.get("timeout") or "-"))
             elif p.get("kind") == "qwencli":
-                # qwen CLI has NO --effort flag. The vendor-side defaultEffort in
-                # ~/.qwen/settings.json governs (xhigh for qwen3.8-max). Advisory here only.
-                # Clamping still happens so the plan line names the ceiling the user chose.
+                # qwen CLI has NO --effort flag. SUPERSEDED R213-2 (2026-12-27): «the vendor-side defaultEffort
+                # governs, advisory here only» - call_qwencli now writes this clamped effort into the per-call
+                # system settings (`model.reasoningEffort`), so the value here IS the one on the wire.
                 p["effort"] = _clamp_effort(reg, cname, p["model"], p.get("effort"), p)
                 p["timeout"] = p.get("timeout") or "25m"
-                p["_tier_note"] = ("effort %s (ADVISORY — qwen CLI has no --effort flag; "
-                                   "vendor-side defaultEffort governs), timeout %s (the whole "
-                                   "seat: a first run, then on a budget stop one tools-off "
-                                   "salvage, both inside it), "
-                                   "Alibaba Cloud Token Plan subscription"
-                                   % (p.get("effort") or "default", p["timeout"]))
+                # R213-2: the plan said «ADVISORY ... vendor-side defaultEffort governs» - true until this release
+                # (Qwen Code sent its own default: `high` for the Token Plan's DeepSeek V4 Pro / GLM 5.4), false now.
+                p["_tier_note"] = ("effort %s (qwen CLI has no --effort flag; sent as model.reasoningEffort in the "
+                                   "run's own system settings file - unless QWEN_CODE_SYSTEM_SETTINGS_PATH or the "
+                                   "machine's system settings file is in use: the run log says so), timeout %s (the "
+                                   "whole seat: a first run, then on a budget stop one tools-off salvage, both inside "
+                                   "it), the provider and plan of the qwen CLI's own settings (e.g. an Alibaba Cloud "
+                                   "Token Plan subscription)"
+                                   % (p.get("effort") or "Qwen Code's own default", p["timeout"]))
             elif p.get("kind") == "kimicli":
                 p["timeout"] = p.get("timeout") or "40m"
                 # R142 И-3: nvkimik3 printed «via AIHubMix, no effort control» for a route that is

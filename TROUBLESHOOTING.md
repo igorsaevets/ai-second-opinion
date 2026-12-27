@@ -205,7 +205,7 @@ could not be written, so the next run starts the group again), «could NOT be cl
 run recorded its refusal after this run began, so it is newer than this run's answer and stands), or
 «before 00:00 UTC - not remembered» (the allowance has reset since).
 
-### "ANSWER [nvnemotron3ultra] ... NOT PRINTED" after `--ask`
+### "ANSWER [nvnemotron35supervl] ... NOT PRINTED" after `--ask`
 
 Since 1.115.1 `--ask` does not print the answer of a channel that `channels.json` marks
 `never_read`: every Nemotron channel, by the rule «run it, never read its answer». The channel ran;
@@ -213,12 +213,13 @@ the line gives the path of its answer file. Nothing failed.
 
 ### "NVIDIA_NIM_API_KEY not set (a free key: build.nvidia.com)"
 
-The cheap panel has two voices on NVIDIA's free endpoint, DeepSeek V4.1 Flash (since 1.118.0; Step 5
-Preview from 1.114.0 to 1.117.2) and Nemotron 3 Ultra; both need a free NVIDIA key. Without it the plan
-says so («NVIDIA_NIM_API_KEY is not set. This channel will fail ...») and both voices end at once,
-spending nothing. DeepSeek's GLM fallback needs the same key, so the plan prints it `OFF in this run`;
-Nemotron's OpenRouter fallback still answers after the round. Set the key
-([INSTALL.md](INSTALL.md#nvidia--nvidia_nim_api_key)) or leave the voice out: `--skip nvdeepseekv41flash`.
+The cheap panel's Nemotron voice runs on NVIDIA's free endpoint: Nemotron 3.5 Super since 1.133.0
+(Nemotron 3 Ultra before it; DeepSeek V4.1 Flash had a second NVIDIA seat in 1.118.0-1.132.0, until
+NVIDIA retired the model). It needs a free NVIDIA key. Without it the voice goes to its OpenRouter copy
+where an OpenRouter key is set (each of its web searches bills that key); a channel you name that needs
+the key says so in the plan («NVIDIA_NIM_API_KEY is not set. This channel will fail ...») and ends at
+once, spending nothing. Set the key ([INSTALL.md](INSTALL.md#nvidia--nvidia_nim_api_key)) or leave the
+voice out: `--skip nemotron`.
 
 ### "MiMo v2.6 Flash is PAID in the plan"
 

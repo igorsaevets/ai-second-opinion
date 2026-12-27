@@ -2,6 +2,38 @@
 
 This copy inside the plugin holds the newest releases only: Anthropic's plugin directory does not inspect a file of 256 KiB or more, and the whole history is larger. The full file is `CHANGELOG.md` at the repository root: https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md
 
+## 1.133.0 — 2026-12-27
+
+- **Security: the first attempt of a Claude Code, Qwen Code or MiMo CLI voice now honours `bypass_permissions`.** In
+  1.129.0 to 1.132.0 the published kit turned the switch off for every CLI reviewer, but only a retry passed it on:
+  the first attempt of these three kinds ran with the CLI's full auto-approve (`--permission-mode bypassPermissions`,
+  `-y`, `--dangerously-skip-permissions`). Codex, Antigravity, Grok Build, Kimi CLI and the opencode voices were
+  not affected. SECURITY.md says so; the selftest now checks every dispatch.
+- **Two dead free voices of the cheap panel replaced.** NVIDIA retired DeepSeek V4.1 Flash on its free endpoint (HTTP
+  410, end of life 2026-11-16), and Nemotron 3 Ultra's function there answers 404 while OpenRouter's free copy of it is
+  down too; 1.132.0 still started both. `nvdeepseekv41flash`, `nvnemotron3ultra` and `ornemotron3ultra` now ship
+  switched off and start only by their own names.
+- **Nemotron 3.5 Super takes the Nemotron seat**: NVIDIA's free endpoint first (`nvnemotron35supervl`, effort high,
+  NVIDIA's documented top; 131072 tokens, its documented cap), OpenRouter's free copy (`ornemotron35supervl`) as its
+  fallback - whose web searches bill your OpenRouter key, as before. «немотрон», «nemotron» and «nvidia» are a group
+  now, so «only nemotron» in any form keeps that fallback armed. Like every Nemotron channel, its answer is never read
+  or printed.
+- **DeepSeek V4.1 Flash has no free copy left.** With the OpenCode Go plan its Go voice falls back to the paid
+  OpenRouter copy directly (printed PAID, $0.50 cap per review); without the plan the paid copy is the voice, as it
+  already was where NVIDIA's copy could not run. `--ask` asks free channels only, so it no longer asks DeepSeek: four
+  channels with every key and CLI.
+- A plan line read «so they does not hold this PAID copy back»; it reads «they do not» now.
+- **DeepSeek V4 Pro and GLM 5.4 on an Alibaba Cloud Token Plan, through Qwen Code** (by name only, like the
+  OpenRouter copy): `qcdeepseekv4pro0813` (the 0813 snapshot), `qcdeepseekv4pro` and `qcglm54`, effort max. They run
+  where Qwen Code is installed and your Qwen Code settings declare the model; otherwise the plan says why. «only
+  deepseek v4 pro» is still one voice: the first ready of the two Token Plan copies, else the paid OpenRouter copy,
+  printed PAID, as before. «only glm 5.4» has no other copy.
+- **Qwen Code now gets the channel's effort.** It has no `--effort` flag, and earlier releases sent none, so Qwen Code
+  used its own default (for these models one tier below max). The harness now writes it as `model.reasoningEffort`
+  into the per-run settings file it already used to switch Qwen Code's memory off; if you run Qwen Code with your own
+  system settings file, it is left alone and the run log says the effort was not applied.
+- Two Qwen Code voices starting at the same moment no longer race on the links to your Qwen Code settings.
+
 ## 1.132.0 — 2026-12-24
 
 - **Codex: GPT-6.3 Astra by name; GPT-5.6 Sol retired.** Codex's model catalog lists `gpt-6.3-astra` first (efforts
@@ -330,24 +362,6 @@ Retired the opencode Nemotron channel: its model left opencode.
 - **`ocnemotron3ultrafree` is off.** `opencode/nemotron-3-ultra-free` is gone from `opencode models` (v2.1.0 lists only `nemotron-3.5-lightning-free` and `nemotron-3.5-super-vl-free`), and `opencode run` answers `Model unavailable` — the id is retired, not quota-spent (the live free ids answer `Free usage limit reached`). Same class as the free Spark (R154). Off, starts by name only; the cascade still seats ONE Nemotron (NVIDIA endpoint, then the OpenRouter twin); the cheap panel still runs 8 voices.
 - **Audit 2026-10-29 (live `opencode models` + live `opencode run` probes + NVIDIA `/v1/models`):** free Spark still gone (known since R154); MiMo/DeepSeek/GLM free ids alive; NVIDIA free endpoint still serves `nemotron-3-ultra-550b-a55b`, `stepfun-ai/step-5-preview`, `z-ai/glm-5.3-flash`. No other registry id is stale on opencode.
 
-## 1.116.0 — 2026-10-29
-
-A free opencode voice now falls back to the paid copy on the same channel, and every Python child runs utf-8.
-
-- **A free opencode model's fallback is the paid copy on the SAME channel (OpenCode Go plan)** — OpenRouter only where opencode has no paid copy of the model. Three new fallback-only channels: `ocmimo26flashgo`, `ocdeepseekv41flashgo`, `ocglm53flashgo` (`opencode-go/*`, subscription, off as voices, local-only: the kit has no Go plan). Rewired: MiMo 2.6 Flash Free → its Go copy (was free GLM, briefly paid OpenRouter), DeepSeek V4.1 Flash Free → its Go copy (new), GLM 5.3 Flash Free → its Go copy (new). The old free→free fallback never fired on `provider.quota` (one shared allowance, refused together); the Go copies carry no `quota_group`, so they survive it. One fallback, never a chain; cascade order untouched; the cheap panel still seats 8 voices.
-- **HANDOFF.md names the models when a fallback fires**, not just the channels: `` `X` (modelA) answered for `Y` (modelB) ``.
-- **Every Python child inherits utf-8** (2026-10-26 grok 4.6 hang 943ca270: cp1251 + non-ASCII print in a PDF script → `UnicodeEncodeError` → pipe deadlock → 40m TIMEOUT): `PYTHONIOENCODING=utf-8` + `PYTHONUTF8=1` + `PYTHONUNBUFFERED=1` set process-wide and in every CLI child env (grok, codex, opencode, kimi, musecode, posix), plus a one-line `NO_REPO` preamble (temp `.py` file over multiline `python -c`, `pdftotext -layout` first). Adjudication 2026-10-29: the trigger byte was `é` on G-1055 p.7 — the curly quotes and bullets printed earlier encode fine on cp1251; the exception alone never explained 40 minutes of silence, the parent never drained the pipe (~11 KB before the crash point, ~97 KB total). Residual, not in this release: no inner watchdog on a silent shell tool yet.
-
-## 1.115.2 — 2026-10-24
-
-What the cheap panel found in 1.115.1: the reading list still sent you to Nemotron's answer, and the free-allowance memory kept the wrong second.
-
-- **`HANDOFF.md` no longer counts Nemotron's answer among the files to read.** 1.115.1 marked every Nemotron channel `never_read` for `--ask`, but a panel's reading list still counted that file in its totals, and its ready-to-paste resume block said «read every file». The file is still listed (it is on disk), with `never` in the `read` column, and is left out of every count, the resume block and the launch log's `Handoff:` line; when Nemotron's own fallback answers for it, the fallback line says not to open that file either.
-- **An answer clears a refusal recorded in the second its run began.** The state file keeps `recorded` in whole seconds, and 1.115.1 kept a refusal written up to a second before the answering run began for the rest of the UTC day; within that second it now clears (one more start at worst).
-- **The skip reason names the right voice and time.** With two voices of the group refused in different parts of a run, the state file named the first by name with the later time; it now names the voice whose part of the run set the time, and the reason says «in a part of a run (the round, its retry or its fallback) that began at». 1.115.1's «never later than the refusal» held for that voice only.
-- **Each write of the state file uses its own temporary file**, so two runs ending at the same moment no longer write through one shared `<file>.tmp` (there is still no lock).
-- **The `provider.quota` hint and the README no longer quote opencode's FAQ figure** («200 requests/day»): opencode removed it on 2026-10-21. Our own measurement stands, and the allowance can change.
-
 ## Older releases
 
-181 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).
+183 older releases: the full `CHANGELOG.md` at the repository root (https://github.com/igorsaevets/ai-second-opinion/blob/main/CHANGELOG.md).

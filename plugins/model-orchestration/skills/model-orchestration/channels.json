@@ -133,6 +133,7 @@
         "ormimo26flash",
         "orgrok420",
         "ornemotron3ultra",
+        "ornemotron35supervl",
         "ordeepseekv4pro",
         "orglm53",
         "orwonder",
@@ -225,6 +226,22 @@
         "мимо флэш",
         "мимо 2.6 флеш",
         "мимо 2.6 флэш"
+      ]
+    },
+    "nemotron": {
+      "label": "Nemotron 3.5 Super - one voice, every transport (NVIDIA free first, OpenRouter :free after it); the cascade picks the first that can run here",
+      "channels": [
+        "nvnemotron35supervl",
+        "ornemotron35supervl"
+      ],
+      "_why_r211_2": "R211-2 (2026-12-26): Nemotron 3 Ultra died at both free transports (NVIDIA 404, OpenRouter :free status -5) and its successor has two; the family words were channel and model aliases, and «только немотрон» then excluded the OpenRouter fallback while `--only nemotron` kept it. The dead 3 Ultra channels are not members: they start only by their own ids.",
+      "aliases": [
+        "nvidia",
+        "немотрон",
+        "nemotron-3.5-super",
+        "nemotron 3.5 super",
+        "nemotron super",
+        "немотрон 3.5"
       ]
     },
     "glmflash": {
@@ -371,9 +388,32 @@
       ],
       "_r197i2": "R197 И-2 (2026-11-27): mskimik3 (Moonshot direct, the operator's machine only) right after the free kimik3free - the free voice first where it is on; the operator's settings turn it off, so his Kimi K3 voice is mskimik3."
     },
+    "deepseekv4pro": {
+      "label": "DeepSeek V4 Pro - one voice, every transport (the Token Plan subscription through Qwen Code: the 0813 snapshot, then the bare id; then the paid OpenRouter copy); the cascade picks the first that can run here",
+      "channels": [
+        "qcdeepseekv4pro0813",
+        "qcdeepseekv4pro",
+        "ordeepseekv4pro"
+      ],
+      "paid_steps_ordered": true,
+      "_paid_steps_ordered": "R213-2 (2026-12-27): the qwen group's R190 И-9 order - the Token Plan copies through Qwen Code first, then the paid OpenRouter copy - so the model's words run ordeepseekv4pro where neither Token Plan copy can start here (no Qwen Code, or its settings do not declare the model) instead of R153 И-5's stop; the plan says PAID on the copy that runs. Before R213-2 the same words named ordeepseekv4pro directly and ran it; without this flag a kit without Qwen Code would stop where it ran before (measured in selftest R177 (f), 2026-12-27).",
+      "_why_r213_2": "R213-2 (2026-12-27): the operator «давай добавим так же: deepseek-v4-pro-0813 deepseek-v4-pro glm-5.4» (Qwen Code on his Token Plan, tier Lite). Two Token Plan ids of one model and the OpenRouter copy are ONE voice - two of them in one panel would be one model answering twice (R171). The family words moved here from ordeepseekv4pro's model (ledger R211-2 #2: a family word on one cascade member made «только ...» print the other members OFF); «deepseek-v4-pro-0813» still names the snapshot alone. Kit: every member explicit_only (the operator 2026-11-17 «deepseekv4pro по дефолту отключен») - the model's word starts the voice (the R155 И-3 family rule); the operator's settings file turns it on (R190).",
+      "aliases": [
+        "deepseek v4 pro",
+        "deepseek-v4-pro",
+        "deepseek 4 pro",
+        "v4 pro",
+        "дипсик v4",
+        "дипсик v4 pro",
+        "дипсик 4 про",
+        "дипсик в4 про"
+      ]
+    },
     "deepseek": {
       "label": "every DeepSeek voice, all transports",
       "channels": [
+        "qcdeepseekv4pro0813",
+        "qcdeepseekv4pro",
         "ordeepseekv4pro",
         "nvdeepseekv41flash",
         "ocdeepseekv41flashfree",
@@ -389,6 +429,7 @@
     "glm": {
       "label": "every GLM voice (Z.ai), all transports",
       "channels": [
+        "qcglm54",
         "wkglm53",
         "orglm53",
         "nvglm53flash",
@@ -425,6 +466,9 @@
     "cli": {
       "label": "every channel that runs through a local CLI binary (opencode, mimo, claude, codex, agy, grok, qwen, kimi, muse)",
       "channels": [
+        "qcdeepseekv4pro0813",
+        "qcdeepseekv4pro",
+        "qcglm54",
         "ocmimo26flashfree",
         "ocmimo26flashgo",
         "ocnemotron3ultrafree",
@@ -1105,7 +1149,7 @@
       "provider": "nvidia",
       "panel": "cheap",
       "vendor": "nvidia",
-      "enabled": true,
+      "enabled": false,
       "distribution": "both",
       "_distribution_r168": "R168 И-3 (2026-10-24): both - ships ON in the kit: first in the Nemotron cascade wherever NVIDIA_NIM_API_KEY is set (a free key), then the Zen copy, then OpenRouter :free. NVIDIA first as on the operator's machine since R162: it spares Zen's daily allowance.",
       "_distribution_r162": "R162 (2026-10-22): local - this machine holds NVIDIA_NIM_API_KEY; package.py ships the channel OFF in the kit (a user starts it by name with their own key), so the kit's Nemotron cascade is unchanged (opencode, then OpenRouter :free). Shipping it ON is the owner's kit decision, not taken here.",
@@ -1144,12 +1188,67 @@
         }
       },
       "aliases": [
-        "nvnemotron3ultra",
+        "nvnemotron3ultra"
+      ],
+      "notes": "Direct OpenAI-protocol call (call_oai_reviewer, provider nvidia): streamed, our fetch_url tool, tokens from the stream's usage frame. 🔴 NVIDIA's free models come and go (kimi-k3 answered 410 on 2026-10-15): GET https://integrate.api.nvidia.com/v1/models is the live list - runs/r162-nemotron-nvidia/nim_nemotron_probe.py prints it and never prints an answer.",
+      "_prompt_suffix": "Training-tier by the vendor's own terms, the same as nvkimik3 (NVIDIA API Trial Terms of Service §3.3(iv), read 2026-10-04). package.py strips it from the kit.",
+      "_enabled_r211_2": "R211-2 (2026-12-26): OFF - NVIDIA removed the hosted function: 404 «Function '8c5526a6-…': Not found for account» in 0.1 s on 6 of 6 calls (R211 + R211-2), although GET /v1/models still lists the id. The seat went to nvnemotron35supervl (Nemotron 3.5 Super on the same free endpoint); the words nvnemotron / nvidia_nemotron moved with it. Starts only by its own name (and then fails); delete on the operator's word (the nvkimik3 precedent: off in R153 И-2, deleted in R194)."
+    },
+    "nvnemotron35supervl": {
+      "read_order": 3,
+      "kind": "oai",
+      "provider": "nvidia",
+      "panel": "cheap",
+      "vendor": "nvidia",
+      "enabled": true,
+      "distribution": "both",
+      "_distribution_r211_2": "R211-2 (2026-12-26): both, like nvnemotron3ultra, whose seat it takes (both since R168 И-3).",
+      "label": "NV Nemotron 3.5 Super (NVIDIA free)",
+      "cost": "free",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "served_as": [
+        "private/nvidia/nemotron-3.5-super-120b-a12b"
+      ],
+      "_served_as": "Measured 2026-12-26: 12 of 12 answers report model `private/nvidia/nemotron-3.5-super-120b-a12b` - without «-vl». Declared so the served-model check reads it as this endpoint's own name for the requested model, not a substitution (R190 served_as). Someone asked NVIDIA the same on 2026-11-02 (forums.developer.nvidia.com/t/387797); which checkpoint NVIDIA serves is not established here.",
+      "reading_note": "NEVER read this channel's answer. the operator, 2026-08-31: «никогда не читать ответ от Nemotron» - the rule names the MODEL, so it holds on every channel that serves Nemotron; this one is the same Nemotron 3 Ultra through NVIDIA's own endpoint. The channel runs because it is free, not because its answer is consulted.",
+      "never_read": true,
+      "_added_r211_2": "R211-2 (2026-12-26): takes the seat of nvnemotron3ultra - NVIDIA removed that hosted function (404 «Function '8c5526a6-…': Not found for account» on 6 of 6 calls, while /v1/models still lists the id) and its OpenRouter :free twin is down (status -5, uptime 0). Nemotron 3.5 Super VL: NVIDIA's own free endpoint, the same vendor family; 120B MoE (12B active), up to 1M context (model card on build.nvidia.com, read 2026-12-26). The operator never named this model for the seat: my choice, reported; dropped: Nemotron 3.5 Lightning 30B-A3B (smaller) and switching the voice off. Live 2026-12-26 (probe_r2b / probe_r2c, runs/r211-nvidia-kimi-nemotron/r211-2 in D:/Claude Code): 12 of 12 calls 200 finish=stop, 0.4-8.2 s on short prompts. Nemotron 3 Ultra is gone from every free route measured that day (NVIDIA 404, OpenRouter :free down, opencode lists no nemotron-3-ultra).",
+      "reasoning": {
+        "effort": "high"
+      },
+      "_reasoning": "Sent as the top-level `reasoning_effort` (OAI_PROVIDERS nvidia, depth effort_field). API reference for this model (build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b/apireference, read 2026-12-26): enum none / low / high, default high, «high enables full reasoning». The gateway's 400 for an invented value lists none, minimal, low, medium, high, xhigh, max - the PARAMETER's enum (R43) - and xhigh / max answer 200, but by the meter (2026-12-26, one puzzle) they do not separate from high: reasoning_tokens high 236 / 236 / 252, xhigh 256 / 143, max 256 / 151, none 0 / 0. So high is the ceiling.",
+      "max_tokens": 131072,
+      "_max_tokens": "API reference: max_tokens 1..131072, default 16384, «The hosted function caps completion budgets at 131072 tokens»; R43 rule = min(the vendor's cap, 131072). 131072 answered 200 on 2026-12-26.",
+      "web": {
+        "enabled": false,
+        "_none": "NVIDIA's endpoint has no search tool, so this voice gets the brief plus the harness page-fetch tool (pages it already knows), unlike its OpenRouter twin (Exa, billed per search on the OpenRouter account)."
+      },
+      "fetch_tool": {
+        "enabled": true,
+        "max_calls": 16,
+        "_same_as": "nvnemotron3ultra (its OpenRouter twin's R55 value)"
+      },
+      "timeout": "20m",
+      "_timeout": "A socket idle limit on the stream, not a wall clock. 20 min instead of the 40 min default: a stalled free endpoint should hand the brief to the fallback sooner (it runs only after the round).",
+      "fallback": "ornemotron35supervl",
+      "_fallback_r211_2": "The R162 design kept: NVIDIA first, OpenRouter :free as the fallback - when this channel ends the round with no answer, ornemotron35supervl gets the same brief once (run_fallbacks; never chains).",
+      "models": {
+        "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+          "label": "Nemotron 3.5 Super VL 120B (NVIDIA free endpoint)",
+          "data_policy": "NVIDIA API Trial Terms of Service (free trial endpoint) plus the model's own license (its model card). Free at point of use - NVIDIA_NIM_API_KEY, no billing.",
+          "aliases": [
+            "nvidia/nemotron-3.5-super-vl-120b-a12b"
+          ]
+        }
+      },
+      "aliases": [
+        "nvnemotron35supervl",
         "nvnemotron",
         "nvidia_nemotron"
       ],
-      "notes": "Direct OpenAI-protocol call (call_oai_reviewer, provider nvidia): streamed, our fetch_url tool, tokens from the stream's usage frame. 🔴 NVIDIA's free models come and go (kimi-k3 answered 410 on 2026-10-15): GET https://integrate.api.nvidia.com/v1/models is the live list - runs/r162-nemotron-nvidia/nim_nemotron_probe.py prints it and never prints an answer.",
-      "_prompt_suffix": "Training-tier by the vendor's own terms, the same as nvkimik3 (NVIDIA API Trial Terms of Service §3.3(iv), read 2026-10-04). package.py strips it from the kit."
+      "notes": "Direct OpenAI-protocol call (call_oai_reviewer, provider nvidia): streamed, our fetch_url tool, tokens from the stream's usage frame. 🔴 NVIDIA's free models come and go (kimi-k3 410 on 2026-10-15, deepseek-v4.1-flash 410 since 2026-11-16, nemotron-3-ultra 404 by 2026-12-26): GET https://integrate.api.nvidia.com/v1/models is the live list, and a LISTED id can still 404.",
+      "_prompt_suffix": "Training-tier by the vendor's own terms, the same as nvkimik3 (NVIDIA API Trial Terms of Service §3.3(iv), read 2026-10-04). package.py strips it from the kit.",
+      "_aliases_r211_2": "R211-2 (2026-12-26): the family words (nemotron, nvidia, «немотрон», «nemotron 3.5 super» ...) live in group «nemotron» - one voice, every transport, as mimoflash (R178), glmflash (R180 И-2) and deepseekflash (R181) - so the cascade runs this channel first and keeps its OpenRouter :free fallback armed. Until 1.132.0 «только немотрон» was a MODEL alias of the OpenRouter copy and started it by name, past the free NVIDIA endpoint the operator put first (R162); as a channel alias of this one (a step of R211-2) the route text excluded that fallback. This channel keeps its own names."
     },
     "ocstep5previewnv": {
       "read_order": 2,
@@ -1200,7 +1299,7 @@
       "provider": "nvidia",
       "panel": "cheap",
       "vendor": "deepseek",
-      "enabled": true,
+      "enabled": false,
       "distribution": "both",
       "_added_r171": "R171 (2026-10-31), the operator: «Step 5 модель давай отключим, она постоянно глючит. Она на каком канале была ? Если работала через nvidia то заменить ее на deepseek 4.1 Flash и fallback glm 5.3 flash тоже с nvidia». Step 5 ran on NVIDIA (ocstep5previewnv = opencode + NVIDIA, its fallback nvstep5preview = NVIDIA's API), so this channel takes its cheap seat on the same free key. both = ships ON in the kit, like the Step 5 pair it replaces.",
       "label": "NV DeepSeek V4.1 Flash (NVIDIA free)",
@@ -1239,8 +1338,9 @@
         "nvdeepseekv41flash",
         "nvdeepseek"
       ],
-      "notes": "Direct OpenAI-protocol call (call_oai_reviewer, provider nvidia), streamed, our fetch_url; first in DeepSeek V4.1 Flash's cascade (before the opencode Zen and Go copies); its fallback is GLM 5.3 Flash on the same endpoint.",
-      "_prompt_suffix_r171": "NVIDIA API Trial Terms (training tier), as nvnemotron3ultra / nvglm53flash; package.py strips it from the kit."
+      "notes": "SUPERSEDED 2026-12-26 (R211-2: off, 410). Was: Direct OpenAI-protocol call (call_oai_reviewer, provider nvidia), streamed, our fetch_url; first in DeepSeek V4.1 Flash's cascade (before the opencode Zen and Go copies); its fallback is GLM 5.3 Flash on the same endpoint.",
+      "_prompt_suffix_r171": "NVIDIA API Trial Terms (training tier), as nvnemotron3ultra / nvglm53flash; package.py strips it from the kit.",
+      "_enabled_r211_2": "R211-2 (2026-12-26): OFF - NVIDIA retired the model: HTTP 410 «The model 'deepseek-ai/deepseek-v4.1-flash' has reached its end of life on 2026-11-16T08:00:00Z and is no longer available.» (R211 + R211-2), and GET /v1/models lists no DeepSeek id (33 ids). No other free route that day: OpenRouter has no DeepSeek :free (491 ids, 14 :free), and the opencode Zen copy (ocdeepseekv41flashfree) is off by the operator's word 2026-10-30. The cascade is now Go -> ordeepseekv41flash (paid, twin_only). Starts only by its own name (and then fails with the 410); delete on the operator's word (nvkimik3 precedent)."
     },
     "nvglm53flash": {
       "read_order": 1,
@@ -1487,9 +1587,10 @@
       ],
       "_added_2026_10_28": "the operator 2026-10-28: same rule as ocmimo26flashgo - ocdeepseekv41flashfree's paid same-channel fallback (Go plan, no quota_group, survives provider.quota). Fallback-only (enabled false): starts by name or as that twin's fallback.",
       "notes": "DeepSeek V4.1 Flash on the OpenCode Go plan - since R181 (2026-11-15) the DeepSeek V4.1 Flash VOICE wherever the plan lists the model; also ocdeepseekv41flashfree's fallback.",
-      "fallback": "nvdeepseekv41flash",
+      "fallback": "ordeepseekv41flash",
       "_enabled_r181": "R181: ON and FIRST in the DeepSeek V4.1 Flash cascade - the operator 2026-11-15: «Модели по дефолту делает по подписке opencode go, а если не работает подписка, то fallback на free, а если не работает free, то оплата по api. deepseek-v4.1-flash glm-5.3-flash mimo-v2.6-flash». Before R181 the voice was nvdeepseekv41flash (NVIDIA free, R171); it is now the free step after the plan.",
-      "_fallback_r181": "R181: «fallback на free» - a Go run that ends with no answer hands the brief once to nvdeepseekv41flash (NVIDIA free, after the round; its timeout is 61 min). Of the two free copies NVIDIA is the one that is ON (the operator 2026-10-30: «Давай пока что отключим ocdeepseekv41flashfree»).",
+      "_fallback_r181": "SUPERSEDED 2026-12-26 (R211-2, _fallback_r211_2). Was: R181: «fallback на free» - a Go run that ends with no answer hands the brief once to nvdeepseekv41flash (NVIDIA free, after the round; its timeout is 61 min). Of the two free copies NVIDIA is the one that is ON (the operator 2026-10-30: «Давай пока что отключим ocdeepseekv41flashfree»).",
+      "_fallback_r211_2": "R211-2 (2026-12-26): the free step is gone (nvdeepseekv41flash 410, the Zen copy off by the operator's word), so a Go run that ends with no answer hands the brief once to the paid OpenRouter copy of the same model - the operator's order «...а если не работает free, то оплата по api» (2026-11-15), spend_guard $0.5 per review.",
       "bypass_permissions": false
     },
     "ocglm53flashgo": {
@@ -1584,7 +1685,7 @@
         "ordeepseekv41flash",
         "ordsflash"
       ],
-      "notes": "DeepSeek V4.1 Flash where the OpenCode Go plan and NVIDIA's free endpoint cannot run (last in its cascade, twin_only), and nvdeepseekv41flash's run-time fallback - the paid step of the operator's order Go -> free -> paid API (2026-11-15). OPENROUTER_API_KEY.",
+      "notes": "DeepSeek V4.1 Flash where the OpenCode Go plan cannot run (last in its cascade, twin_only; NVIDIA's free copy is off since R211-2, 2026-12-26 - 410), and the Go copy's run-time fallback - the paid step of the operator's order Go -> free -> paid API (2026-11-15). OPENROUTER_API_KEY.",
       "_added_r181i2": "R181 И-2 (2026-11-15), the operator: «Модели по дефолту делает по подписке opencode go, а если не работает подписка, то fallback на free, а если не работает free, то оплата по api. deepseek-v4.1-flash glm-5.3-flash mimo-v2.6-flash». The kit had no paid DeepSeek V4.1 Flash copy, so a Go machine's DeepSeek voice ended at the NVIDIA step. OpenRouter 2026-11-15T14:16:44Z: $0.0507 / $0.2028 per 1M (36 providers, every one with reasoning_effort, max completion 131072-943718); effort and its ladder as ordeepseekv4pro (OpenRouter's spelling of DeepSeek's top rung)."
     },
     "orglm53flash": {
@@ -3683,7 +3784,7 @@
       "_panel_standard_since_R83": "Moved OUT of the cheap panel 2026-09-06 (R83 wave 1, plan item 10, the operator's OK): the 04.09 cheap-panel test spent 297 s and 1.4M input tokens and returned NO answer (runs/r80-panel-test; memory r80-panel-test-results), and the operator's standing note above says never to read this channel anyway. A default-round seat that returns nothing is wall-clock plus a token bomb. Demoted, not deleted: still enabled, still runs by name and on --panel standard. The selftest's PANEL_EVENTS ledger carries the same decision.",
       "vendor": "nvidia",
       "provider": "openrouter",
-      "enabled": true,
+      "enabled": false,
       "distribution": "both",
       "label": "Nemotron 3 Ultra (free)",
       "cost": "free",
@@ -3722,20 +3823,197 @@
           "aliases": [
             "nvidia/nemotron-3-ultra-550b-a55b:free",
             "nemotron-3-ultra",
-            "nemotron ultra",
-            "немотрон"
+            "nemotron ultra"
           ]
         }
       },
       "aliases": [
         "ornemotron3ultra",
-        "nemotron",
-        "немотрон3",
-        "nvidia"
+        "немотрон3"
       ],
       "notes": "550B MoE (55B active), hybrid Transformer-Mamba, 1M context, and free. Its seat costs nothing, so the only reason to drop it is wall-clock. Expect provider-side rate limiting.",
       "_prompt_suffix_restored_r135": "R135 (2026-10-02): restored. Original recipient (R34, 2026-08-07). Lost between R34 and R69 during whole-file rewrites before git. package.py strips from kit (distribution=both, but prompt_suffix distribution defaults to local).",
-      "_panel_r190": "R190 (2026-11-17), the operator: «Nemotron 3 Ultra запускаем только один раз только в cheap, а не и в cheap и standart» - the OpenRouter copy joins its cascade's cheap panel, so every panel holds ONE Nemotron voice."
+      "_panel_r190": "R190 (2026-11-17), the operator: «Nemotron 3 Ultra запускаем только один раз только в cheap, а не и в cheap и standart» - the OpenRouter copy joins its cascade's cheap panel, so every panel holds ONE Nemotron voice.",
+      "_enabled_r211_2": "R211-2 (2026-12-26): OFF - OpenRouter lists the :free endpoint with status -5, uptime 0 (GET /api/v1/models/nvidia/nemotron-3-ultra-550b-a55b:free/endpoints, 2026-12-26); iron E-1722 saw it fail at 0 s. The seat went to ornemotron35supervl; the words nemotron / nvidia / немотрон moved with it. Starts only by its own name."
+    },
+    "ornemotron35supervl": {
+      "read_order": 3,
+      "kind": "openrouter",
+      "panel": "cheap",
+      "vendor": "nvidia",
+      "provider": "openrouter",
+      "enabled": true,
+      "distribution": "both",
+      "label": "Nemotron 3.5 Super (free)",
+      "cost": "free",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "role": "code",
+      "reading_note": "NEVER read this channel's answer. the operator, 2026-08-31: «никогда не читать ответ от Nemotron» - the channel runs because it is free, not because its answer is consulted. This supersedes the earlier conditional note (read it on code briefs), which is retired.",
+      "never_read": true,
+      "_added_r211_2": "R211-2 (2026-12-26): the OpenRouter :free copy of nvnemotron35supervl and its run-time fallback, as ornemotron3ultra was for nvnemotron3ultra. OpenRouter lists it with provider Nvidia, status -2, uptime 100, context 1000000, max_completion_tokens 131072 (GET /api/v1/models/nvidia/nemotron-3.5-super-vl:free/endpoints, 2026-12-26); live: 4 of 4 calls 200 finish=stop, 1.7-4.9 s, served `nvidia/nemotron-3.5-super-vl:free` (runs/r211-nvidia-kimi-nemotron/r211-2 in D:/Claude Code).",
+      "_panel_r190": "R190 (2026-11-17), the operator: «Nemotron 3 Ultra запускаем только один раз только в cheap, а не и в cheap и standart» - the OpenRouter copy joins its cascade's cheap panel, so every panel holds ONE Nemotron voice. (R211-2: kept for the seat's successor.)",
+      "reasoning": {
+        "effort": "high"
+      },
+      "supported_efforts": [
+        "high",
+        "low"
+      ],
+      "_supported_efforts": "The model's documented enum is none / low / high (nvnemotron35supervl._reasoning).",
+      "max_tokens": 131072,
+      "_max_tokens": "OpenRouter's endpoint lists max_completion_tokens 131072 (2026-12-26); R43 rule = min(the vendor's cap, 131072). On this protocol the budget covers reasoning AND answer together.",
+      "web": {
+        "enabled": true,
+        "engine": "exa",
+        "max_results": 5,
+        "_engine": "NVIDIA is not on OpenRouter's native-search list, so this is Exa. 🔴 The SEARCH IS NOT FREE even though the model is: Exa bills each request on the same OpenRouter account (openrouter.ai/docs/features/web-search; $0.007 on 2026-10-18). A channel labelled `cost: free` that quietly bills for search would be a label lying about the thing it names."
+      },
+      "fetch_tool": {
+        "enabled": true,
+        "max_calls": 16,
+        "_raised_from_11_2026_08_20": "R55 (AOS 2026 Round-55): finish_reason=tool_calls after 12 rounds with the fetch budget of 11 spent - the model went on asking for pages after the harness told it to answer, so the run ended with NO ANSWER TURN and 0 bytes on disk. The panel report literally named the fix: 'raise ornemotron3ultra.fetch_tool.max_calls'. 16 gives this specific model 5 more rounds of headroom before it hits the same wall; it is a per-channel bump because this channel is FREE and wall clock is the only cost. The default 11 stays on the paid channels (kimik3, qwen38max, orgemini*, etc.) where every extra fetch is a real bill and where the same model behaviour would represent a genuine budget-vs-brief mismatch. 🔴 The DEFENSIVE half of the fix lives in orchestrate.py: R59 also sets `tool_choice: 'none'` on the forced-final turn, so a future channel exhibiting the same non-conformant post-refusal behaviour gets one more line of defense before it dies silently."
+      },
+      "models": {
+        "nvidia/nemotron-3.5-super-vl:free": {
+          "label": "Nemotron 3.5 Super VL (free)",
+          "data_policy": "FREE tier on OpenRouter - the account's prompt-training setting must be enabled for free models to serve, so prompts may be used for training. Same posture as the Contributor tier on spark13cont.",
+          "aliases": [
+            "nvidia/nemotron-3.5-super-vl:free"
+          ]
+        }
+      },
+      "aliases": [
+        "ornemotron35supervl"
+      ],
+      "notes": "120B MoE (12B active), Mamba-2 / Transformer hybrid, up to 1M context, and free. Its seat costs nothing, so the only reason to drop it is wall-clock. Expect provider-side rate limiting.",
+      "_prompt_suffix": "Copied from ornemotron3ultra (R34 recipient, restored R135): a free training-tier endpoint. package.py strips it from the kit."
+    },
+    "qcdeepseekv4pro0813": {
+      "read_order": 1,
+      "kind": "qwencli",
+      "panel": "standard",
+      "vendor": "deepseek",
+      "enabled": true,
+      "explicit_only": true,
+      "_explicit_only_r213_2": "Kit: the DeepSeek V4 Pro voice is off by default (the operator 2026-11-17 «deepseekv4pro по дефолту отключен»); its words (group deepseekv4pro: «deepseek v4 pro», «дипсик v4» ...) or this channel's own name start it. The operator's settings file turns it on (R190: DeepSeek V4 Pro in his standard panel).",
+      "bypass_permissions": false,
+      "_bypass_permissions": "As qwen38maxcli: headless Qwen Code needs --yolo or it hangs on its first tool prompt; the kit ships bypass_permissions false = plan mode with web_fetch / web_search pre-approved (R204 И-2).",
+      "distribution": "both",
+      "label": "DeepSeek V4 Pro 0813 (Qwen Code)",
+      "cost": "subscription",
+      "model": "deepseek-v4-pro-0813",
+      "fallback_model": "deepseek-v4-pro",
+      "effort": "max",
+      "_effort_r213_2": "R213-2: reaches the wire through the per-call system settings (`model.reasoningEffort`); Qwen Code 0.32.0 alone sent `high`, one tier below this model's max (R213, 3/3).",
+      "supported_efforts": [
+        "max",
+        "high",
+        "low"
+      ],
+      "max_turns": 100,
+      "max_tool_calls": 100,
+      "timeout": "90m",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "models": {
+        "deepseek-v4-pro-0813": {
+          "label": "DeepSeek V4 Pro 0813 (via Qwen Code CLI, Token Plan)",
+          "data_policy": "Alibaba Cloud Model Studio Token Plan subscription through the Qwen Code CLI: the endpoint and the key come from the user's own Qwen Code settings (the operator's: ap-southeast-1, intl). Token Plan terms (docs.qwencloud.com token-plan overview, read 2026-12-27): interactive use inside programming and agent tools only, it «must not be used for automation scripts ... or any non-interactive batch call scenarios»; a quota that runs out answers 429 insufficient_quota and never turns into pay-as-you-go. Lite: 20,000 Credits a month, 1-2 concurrent agents recommended. The model is DeepSeek's, served by Alibaba Cloud; 1M context, up to 393,216 output tokens; the Token Plan's off-peak discount (-50% Credits) applies to this snapshot.",
+          "aliases": [
+            "deepseek-v4-pro-0813",
+            "deepseek v4 pro 0813",
+            "deepseek 0813",
+            "дипсик v4 pro 0813",
+            "дипсик 0813"
+          ]
+        },
+        "deepseek-v4-pro": {
+          "label": "DeepSeek V4 Pro (Qwen Code's fallback for 429/503/529 inside the same call)",
+          "data_policy": "Same Token Plan subscription as deepseek-v4-pro-0813."
+        }
+      },
+      "aliases": [
+        "qcdeepseekv4pro0813",
+        "qcdeepseek0813"
+      ],
+      "notes": "DeepSeek V4 Pro, the GA snapshot 0813, through the Qwen Code CLI on the user's Token Plan (first member of the DeepSeek V4 Pro voice). Ready only where the user's Qwen Code settings declare deepseek-v4-pro-0813. R213 (2026-12-27): answered 2/2 through `qwen -p` in the harness's own env, three Token Plan agents at once."
+    },
+    "qcdeepseekv4pro": {
+      "read_order": 1,
+      "kind": "qwencli",
+      "panel": "standard",
+      "vendor": "deepseek",
+      "enabled": true,
+      "explicit_only": true,
+      "_explicit_only_r213_2": "Kit: the DeepSeek V4 Pro voice is off by default (the operator 2026-11-17 «deepseekv4pro по дефолту отключен»); its words (group deepseekv4pro: «deepseek v4 pro», «дипсик v4» ...) or this channel's own name start it. The operator's settings file turns it on (R190: DeepSeek V4 Pro in his standard panel).",
+      "bypass_permissions": false,
+      "_bypass_permissions": "As qwen38maxcli: headless Qwen Code needs --yolo or it hangs on its first tool prompt; the kit ships bypass_permissions false = plan mode with web_fetch / web_search pre-approved (R204 И-2).",
+      "distribution": "both",
+      "label": "DeepSeek V4 Pro (Qwen Code)",
+      "cost": "subscription",
+      "model": "deepseek-v4-pro",
+      "effort": "max",
+      "_effort_r213_2": "R213-2: reaches the wire through the per-call system settings (`model.reasoningEffort`); Qwen Code 0.32.0 alone sent `high`, one tier below this model's max (R213, 3/3).",
+      "supported_efforts": [
+        "max",
+        "high"
+      ],
+      "max_turns": 100,
+      "max_tool_calls": 100,
+      "timeout": "90m",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "models": {
+        "deepseek-v4-pro": {
+          "label": "DeepSeek V4 Pro (via Qwen Code CLI, Token Plan)",
+          "data_policy": "Alibaba Cloud Model Studio Token Plan subscription through the Qwen Code CLI: the endpoint and the key come from the user's own Qwen Code settings (the operator's: ap-southeast-1, intl). Token Plan terms (docs.qwencloud.com token-plan overview, read 2026-12-27): interactive use inside programming and agent tools only, it «must not be used for automation scripts ... or any non-interactive batch call scenarios»; a quota that runs out answers 429 insufficient_quota and never turns into pay-as-you-go. Lite: 20,000 Credits a month, 1-2 concurrent agents recommended. The model is DeepSeek's, served by Alibaba Cloud; no off-peak discount on this id (the 0813 snapshot has one)."
+        }
+      },
+      "aliases": [
+        "qcdeepseekv4pro"
+      ],
+      "notes": "DeepSeek V4 Pro by its bare id through the Qwen Code CLI on the Token Plan - the voice's second member, used where the 0813 snapshot is not declared, or by its own name."
+    },
+    "qcglm54": {
+      "read_order": 1,
+      "kind": "qwencli",
+      "panel": "standard",
+      "vendor": "zai",
+      "enabled": true,
+      "explicit_only": true,
+      "_explicit_only_r213_2": "R213-2 (2026-12-27): by name only - Lite (the operator's tier) recommends 1-2 concurrent agents and his standard panel already starts two Token Plan voices (Qwen 3.8 Max, DeepSeek V4 Pro); its words («glm 5.4», «глм 5.4») or its own name start it. Putting it in a panel is the operator's call once the Credits of one call are known.",
+      "bypass_permissions": false,
+      "_bypass_permissions": "As qwen38maxcli: headless Qwen Code needs --yolo or it hangs on its first tool prompt; the kit ships bypass_permissions false = plan mode with web_fetch / web_search pre-approved (R204 И-2).",
+      "distribution": "both",
+      "label": "GLM 5.4 (Qwen Code)",
+      "cost": "subscription",
+      "model": "glm-5.4",
+      "effort": "max",
+      "_effort_r213_2": "R213-2: reaches the wire through the per-call system settings (`model.reasoningEffort`); Qwen Code 0.32.0 alone sent `high`, one tier below this model's max (R213, 3/3).",
+      "supported_efforts": [
+        "max",
+        "high",
+        "low"
+      ],
+      "max_turns": 100,
+      "max_tool_calls": 100,
+      "timeout": "90m",
+      "fetch_fallback_hint_ref": "mcp_fallback",
+      "models": {
+        "glm-5.4": {
+          "label": "GLM 5.4 (via Qwen Code CLI, Token Plan)",
+          "data_policy": "Alibaba Cloud Model Studio Token Plan subscription through the Qwen Code CLI: the endpoint and the key come from the user's own Qwen Code settings (the operator's: ap-southeast-1, intl). Token Plan terms (docs.qwencloud.com token-plan overview, read 2026-12-27): interactive use inside programming and agent tools only, it «must not be used for automation scripts ... or any non-interactive batch call scenarios»; a quota that runs out answers 429 insufficient_quota and never turns into pay-as-you-go. Lite: 20,000 Credits a month, 1-2 concurrent agents recommended. The model is Z.ai's GLM 5.4, served by Alibaba Cloud; context 1,048,576, up to 131,072 output tokens, text + image + video in.",
+          "aliases": [
+            "glm-5.4",
+            "glm 5.4",
+            "glm54",
+            "глм 5.4",
+            "глм-5.4"
+          ]
+        }
+      },
+      "aliases": [
+        "qcglm54"
+      ],
+      "notes": "GLM 5.4 through the Qwen Code CLI on the user's Token Plan. Ready only where the user's Qwen Code settings declare glm-5.4 (Qwen Code 0.32.0 did not list it on the operator's machine; R213 added the entry with the effort ladder low / high / max - a copy of glm-5.3's entry is toggleOnly and sends no effort)."
     },
     "ordeepseekv4pro": {
       "read_order": 1,
@@ -3806,11 +4084,10 @@
           "data_policy": "Metered API through OpenRouter, restricted to three third-party hosts (Baidu, StreamLake, Novita) - the payload goes to whichever of them serves the call, NOT to DeepSeek itself, whose endpoint this account's data policy refuses. OpenRouter documents `provider.data_collection: deny` and `provider.zdr: true` as per-request controls; NEITHER IS SET HERE - see _data_controls_not_wired at the end of this file.",
           "aliases": [
             "deepseek/deepseek-v4-pro",
-            "deepseek v4 pro",
-            "deepseek-v4-pro",
-            "v4 pro",
-            "дипсик v4"
-          ]
+            "or deepseek v4 pro",
+            "openrouter deepseek v4 pro"
+          ],
+          "_aliases_r213_2": "R213-2 (2026-12-27): the family words («deepseek v4 pro», «deepseek-v4-pro», «v4 pro», «дипсик v4») moved to group deepseekv4pro - one voice with the Token Plan copies; these name the OpenRouter copy alone."
         }
       },
       "aliases": [
@@ -4195,6 +4472,11 @@
   ],
   "_cascade_groups": [
     [
+      "qcdeepseekv4pro0813",
+      "qcdeepseekv4pro",
+      "ordeepseekv4pro"
+    ],
+    [
       "grok420",
       "orgrok420"
     ],
@@ -4219,6 +4501,10 @@
       "nvnemotron3ultra",
       "ocnemotron3ultrafree",
       "ornemotron3ultra"
+    ],
+    [
+      "nvnemotron35supervl",
+      "ornemotron35supervl"
     ],
     [
       "kimik3free",

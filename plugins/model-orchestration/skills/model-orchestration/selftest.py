@@ -3389,6 +3389,16 @@ def suite_panels():
          "Igor R209 И-3: «И ember у меня должен идти если подписки нет, то через muse code» - Ember 1.1 on his Muse "
          "Code subscription (Standard mode, max): the Ember cascade's second link, and through his settings file the "
          "Go copy's run-time fallback. distribution local: off in the kit."),
+        ("R211-2 2026-12-26", "ADD", "nvnemotron35supervl",
+         "My choice, reported to the operator (he never named this model): Nemotron 3.5 Super on NVIDIA's own free "
+         "endpoint takes the Nemotron seat - nvnemotron3ultra answers 404 «Function ... Not found for account» since "
+         "the function was removed and its OpenRouter :free twin is down (both stay in the cheap panel's books, OFF, "
+         "named only). Live 26.12: 12 of 12 calls 200. distribution both, like the channel it replaces; never read "
+         "(reading_note, the operator's 2026-08-31 rule for every Nemotron)."),
+        ("R211-2 2026-12-26", "ADD", "ornemotron35supervl",
+         "R211-2: the OpenRouter :free copy of Nemotron 3.5 Super - nvnemotron35supervl's cascade twin and run-time "
+         "fallback, in the cheap panel like ornemotron3ultra after R190 (one Nemotron voice per panel). Live 26.12: "
+         "4 of 4 calls 200."),
     ]
     # The fold. Last event per channel wins; order is the file's order, which is why the list is
     # append-only. `ADDED_TO_CHEAP_SINCE` / `REMOVED_FROM_CHEAP_SINCE` keep their names because
@@ -8516,6 +8526,8 @@ def main():
                   suite_r209_ember,
                   suite_r209_i3_ember_muse_code,
                   suite_r210_codex63_agy_helium,
+                  suite_r211_2_dead_nvidia_voices,
+                  suite_r213_2_token_plan_qwen,
                   suite_r146_i4_tokens,
                   suite_r148_i2_out_guard,
                   suite_r149_muse_wonder,
@@ -18467,7 +18479,15 @@ def suite_r155_i3_wonder_by_name():
           # (a model's words name its voice), with no explicit_only member, so none opens a gated channel (guard below).
           and set(ov) <= {"wonder", "kimi", "mimoflash", "glmflash", "deepseekflash", "grok420voice", "argon", "glm53",
                           "opus47voice", "gpt", "qwen", "grok46", "gemini4neon",
-                          "ember"}   # R197 И-2: opus47voice; R200: Neon; R209: the Ember voice
+                          "ember",   # R197 И-2: opus47voice; R200: Neon; R209: the Ember voice
+                          "nemotron",   # R211-2 (2026-12-26): the Nemotron 3.5 Super voice (NVIDIA free -> OpenRouter :free)
+                          "deepseekv4pro"}   # R213-2 (2026-12-27): the DeepSeek V4 Pro voice (Token Plan x2 -> OpenRouter)
+          # RESTATED 2026-12-27 (R213-2): group `deepseekv4pro` = the DeepSeek V4 Pro cascade (qcdeepseekv4pro0813 ->
+          # qcdeepseekv4pro -> ordeepseekv4pro), the family words moved there from ordeepseekv4pro's model. EVERY member
+          # is explicit_only in the kit ON PURPOSE (the operator 2026-11-17: «deepseekv4pro по дефолту отключен») - the
+          # argon pattern: the model's words open the voice, no panel or other group does.
+          and all((chs.get(c) or {}).get("explicit_only") is True for c in ov.get("deepseekv4pro") or [])
+          and (ov.get("deepseekv4pro") or [None])[-1] == "ordeepseekv4pro"
           # R203 И-9 (02.12): gemini4neon is now MIXED - agy4neon not explicit_only, geminiseat IS (Igor's call
           # after R203 И-8). The names_voice cascade still opens the group by the model's word (R190 И-9: an
           # explicit_only member counts as named by the model's word). Invariant for this group: agy4neon stays
@@ -18480,6 +18500,10 @@ def suite_r155_i3_wonder_by_name():
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("mimoflash") or [])
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("glmflash") or [])
           and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("deepseekflash") or [])
+          # RESTATED 2026-12-26 (R211-2): group `nemotron` = the Nemotron 3.5 Super cascade (nvnemotron35supervl ->
+          # ornemotron35supervl), the family words moved there from the retired Nemotron 3 Ultra channels; no
+          # explicit_only member, so the word opens no gated channel (the same guard as mimoflash / glmflash).
+          and not any((chs.get(c) or {}).get("explicit_only") for c in ov.get("nemotron") or [])
           # R185 (2026-11-16): orgrok420 became explicit_only ON PURPOSE (the operator: «Grok 4.20 Reasoning отключаем
           # для Kit по дефолту») - the model's words open it, no panel or other group does; grok420 stays ungated.
           and [c for c in ov.get("grok420voice") or [] if (chs.get(c) or {}).get("explicit_only")] == ["orgrok420"]
@@ -18488,7 +18512,8 @@ def suite_r155_i3_wonder_by_name():
           "mimoflash (R178: the MiMo Flash voice, no explicit_only member, so it opens no gated channel) + glmflash "
           "(R180 И-2: the GLM 5.3 Flash voice, the same guard) + deepseekflash (R181: the DeepSeek V4.1 Flash voice, "
           "the same guard) + grok420voice (R182: the Grok 4.20 Reasoning voice; R185: its OpenRouter copy orgrok420 is "
-          "explicit_only on purpose - the model's words open it); «wonder 1.0» "
+          "explicit_only on purpose - the model's words open it) + nemotron (R211-2: the Nemotron 3.5 Super voice, "
+          "the same guard as mimoflash); «wonder 1.0» "
           "is the model's word (the group), not wonder10's model alias",
           repr((sorted(ov), [c for c in W if not (chs.get(c) or {}).get("explicit_only")], mal)))
 
@@ -18670,7 +18695,8 @@ def suite_r157_i2_free_fallback():
     for c in kit["channels"].values():
         if isinstance(c, dict) and c.get("distribution") == "local":
             c["enabled"] = False
-    kit["channels"]["nvnemotron3ultra"]["enabled"] = False  # R168 И-3: it ships now; this models a kit user without the NVIDIA key
+    for _nv in ("nvnemotron3ultra", "nvnemotron35supervl"):  # R211-2: the 3 Ultra copy is off; its successor ships
+        kit["channels"][_nv]["enabled"] = False  # R168 И-3: it ships now; this models a kit user without the NVIDIA key
     pk = rt.resolve(copy.deepcopy(kit), panel="cheap", ready=nogo)
     on = sorted(n for n in names[:4] if (pk.get(n) or {}).get("enabled"))
     fbk = (pk.get("ocmimo26flashfree") or {}).get("fallback") or {}
@@ -19038,10 +19064,12 @@ def suite_r163_i3_hotfix():
     gb = (pb.get("ocminimax31flashgo") or {}).get("fallback") or {}
     thens = sorted(c for c, s in pb.items() if "then" in ((s or {}).get("fallback") or {}))
     check(gb.get("channel") == "ocminimax31flashfree" and "then" not in gb
-          and thens == ["ocdeepseekv41flashgo", "ocglm53flashgo", "ocmimo26flashgo"],
+          and thens == ["ocglm53flashgo", "ocmimo26flashgo"],
           "R163 И-3 (b) `fallback_depth: 2` arms nothing: the MiniMax Go copy (its free copy falls back to ANOTHER, "
           "free model here) gets no `then`; a `then` is armed only in the operator's order Go -> free -> paid of one "
-          "model (R181 И-2, 2026-11-15: the three Flash Go copies; SUPERSEDED: «no `then` anywhere in the plan»)",
+          "model (R181 И-2, 2026-11-15: the Flash Go copies; SUPERSEDED: «no `then` anywhere in the plan»; R211-2, "
+          "2026-12-26: DeepSeek's free step is gone - NVIDIA 410 - so its Go copy falls back to the paid copy "
+          "directly and has no `then`)",
           repr((gb, thens)))
 
     dead = {"ok": False, "error": "TIMEOUT after 1200", "text": "", "warnings": []}
@@ -19205,11 +19233,14 @@ def suite_r162_nemotron_nvidia():
     voice in cheap and standard with the fallback armed, the OpenRouter twin skipped by the cascade; not ready (no key)
     -> another member carries it; the kit view (local channels off) keeps the old cascade winner; (e) readiness follows
     the provider's key.
+    R211-2 (2026-12-26): retargeted to the seat's successor, nvnemotron35supervl -> ornemotron35supervl (Nemotron 3.5
+    Super): NVIDIA removed the 3 Ultra function (404) and its :free twin is down - the same design, the new channel's
+    own values (max_tokens 131072); the 3 Ultra pair is OFF, checked in suite_r211_2_dead_nvidia_voices.
     """
     import copy
     import routing as rt
     import orchestrate as o
-    section("R162 Nemotron 3 Ultra on NVIDIA's free endpoint, OpenRouter :free as the fallback")
+    section("R162 Nemotron on NVIDIA's free endpoint, OpenRouter :free as the fallback (R211-2: Nemotron 3.5 Super)")
     pv = o.OAI_PROVIDERS.get("nvidia") or {}
     check(pv.get("key_env") == "NVIDIA_NIM_API_KEY" and "integrate.api.nvidia.com" in str(pv.get("url"))
           and str(pv.get("url")).endswith("/chat/completions") and pv.get("depth") == "effort_field"
@@ -19217,7 +19248,7 @@ def suite_r162_nemotron_nvidia():
           "R162 (a) OAI_PROVIDERS['nvidia']: NVIDIA_NIM_API_KEY, /chat/completions, effort_field, no search, streamed",
           repr({k: pv.get(k) for k in ("key_env", "url", "depth", "search", "streaming")}))
     reg = rt.load_registry(overlay=False)
-    ch = (reg.get("channels") or {}).get("nvnemotron3ultra") or {}
+    ch = (reg.get("channels") or {}).get("nvnemotron35supervl") or {}
     sent = []
 
     class _Stop(Exception):
@@ -19234,7 +19265,7 @@ def suite_r162_nemotron_nvidia():
         os.environ["NVIDIA_NIM_API_KEY"] = "nv-test-not-a-key"
         for reasoning in (ch.get("reasoning"), {"effort": "high", "budget": 1000}):
             try:
-                o.call_oai_reviewer("brief", "R162-MARK", out, model=ch.get("model"), name="nvnemotron3ultra",
+                o.call_oai_reviewer("brief", "R162-MARK", out, model=ch.get("model"), name="nvnemotron35supervl",
                                     web=ch.get("web"), reasoning=reasoning, max_tokens=ch.get("max_tokens"),
                                     fetch_tool=ch.get("fetch_tool"), provider=ch.get("provider") or "openrouter",
                                     timeout=5)
@@ -19250,57 +19281,59 @@ def suite_r162_nemotron_nvidia():
             os.environ["NVIDIA_NIM_API_KEY"] = keep_env
     b = sent[0] if sent else {}
     tools = [((t or {}).get("function") or {}).get("name") for t in (b.get("tools") or [])]
-    check(bool(b) and b.get("model") == "nvidia/nemotron-3-ultra-550b-a55b" and b.get("reasoning_effort") == "high"
-          and "reasoning" not in b and "thinking" not in b and b.get("max_tokens") == 32768 and b.get("stream") is True
+    check(bool(b) and b.get("model") == "nvidia/nemotron-3.5-super-vl-120b-a12b" and b.get("reasoning_effort") == "high"
+          and "reasoning" not in b and "thinking" not in b and b.get("max_tokens") == 131072 and b.get("stream") is True
           and (b.get("stream_options") or {}).get("include_usage") is True and "plugins" not in b
           and tools == ["fetch_url"] and "reasoning_budget" not in b,
-          "R162 (b) the body for nvnemotron3ultra: reasoning_effort high, no reasoning/thinking block, max_tokens "
-          "32768, streamed with usage, fetch_url only, no search plugin",
+          "R162 (b) the body for nvnemotron35supervl (R211-2; was nvnemotron3ultra at 32768): reasoning_effort high, no "
+          "reasoning/thinking block, max_tokens 131072, streamed with usage, fetch_url only, no search plugin",
           repr({k: b.get(k) for k in ("model", "reasoning_effort", "max_tokens", "stream", "stream_options")})
           + " tools=%r keys=%r" % (tools, sorted(b)))
     b2 = next((x for x in sent[1:] if x.get("reasoning_budget") is not None), {})
     check(b2.get("reasoning_budget") == 1000 and b2.get("reasoning_effort") == "high",
           "R162 (b) a registry `budget` reaches the wire as reasoning_budget", repr(len(sent)))
-    groups = [g for g in (reg.get("_cascade_groups") or []) if "nvnemotron3ultra" in g]
+    groups = [g for g in (reg.get("_cascade_groups") or []) if "nvnemotron35supervl" in g]
     check(ch.get("kind") == "oai" and ch.get("provider") == "nvidia" and ch.get("distribution") == "both"  # R168 И-3
-          and str(ch.get("reading_note") or "").startswith("NEVER read") and ch.get("fallback") == "ornemotron3ultra"
+          and str(ch.get("reading_note") or "").startswith("NEVER read") and ch.get("fallback") == "ornemotron35supervl"
           and ch.get("cost") == "free" and ch.get("panel") == "cheap" and ch.get("read_order") == 3
           and ((ch.get("prompt_suffix") or {}).get("enabled") is True or "prompt_suffix" not in ch)
           and not (ch.get("web") or {}).get("enabled")
-          and groups == [["nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra"]],
-          "R162 (c) the registry: oai/nvidia, local, NEVER-read, fallback ornemotron3ultra, first of the Nemotron group",
+          and groups == [["nvnemotron35supervl", "ornemotron35supervl"]],
+          "R162 (c) the registry (R211-2: nvnemotron35supervl): oai/nvidia, both, NEVER-read, fallback ornemotron35supervl, "
+          "first of the Nemotron group",
           repr({k: ch.get(k) for k in ("kind", "provider", "distribution", "fallback", "panel")}) + repr(groups))
 
     regx = copy.deepcopy(reg)  # R162 kit: the kit build turns this local channel off - set it as on the owner's machine
-    if "nvnemotron3ultra" in regx["channels"]:  # absent on the old code (the NC) - its checks then fail, not raise
-        regx["channels"]["nvnemotron3ultra"]["enabled"] = True
+    if "nvnemotron35supervl" in regx["channels"]:  # absent on the old code (the NC) - its checks then fail, not raise
+        regx["channels"]["nvnemotron35supervl"]["enabled"] = True
 
     def ready_nv(n):
         return True
 
     def no_nv(n):
-        return "NVIDIA_NIM_API_KEY is not set" if n == "nvnemotron3ultra" else True
+        return "NVIDIA_NIM_API_KEY is not set" if n == "nvnemotron35supervl" else True
 
     for panel in ("cheap", "standard"):
         p = rt.apply_fallback(rt.resolve(copy.deepcopy(regx), panel=panel, ready=ready_nv), regx, ready=ready_nv)
-        fb = (p.get("nvnemotron3ultra") or {}).get("fallback") or {}
-        on = sorted(n for n in ("nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra")
+        fb = (p.get("nvnemotron35supervl") or {}).get("fallback") or {}
+        on = sorted(n for n in ("nvnemotron35supervl", "ornemotron35supervl")
                     if (p.get(n) or {}).get("enabled"))
-        check(on == ["nvnemotron3ultra"] and fb.get("channel") == "ornemotron3ultra" and not fb.get("off"),
-              "R162 (d) %s, NVIDIA ready: nvnemotron3ultra alone carries Nemotron, ornemotron3ultra armed as its "
+        check(on == ["nvnemotron35supervl"] and fb.get("channel") == "ornemotron35supervl" and not fb.get("off"),
+              "R162 (d) %s, NVIDIA ready: nvnemotron35supervl alone carries Nemotron, ornemotron35supervl armed as its "
               "fallback" % panel, repr((on, fb)))
     p = rt.resolve(copy.deepcopy(regx), panel="standard", ready=no_nv)
-    on = sorted(n for n in ("nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra") if (p.get(n) or {}).get("enabled"))
-    check(len(on) == 1 and on != ["nvnemotron3ultra"],
+    on = sorted(n for n in ("nvnemotron35supervl", "ornemotron35supervl") if (p.get(n) or {}).get("enabled"))
+    check(len(on) == 1 and on != ["nvnemotron35supervl"],
           "R162 (d) standard, NVIDIA key missing: another member carries the voice (one Nemotron)", repr(on))
     kit = copy.deepcopy(reg)
     for c in kit["channels"].values():
         if isinstance(c, dict) and c.get("distribution") == "local":
             c["enabled"] = False
     pk = rt.resolve(copy.deepcopy(kit), panel="cheap", ready=ready_nv)
-    on = sorted(n for n in ("nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra") if (pk.get(n) or {}).get("enabled"))
-    check(on == ["nvnemotron3ultra"],
-          "R162 (d) control - the kit view (local channels off): since R168 И-3 nvnemotron3ultra ships (both), so where "
+    on = sorted(n for n in ("nvnemotron35supervl", "ornemotron35supervl") if (pk.get(n) or {}).get("enabled"))
+    check(on == ["nvnemotron35supervl"],
+          "R162 (d) control - the kit view (local channels off): since R168 И-3 the NVIDIA copy ships (both; R211-2: "
+          "nvnemotron35supervl), so where "
           "its key is ready the kit's cheap Nemotron is NVIDIA's, not the opencode one", repr(on))
     keep_env = os.environ.get("NVIDIA_NIM_API_KEY")
     try:
@@ -19958,7 +19991,8 @@ def suite_r154_i3_free_voices():
             c["enabled"] = False
         elif isinstance(c, dict) and c.get("distribution") == "kit" and not c.get("enabled", True):
             c["enabled"] = True   # R160: package.py's other flip - a `kit` channel that is off ships ON
-    kit["channels"]["nvnemotron3ultra"]["enabled"] = False  # R168 И-3: it ships now; this models a kit user without the NVIDIA key
+    for _nv in ("nvnemotron3ultra", "nvnemotron35supervl"):  # R211-2: the 3 Ultra copy is off; its successor ships
+        kit["channels"][_nv]["enabled"] = False  # R168 И-3: it ships now; this models a kit user without the NVIDIA key
     pk = rt.resolve(copy.deepcopy(kit), panel="cheap", ready=yes)
     free4 = ["ocmimo26flashfree"] + list(want)
     on = [n for n in free4 if (pk.get(n) or {}).get("enabled")]
@@ -19997,15 +20031,17 @@ def suite_r154_i3_free_voices():
           "voice and the plan says it is paid (SUPERSEDED: the two Contributor Sparks through OpenRouter)",
           why[:220])
     ps = rt.resolve(copy.deepcopy(kit), panel="standard", ready=yes)
-    nem = [n for n in ("ocnemotron3ultrafree", "ornemotron3ultra") if (ps.get(n) or {}).get("enabled")]
-    check(nem == ["ornemotron3ultra"], "R154 И-3 (f) standard panel: ONE Nemotron, the OpenRouter twin "
-          "(ocnemotron3ultrafree retired 2026-10-29: its model left opencode)",
+    _nem_all = ("nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra", "ornemotron35supervl")
+    nem = [n for n in _nem_all if (ps.get(n) or {}).get("enabled")]
+    check(nem == ["ornemotron35supervl"], "R154 И-3 (f) standard panel: ONE Nemotron, the OpenRouter twin "
+          "(ocnemotron3ultrafree retired 2026-10-29: its model left opencode; R211-2: the twin of Nemotron 3.5 Super - "
+          "the 3 Ultra pair is off)",
           repr(nem))
     ps2 = rt.resolve(copy.deepcopy(kit), panel="standard",
                      ready=lambda n: ("no opencode" if n == "ocnemotron3ultrafree" else True))
-    nem2 = [n for n in ("ocnemotron3ultrafree", "ornemotron3ultra") if (ps2.get(n) or {}).get("enabled")]
-    check(nem2 == ["ornemotron3ultra"], "R154 И-3 (f) control: no opencode here - the OpenRouter twin carries "
-                                        "the Nemotron voice", repr(nem2))
+    nem2 = [n for n in _nem_all if (ps2.get(n) or {}).get("enabled")]
+    check(nem2 == ["ornemotron35supervl"], "R154 И-3 (f) control: no opencode here - the OpenRouter twin carries "
+                                           "the Nemotron voice (R211-2: ornemotron35supervl)", repr(nem2))
 
     seen = []
 
@@ -21858,11 +21894,12 @@ def suite_r180_new_voices():
     check(gl == [["ocglm53flashgo"], ["ocglm53flashfree"], ["nvglm53flash"], ["orglm53flash"]],
           "[fix] R180 (d1) kit worlds: Go listed -> the Go copy; opencode without Go -> the Zen free copy; no opencode + "
           "NVIDIA -> NVIDIA free; OpenRouter only -> the OpenRouter copy", repr((gl, x1, x2, x3, x4)))
-    dsf = (((w3 or {}).get(DS) or {}).get("fallback") or {})
-    check(dsf.get("channel") == "ordeepseekv41flash" and dsf.get("off") is None,
-          "[fix] R180 (d2) where NVIDIA carries the GLM voice, DeepSeek's NVIDIA copy falls back to its own paid copy, "
-          "armed (R181 И-2 2026-11-15: the same model; SUPERSEDED: its GLM fallback was OFF there - no second GLM answer)",
-          repr(dsf))
+    dsv = sorted(on(w3 or {}) & {"ocdeepseekv41flashgo", DS, "ocdeepseekv41flashfree", "ordeepseekv41flash"})
+    check(dsv == ["ordeepseekv41flash"] and not ((w3 or {}).get(DS) or {}).get("enabled"),
+          "[fix] R180 (d2) where NVIDIA carries the GLM voice, DeepSeek V4.1 Flash's voice is its paid OpenRouter copy: "
+          "NVIDIA retired its free copy (R211-2 2026-12-26: HTTP 410), which is off and never starts unnamed "
+          "(SUPERSEDED R181 И-2: the NVIDIA copy carried it, the paid copy armed as its fallback; before that its GLM "
+          "fallback was OFF there)", repr((dsv, x3)))
     check(all(len(x) <= 1 for x in gl), "[guard] R180 (d3) never more than ONE GLM 5.3 Flash member runs", repr(gl))
 
     pz, ez = res(panel="cheap")
@@ -21889,18 +21926,19 @@ def suite_r180_new_voices():
     lines = (rt.format_plan(wi, igor) if wi is not None else "").splitlines()
     blk = []
     for i, ln in enumerate(lines):
-        if ln.strip().startswith("[RUN ] " + DS + " "):
+        if ln.strip().startswith("[RUN ] ordeepseekv41flash "):
+            blk.append(ln.strip())
             for ln2 in lines[i + 1:]:
                 if ln2.strip().startswith("["):
                     break
                 blk.append(ln2.strip())
             break
-    dfb = (((wi or {}).get(DS) or {}).get("fallback") or {})
-    check(dfb.get("channel") == "ordeepseekv41flash" and dfb.get("off") is None
-          and any("ordeepseekv41flash" in b for b in blk),
-          "[fix] R180 (f2) DeepSeek's NVIDIA copy falls back to its paid OpenRouter copy, armed and named in its plan "
-          "block (R181 И-2 2026-11-15: the same model; SUPERSEDED: «nvglm53flash stays armed and its block names the GLM "
-          "sibling»)", repr((dfb, [b[:90] for b in blk])))
+    check(wi is not None and "ordeepseekv41flash" in on(wi) and not ((wi or {}).get(DS) or {}).get("enabled")
+          and any("PAID" in b for b in blk),
+          "[fix] R180 (f2) the operator's shape where the Go plan does not list DeepSeek: its voice is the paid "
+          "OpenRouter copy, printed PAID in its plan block; the retired NVIDIA copy does not start (R211-2 2026-12-26; "
+          "SUPERSEDED R181 И-2: the NVIDIA copy carried it with the paid copy armed; before: «nvglm53flash stays armed "
+          "and its block names the GLM sibling»)", repr((sorted(on(wi or {})), [b[:90] for b in blk])))
 
 
 def suite_r181_go_first():
@@ -21927,6 +21965,10 @@ def suite_r181_go_first():
             "glm": ["ocglm53flashgo", "ocglm53flashfree", "nvglm53flash", "orglm53flash"]}
     GO = {"mimo": "ocmimo26flashgo", "deepseek": "ocdeepseekv41flashgo", "glm": "ocglm53flashgo"}
     FREE1 = {"mimo": "ocmimo26flashfree", "deepseek": "nvdeepseekv41flash", "glm": "ocglm53flashfree"}
+    # R211-2 (2026-12-26): NVIDIA retired DeepSeek V4.1 Flash on its free endpoint (HTTP 410, end of life 2026-11-16) and
+    # the Zen copy is off by the operator's word, so DeepSeek has no free step: its Go copy falls back to the paid copy,
+    # and where the Go plan is not listed the paid copy carries the voice (twin_only, R181 И-4).
+    ARM1 = dict(FREE1, deepseek="ordeepseekv41flash")
     shipped = (HERE / "VERSION").is_file()
 
     hy = ch.get("ochy4go") or {}
@@ -21952,11 +21994,12 @@ def suite_r181_go_first():
 
     fb = {n: (ch.get(n) or {}).get("fallback") for k in CASC for n in CASC[k]}
     want_fb = {"ocmimo26flashgo": "ocmimo26flashfree", "ocmimo26flashfree": "ormimo26flash",
-               "ocdeepseekv41flashgo": "nvdeepseekv41flash", "nvdeepseekv41flash": "ordeepseekv41flash",
+               "ocdeepseekv41flashgo": "ordeepseekv41flash", "nvdeepseekv41flash": "ordeepseekv41flash",
                "ocglm53flashgo": "ocglm53flashfree", "ocglm53flashfree": "orglm53flash", "nvglm53flash": "orglm53flash"}
     bad = {n: (fb.get(n), w) for n, w in want_fb.items() if fb.get(n) != w}
     check(not bad, "[fix] (c) fallbacks follow the order: Go -> the first free member, free -> the paid copy of the "
-                   "same cascade (%d pair(s))" % len(want_fb), repr(bad))
+                   "same cascade (%d pair(s); R211-2: DeepSeek's Go copy -> its paid copy, no free step left)"
+                   % len(want_fb), repr(bad))
 
     base = _copy.deepcopy(reg)
     if shipped:                       # the shipped tree: the operator's two local voices are off (package.py) - no matter here
@@ -21976,8 +22019,9 @@ def suite_r181_go_first():
     voices = {k: [n for n in CASC[k] if (p or {}).get(n, {}).get("enabled")] for k in CASC}
     arms = {k: ((p or {}).get(GO[k]) or {}).get("fallback") or {} for k in CASC}
     check(all(voices[k] == [GO[k]] for k in CASC)
-          and all(arms[k].get("channel") == FREE1[k] and not arms[k].get("off") for k in CASC),
-          "[fix] (d) every transport ready: the voices are the Go copies, each with its free fallback armed",
+          and all(arms[k].get("channel") == ARM1[k] and not arms[k].get("off") for k in CASC),
+          "[fix] (d) every transport ready: the voices are the Go copies, each with its free fallback armed (R211-2: "
+          "DeepSeek's is its paid copy - no free step left)",
           err[:200] or repr((voices, arms)))
 
     def nogo(n):
@@ -21986,11 +22030,12 @@ def suite_r181_go_first():
     p2, err2 = plan_of(nogo)
     v2 = {k: [n for n in CASC[k] if (p2 or {}).get(n, {}).get("enabled")] for k in CASC}
     a2 = {k: ((p2 or {}).get(FREE1[k]) or {}).get("fallback") or {} for k in ("mimo", "glm")}
-    check(v2 == {k: [FREE1[k]] for k in CASC}
+    check(v2 == {k: [ARM1[k]] for k in CASC}
           and a2["mimo"].get("channel") == "ormimo26flash" and a2["glm"].get("channel") == "orglm53flash"
           and not a2["mimo"].get("off") and not a2["glm"].get("off"),
-          "[fix] (e) the Go plan not listed: the free copies are the voices (NVIDIA for DeepSeek); MiMo and GLM fall "
-          "back to their paid OpenRouter copies", err2[:200] or repr((v2, a2)))
+          "[fix] (e) the Go plan not listed: the free copies are the voices (R211-2: DeepSeek's paid copy - NVIDIA "
+          "retired its free one; SUPERSEDED «NVIDIA for DeepSeek»); MiMo and GLM fall back to their paid OpenRouter "
+          "copies", err2[:200] or repr((v2, a2)))
 
     g = (reg.get("groups") or {}).get("deepseekflash") or {}
     one = rt.one_voice_groups(reg) if hasattr(rt, "one_voice_groups") else None
@@ -22062,14 +22107,19 @@ def suite_r181_i2_second_link():
                 if str((ch.get(n) or {}).get("model") or "").startswith("opencode-go/") else True)
     p = plan_of(reg, yes)
     arms = {g: (p.get(g) or {}).get("fallback") or {} for g in GO}
-    ok_b = all(arms[g].get("channel") == GO[g][0] and not arms[g].get("off")
-               and (arms[g].get("then") or {}).get("channel") == GO[g][1] and not (arms[g].get("then") or {}).get("off")
-               for g in GO)
+    # R211-2 (2026-12-26): DeepSeek has no free step any more (NVIDIA 410 since 2026-11-16; the Zen copy off by the
+    # operator's word), so the shipped Go copy falls back to its paid copy directly and the plan prints TWO second links.
+    TWO = {g: v for g, v in GO.items() if g != "ocdeepseekv41flashgo"}
+    dsa = arms["ocdeepseekv41flashgo"]
+    ok_b = all(arms[g].get("channel") == TWO[g][0] and not arms[g].get("off")
+               and (arms[g].get("then") or {}).get("channel") == TWO[g][1] and not (arms[g].get("then") or {}).get("off")
+               for g in TWO) and dsa.get("channel") == "ordeepseekv41flash" and not dsa.get("off") and "then" not in dsa
     sl = [ln.strip() for ln in rt.format_plan(p, reg).splitlines() if "second link:" in ln]
-    check(ok_b and len(sl) == 3 and all("PAID" in ln and "up to 20m more" in ln for ln in sl)
-          and all(any(GO[g][1] in ln for ln in sl) for g in GO),
+    check(ok_b and len(sl) == 2 and all("PAID" in ln and "up to 20m more" in ln for ln in sl)
+          and all(any(TWO[g][1] in ln for ln in sl) for g in TWO),
           "[fix] (b) every transport ready: each Go copy -> its free copy -> the paid copy of its model; the plan prints "
-          "the three second links PAID with their time", repr((arms, sl[:1])))
+          "the second links PAID with their time (R211-2: two - DeepSeek's Go copy falls back to its paid copy directly; "
+          "SUPERSEDED: «the three second links»)", repr((arms, sl[:1])))
 
     pn = plan_of(reg, nogo)
     fx = _copy.deepcopy(reg)
@@ -22148,6 +22198,9 @@ def suite_r181_i2_second_link():
                                                                "aliases": []}}})
     ig["channels"]["ocdeepseekv41flashds"] = own
     ig["channels"]["nvdeepseekv41flash"]["fallback"] = "ocdeepseekv41flashds"
+    # R211-2: the shipped Go copy falls back to the paid copy directly now (NVIDIA retired the free one), so the fixture
+    # restores the pre-R211-2 order Go -> NVIDIA free -> own API copy: this check is about the `same_model_as` rule.
+    ig["channels"]["ocdeepseekv41flashgo"]["fallback"] = "nvdeepseekv41flash"
     ig2 = _copy.deepcopy(ig)
     del ig2["channels"]["ocdeepseekv41flashds"]["same_model_as"]
     t1 = (((plan_of(ig, yes).get("ocdeepseekv41flashgo") or {}).get("fallback") or {}).get("then") or {})
@@ -22222,21 +22275,37 @@ def suite_r181_i4_paid_where_free_cannot():
     p3 = plan_of(w3)
     ds = [c for c in on(p3) if "deepseekv41flash" in c]
     o3 = [on(plan_of(w3, only=["deepseek"])), on(plan_of(w3, route="только дипсик флеш"))]
-    check(ds == ["ordeepseekv41flash"] and "ocdeepseekv41flashfree is switched off" in why(p3, "ordeepseekv41flash")
-          and o3 == [["ordeepseekv41flash"], ["ordeepseekv41flash"]],
+    w3w = why(p3, "ordeepseekv41flash")
+    check(ds == ["ordeepseekv41flash"] and "nvdeepseekv41flash / ocdeepseekv41flashfree are switched off" in w3w
+          and "so they do not hold" in w3w and o3 == [["ordeepseekv41flash"], ["ordeepseekv41flash"]],
           "[fix] (a) W3 (opencode without Go, OpenRouter, no NVIDIA key): DeepSeek V4.1 Flash's voice is the paid copy, "
-          "its plan line says the switched-off free copy does not hold it back; `--only deepseek` and «только дипсик "
-          "флеш» run it (1.121.0: no voice, RouteError «Run the free one»)", repr((ds, o3)))
+          "its plan line says the switched-off free copies do not hold it back (R211-2: the NVIDIA copy is off too - "
+          "HTTP 410 - and the line reads «they do», not «they does»); `--only deepseek` and «только дипсик флеш» run it "
+          "(1.121.0: no voice, RouteError «Run the free one»)", repr((ds, o3, w3w[-160:])))
 
     p7 = plan_of(world(nv=False))
     f7 = (p7.get("ocdeepseekv41flashgo") or {}).get("fallback") or {}
-    t7 = [ln.strip() for ln in rt.format_plan(p7, reg).splitlines() if "so the free step is skipped" in ln]
+    t7s = [ln.strip() for ln in rt.format_plan(p7, reg).splitlines() if "so the free step is skipped" in ln]
     check(f7.get("channel") == "ordeepseekv41flash" and not f7.get("off") and "then" not in f7
-          and (f7.get("skipped") or {}).get("channel") == "nvdeepseekv41flash"
+          and not f7.get("skipped") and not t7s,
+          "[fix] (b) W7 (Go, no NVIDIA key): the Go DeepSeek voice's fallback is the paid copy directly, never a third "
+          "(R211-2 2026-12-26: in every world now - NVIDIA retired the free copy, so no free step is left to skip; "
+          "1.121.0: first link OFF, nothing after a failed Go voice)", repr((f7, t7s[:1])))
+    # The skipped-step machinery, on the pre-R211-2 order Go -> NVIDIA free -> paid (the fixture restores it).
+    _keep_fb = ch["ocdeepseekv41flashgo"]["fallback"]
+    ch["ocdeepseekv41flashgo"]["fallback"] = "nvdeepseekv41flash"
+    try:
+        p7m = plan_of(world(nv=False))
+        f7m = (p7m.get("ocdeepseekv41flashgo") or {}).get("fallback") or {}
+        t7 = [ln.strip() for ln in rt.format_plan(p7m, reg).splitlines() if "so the free step is skipped" in ln]
+    finally:
+        ch["ocdeepseekv41flashgo"]["fallback"] = _keep_fb
+    check(f7m.get("channel") == "ordeepseekv41flash" and not f7m.get("off") and "then" not in f7m
+          and (f7m.get("skipped") or {}).get("channel") == "nvdeepseekv41flash"
           and len(t7) == 1 and "PAID" in t7[0] and "NVIDIA_NIM_API_KEY" in t7[0],
-          "[fix] (b) W7 (Go, no NVIDIA key): the Go DeepSeek voice's fallback is the paid copy directly, the plan prints "
-          "the skipped free step and its reason before the spend, never a third (1.121.0: first link OFF, nothing "
-          "after a failed Go voice)", repr((f7, t7[:1])))
+          "[fix] (b) W7 machinery (fixture: Go -> NVIDIA free -> paid, no NVIDIA key): the fallback is the paid copy "
+          "directly, the plan prints the skipped free step and its reason before the spend, never a third",
+          repr((f7m, t7[:1])))
 
     dead = {"ok": False, "error": "TIMEOUT after 2400", "text": "", "warnings": []}
     good = {"ok": True, "text": "x" * 4000, "bytes": 4000}
@@ -22246,12 +22315,19 @@ def suite_r181_i4_paid_where_free_cannot():
         calls.append(name)
         return ex.submit(lambda: dict(good if name == "ordeepseekv41flash" else dead))
     res = {"ocdeepseekv41flashgo": dict(dead)}
-    o.run_fallbacks(res, p7, reg, {"ocdeepseekv41flashgo"}, submit=submit, same_voice=rt.same_voice)
+    o.run_fallbacks(res, p7m, reg, {"ocdeepseekv41flashgo"}, submit=submit, same_voice=rt.same_voice)
     gn = res["ocdeepseekv41flashgo"].get("notes") or []
     check(calls == ["ordeepseekv41flash"] and (res.get("ordeepseekv41flash") or {}).get("fallback_for")
           == "ocdeepseekv41flashgo" and any("PAID step" in n for n in gn),
-          "[fix] (b2) run_fallbacks: the Go DeepSeek voice dies -> the paid copy runs ONCE; the Go record says the free "
-          "step was skipped", repr((calls, gn[-1:])))
+          "[fix] (b2) run_fallbacks (the W7 fixture): the Go DeepSeek voice dies -> the paid copy runs ONCE; the Go "
+          "record says the free step was skipped", repr((calls, gn[-1:])))
+    calls.clear()
+    res = {"ocdeepseekv41flashgo": dict(dead)}
+    o.run_fallbacks(res, p7, reg, {"ocdeepseekv41flashgo"}, submit=submit, same_voice=rt.same_voice)
+    check(calls == ["ordeepseekv41flash"] and (res.get("ordeepseekv41flash") or {}).get("fallback_for")
+          == "ocdeepseekv41flashgo",
+          "[fix] (b2) R211-2 shipped order: the Go DeepSeek voice dies -> its paid copy runs ONCE, nothing else",
+          repr(calls))
 
     w2 = world(go=False)
     pr2 = plan_of(w2, sk)
@@ -22268,10 +22344,11 @@ def suite_r181_i4_paid_where_free_cannot():
     check(all(f1[g].get("channel") == paid and not f1[g].get("off") and (f1[g].get("skipped") or {}).get("channel")
               == free for g, free, paid in (("ocmimo26flashgo", "ocmimo26flashfree", "ormimo26flash"),
                                              ("ocglm53flashgo", "ocglm53flashfree", "orglm53flash")))
-          and f1["ocdeepseekv41flashgo"].get("channel") == "nvdeepseekv41flash"
-          and (f1["ocdeepseekv41flashgo"].get("then") or {}).get("channel") == "ordeepseekv41flash",
+          and f1["ocdeepseekv41flashgo"].get("channel") == "ordeepseekv41flash"
+          and not f1["ocdeepseekv41flashgo"].get("off") and "then" not in f1["ocdeepseekv41flashgo"],
           "[fix] (c2) refused day, every transport ready: the Go MiMo / GLM voices' fallback is their paid copy directly "
-          "(the refused free step skipped); DeepSeek keeps Go -> NVIDIA free -> paid (1.121.0: first link OFF)",
+          "(the refused free step skipped); DeepSeek's Go copy -> its paid copy as on any day (R211-2: no free step "
+          "left; SUPERSEDED «DeepSeek keeps Go -> NVIDIA free -> paid»; 1.121.0: first link OFF)",
           repr(f1))
 
     src = open(o.__file__, encoding="utf-8").read()
@@ -23665,7 +23742,8 @@ def suite_r190_relays():
           "since agy4argon's deletion); «gemini 4 cli» died with the agy transport and is refused",
           repr([sorted(on(x)) for x in (g1, g2, g3, g4, g5)] + [str(g6err)[:80]]))
 
-    nem = {"nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra"}
+    nem = {"nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra",
+           "nvnemotron35supervl", "ornemotron35supervl"}             # R211-2: the seat's successor pair counts too
     def orr(n):
         return True if (kit["channels"].get(n) or {}).get("kind") == "openrouter" else "not here"
     counts = []
@@ -23682,6 +23760,7 @@ def suite_r190_relays():
                     "his words" in v or "the operator's words" in v or "(his" in v) and "«" not in v:
                 notes_bad.append("%s.%s" % (n, k))
     check(counts == [1, 1, 1, 1] and (ch.get("ornemotron3ultra") or {}).get("panel") == "cheap"
+          and (ch.get("ornemotron35supervl") or {}).get("panel") == "cheap"
           and (ch.get("ochy4go") or {}).get("distribution") == "both"
           and (ch.get("orglm53flashxlegal") or {}).get("distribution") == "both" and not notes_bad,
           "R190 (h) [fix] one Nemotron voice in cheap and standard (all ready / OpenRouter only); Hy4 + FlashX Legal "
@@ -24585,7 +24664,8 @@ def suite_r177_route_model_words():
       (e) [fix] a group word followed by model words it does not know is refused, and the refusal names the group:
           «mimo 2.7 pro», «gemini 4 pro»;
       (f) [control] «мимо 2.6 про» -> ormimopro; «agy 3.1 pro» -> agy31pro (its model alias, named directly);
-          «deepseek v4 pro» -> ordeepseekv4pro; «mimocli» -> mimov26pro; «gemini 4 аргон» -> agy4argon; «только agy»
+          «deepseek v4 pro» -> the DeepSeek V4 Pro voice (R213-2: qcdeepseekv4pro0813 where it can run, else
+          ordeepseekv4pro); «mimocli» -> mimov26pro; «gemini 4 аргон» -> agy4argon; «только agy»
           -> agy38flash on and the explicit_only agy31pro off (a group word alone is still a group); «только codex 5.9
           nova ultra» still refused (R86, #44 criterion 1);
       (g) [fix] census: no one-word alias of a channel that is off by default or explicit_only is a word of another
@@ -24639,11 +24719,23 @@ def suite_r177_route_model_words():
 
     for words, chan, model in (("добавь мимо 2.6 про", "ormimopro", "xiaomi/mimo-v2.6-pro"),
                                # R206: «agy 3.1 pro» died with the deleted agy31pro,
-                               ("добавь deepseek v4 pro", "ordeepseekv4pro", "deepseek/deepseek-v4-pro"),
+                               # RESTATED R213-2 (2026-12-27): «deepseek v4 pro» names the VOICE (group deepseekv4pro);
+                               # with every channel ready its first member runs - the Token Plan copy through Qwen
+                               # Code; the OpenRouter copy is the next check.
+                               ("добавь deepseek v4 pro", "qcdeepseekv4pro0813", "deepseek-v4-pro-0813"),
                                ("добавь mimocli", "mimov26pro", None),
                                ("добавь gemini 4 аргон", "wkgemini4argon", None)):
         plan, err = run(words)
         check(lit(plan, chan, model), "[control] (f) «%s» -> %s" % (words, chan), err[:200] or on(plan))
+    try:   # R213-2: no Qwen Code here (the kit's default world) -> the same words still reach the OpenRouter copy
+        plan, err = r.resolve(copy.deepcopy(reg), route="добавь deepseek v4 pro",
+                              ready=lambda c: "simulated: no Qwen Code" if c.startswith("qcdeepseek") else True), ""
+    except r.RouteError as exc:
+        plan, err = None, str(exc)
+    check(lit(plan, "ordeepseekv4pro", "deepseek/deepseek-v4-pro") and not lit(plan, "qcdeepseekv4pro0813")
+          and not lit(plan, "qcdeepseekv4pro"),
+          "[control] (f) «добавь deepseek v4 pro» without the Token Plan copies -> ordeepseekv4pro (R213-2)",
+          err[:200] or on(plan))
     plan, err = run("только agy")
     check(lit(plan, "agy4neon") and not lit(plan, "agy4hydrogen"),
           "[control] (f) «только agy»: a group word alone is still a group (agy4neon on, the explicit_only "
@@ -25193,10 +25285,12 @@ def suite_r168_i3_free_transports():
     p1 = rt.resolve(copy.deepcopy(reg), panel="cheap", ready=world({"opencode"}))
     on = {c for c, v in p1.items() if v.get("enabled")}
     mw = " ".join(str(w) for w in (p1.get("ormimo26flash") or {}).get("why") or [])
-    check({"nvstep5preview", "ormimo26flash", "nvnemotron3ultra"} <= on
-          and not on & {"ocstep5previewnv", "ocmimo26flashfree", "ocnemotron3ultrafree"} and "PAID" in mw.upper(),
+    check({"nvstep5preview", "ormimo26flash", "nvnemotron35supervl"} <= on
+          and not on & {"ocstep5previewnv", "ocmimo26flashfree", "ocnemotron3ultrafree", "nvnemotron3ultra"}
+          and "PAID" in mw.upper(),
           "R168 И-3 (f) [reg] no opencode, keys set: Step 5 -> the plain API, MiMo -> the OpenRouter copy printed PAID, "
-          "Nemotron -> NVIDIA", repr((sorted(on & set(ch)), mw[:160])))
+          "Nemotron -> NVIDIA (R211-2: Nemotron 3.5 Super - the 3 Ultra copy is off)",
+          repr((sorted(on & set(ch)), mw[:160])))
     p2 = rt.resolve(copy.deepcopy(reg), panel="cheap", ready=world({"opencode", "oai", "openrouter"}))
     mm = " ".join(str(w) for w in (p2.get("ocmimo26flashfree") or {}).get("why") or [])
     s5 = " ".join(str(w) for w in (p2.get("ocstep5previewnv") or {}).get("why") or [])
@@ -25953,6 +26047,411 @@ def suite_r200_gemini_web_seat():
           and not r.get("ok"),
           "R200 (d) [guard] with the kill switch a geminiseat call spends nothing (no Chrome, no chat)",
           repr({k: r.get(k) for k in ("ok", "warnings", "chat_slot_spent")}))
+
+
+def suite_r211_2_dead_nvidia_voices():
+    """R211-2 (2026-12-26). Two free voices of the default cheap panel were dead at NVIDIA (kit 1.132.0 shipped them ON):
+    nvdeepseekv41flash - HTTP 410, end of life 2026-11-16 - and nvnemotron3ultra - 404 «Function ... Not found for
+    account» while /v1/models still lists the id - whose OpenRouter :free twin ornemotron3ultra is down (status -5).
+    (a) the three are OFF with a dated note and keep only their own names; the family words moved to the successors;
+    (b) the Nemotron seat: nvnemotron35supervl (NVIDIA free, Nemotron 3.5 Super VL, effort high = the documented top,
+        max_tokens 131072 = the documented cap, served_as the id NVIDIA answers with) -> ornemotron35supervl
+        (OpenRouter :free); both never read, distribution both, one cascade group;
+    (c) the source's cheap panel, every transport ready: no dead channel is a voice; Nemotron = the NVIDIA copy with its
+        OpenRouter twin armed; the Go DeepSeek voice falls back to its paid copy (no free step left);
+    (d) the kit view without the Go plan and without opencode: Nemotron 3.5 Super on NVIDIA, DeepSeek = the paid copy
+        printed PAID, no dead channel;
+    (e) the words: «только немотрон», `--only nemotron`, `--only nvidia_nemotron` start Nemotron 3.5 Super; the dead
+        channels still start by their own id (named only), as nvkimik3 did before its deletion;
+    (f) the plan slot carries served_as to the dispatcher.
+    [fix] = fails on the 1.132.0 registry.
+    """
+    import copy as _copy
+    import routing as rt
+    section("R211-2: the dead NVIDIA voices (DeepSeek V4.1 Flash 410, Nemotron 3 Ultra 404) and Nemotron 3.5 Super")
+    reg = rt.load_registry(overlay=False)
+    ch = reg.get("channels") or {}
+    dead = {"nvdeepseekv41flash": ("410", ["nvdeepseekv41flash", "nvdeepseek"]),
+            "nvnemotron3ultra": ("404", ["nvnemotron3ultra"]),
+            "ornemotron3ultra": ("status -5", ["ornemotron3ultra", "немотрон3"])}
+    bad = {n: ((ch.get(n) or {}).get("enabled"), (ch.get(n) or {}).get("aliases"))
+           for n, (mark, words) in dead.items()
+           if (ch.get(n) or {}).get("enabled") is not False or mark not in str((ch.get(n) or {}).get("_enabled_r211_2"))
+           or (ch.get(n) or {}).get("aliases") != words}
+    ormod = ((ch.get("ornemotron3ultra") or {}).get("models") or {}).get("nvidia/nemotron-3-ultra-550b-a55b:free") or {}
+    check(not bad and "немотрон" not in (ormod.get("aliases") or []),
+          "[fix] R211-2 (a) nvdeepseekv41flash / nvnemotron3ultra / ornemotron3ultra are OFF with a dated note (410 / "
+          "404 / status -5) and keep only their own names; «немотрон», nemotron, nvidia, nvnemotron moved on", repr(bad))
+
+    nv, orn = ch.get("nvnemotron35supervl") or {}, ch.get("ornemotron35supervl") or {}
+    want_nv = {"kind": "oai", "provider": "nvidia", "panel": "cheap", "vendor": "nvidia", "enabled": True,
+               "distribution": "both", "cost": "free", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+               "served_as": ["private/nvidia/nemotron-3.5-super-120b-a12b"], "never_read": True,
+               "reasoning": {"effort": "high"}, "max_tokens": 131072, "fallback": "ornemotron35supervl",
+               "aliases": ["nvnemotron35supervl", "nvnemotron", "nvidia_nemotron"]}
+    want_or = {"kind": "openrouter", "panel": "cheap", "vendor": "nvidia", "enabled": True, "distribution": "both",
+               "cost": "free", "model": "nvidia/nemotron-3.5-super-vl:free", "never_read": True,
+               "reasoning": {"effort": "high"}, "max_tokens": 131072, "aliases": ["ornemotron35supervl"]}
+    diff = {k: nv.get(k) for k, v in want_nv.items() if nv.get(k) != v}
+    diff.update({"or." + k: orn.get(k) for k, v in want_or.items() if orn.get(k) != v})
+    nvw = ((nv.get("models") or {}).get("nvidia/nemotron-3.5-super-vl-120b-a12b") or {}).get("aliases") or []
+    orw = ((orn.get("models") or {}).get("nvidia/nemotron-3.5-super-vl:free") or {}).get("aliases") or []
+    if not (nvw == ["nvidia/nemotron-3.5-super-vl-120b-a12b"] and orw == ["nvidia/nemotron-3.5-super-vl:free"]):
+        diff["model_aliases"] = (nvw, orw)
+    # The family words are a cascade GROUP (one voice, every transport), as mimoflash / glmflash / deepseekflash.
+    ng = (reg.get("groups") or {}).get("nemotron") or {}
+    if not (ng.get("channels") == ["nvnemotron35supervl", "ornemotron35supervl"]
+            and {"nvidia", "немотрон", "nemotron super", "nemotron 3.5 super"} <= set(ng.get("aliases") or [])):
+        diff["group_nemotron"] = {k: ng.get(k) for k in ("channels", "aliases")}
+    grp = [g for g in reg.get("_cascade_groups") or [] if isinstance(g, list) and "nvnemotron35supervl" in g]
+    check(not diff and grp == [["nvnemotron35supervl", "ornemotron35supervl"]]
+          and str(nv.get("reading_note") or "").startswith("NEVER read")
+          and str(orn.get("reading_note") or "").startswith("NEVER read")
+          and "ornemotron35supervl" in ((reg.get("groups") or {}).get("openrouter") or {}).get("channels", []),
+          "[fix] R211-2 (b) Nemotron 3.5 Super: NVIDIA free (effort high, 131072, served_as) -> OpenRouter :free, never "
+          "read, both, one cascade group, the OpenRouter copy in group openrouter; the family words are group "
+          "«nemotron» and both channels keep only their own names", repr((diff, grp)))
+
+    def yes(_n):
+        return True
+
+    def on(p):
+        return sorted(c for c, v in (p or {}).items() if (v or {}).get("enabled"))
+    p = rt.resolve(_copy.deepcopy(reg), panel="cheap", tier="max", ready=yes)
+    voices = on(p)
+    nfb = (p.get("nvnemotron35supervl") or {}).get("fallback") or {}
+    dfb = (p.get("ocdeepseekv41flashgo") or {}).get("fallback") or {}
+    check(not set(voices) & set(dead) and "nvnemotron35supervl" in voices and "ornemotron35supervl" not in voices
+          and nfb.get("channel") == "ornemotron35supervl" and not nfb.get("off")
+          and "ocdeepseekv41flashgo" in voices and dfb.get("channel") == "ordeepseekv41flash" and not dfb.get("off")
+          and "then" not in dfb,
+          "[fix] R211-2 (c) source cheap panel, all ready: no dead channel is a voice; Nemotron 3.5 Super on NVIDIA with "
+          "its OpenRouter twin armed; the Go DeepSeek voice falls back to its paid copy", repr((voices, nfb, dfb)))
+
+    kit = _copy.deepcopy(reg)
+    for c in kit["channels"].values():
+        if isinstance(c, dict) and c.get("distribution") == "local":
+            c["enabled"] = False
+
+    def nogo_nooc(n):
+        c = kit["channels"].get(n) or {}
+        if c.get("kind") == "opencode":
+            return "stub: opencode is not installed"
+        return True
+    pk = rt.resolve(_copy.deepcopy(kit), panel="cheap", tier="max", ready=nogo_nooc)
+    vk = on(pk)
+    dsw = " ".join(str(w) for w in (pk.get("ordeepseekv41flash") or {}).get("why") or [])
+    check(not set(vk) & set(dead) and "nvnemotron35supervl" in vk and "ordeepseekv41flash" in vk and "PAID" in dsw,
+          "[fix] R211-2 (d) kit view, no Go plan, no opencode: Nemotron 3.5 Super on NVIDIA, DeepSeek V4.1 Flash = the "
+          "paid copy printed PAID, no dead channel", repr((vk, dsw[:160])))
+
+    nem = {"nvnemotron3ultra", "ocnemotron3ultrafree", "ornemotron3ultra", "nvnemotron35supervl", "ornemotron35supervl"}
+    words, arms = {}, {}
+    for label, kw in (("route «только немотрон»", {"route": "только немотрон"}), ("--only nemotron", {"only": ["nemotron"]}),
+                      ("--only nvidia", {"only": ["nvidia"]}), ("--only nvidia_nemotron", {"only": ["nvidia_nemotron"]}),
+                      ("--only nvnemotron3ultra", {"only": ["nvnemotron3ultra"]}),
+                      ("route «не используй немотрон»", {"route": "не используй немотрон", "panel": "cheap"})):
+        try:
+            pw = rt.resolve(_copy.deepcopy(reg), tier="max", ready=yes, **kw)
+            words[label] = sorted(set(on(pw)) & nem)
+            fw = (pw.get("nvnemotron35supervl") or {}).get("fallback") or {}
+            arms[label] = None if not fw else ("OFF: %s" % fw["off"] if fw.get("off") else fw.get("channel"))
+        except rt.RouteError as exc:
+            words[label] = "RouteError: %s" % str(exc)[:100]
+    nem35 = ["nvnemotron35supervl"]
+    check(all(words[k] == nem35 and arms[k] == "ornemotron35supervl"
+              for k in ("route «только немотрон»", "--only nemotron", "--only nvidia", "--only nvidia_nemotron"))
+          and words["--only nvnemotron3ultra"] == ["nvnemotron3ultra"] and words["route «не используй немотрон»"] == [],
+          "[fix] R211-2 (e) «только немотрон» / --only nemotron / --only nvidia / --only nvidia_nemotron start Nemotron "
+          "3.5 Super on NVIDIA with its OpenRouter fallback ARMED (measured 2026-12-26 before group «nemotron»: the "
+          "route form printed «fallback ornemotron35supervl: OFF ... your route text excludes it»); «не используй "
+          "немотрон» drops the voice; the dead 3 Ultra copy starts only by its own id", repr((words, arms)))
+
+    check((p.get("nvnemotron35supervl") or {}).get("served_as") == ["private/nvidia/nemotron-3.5-super-120b-a12b"],
+          "[fix] R211-2 (f) the plan slot carries served_as to the dispatcher (the id NVIDIA answers with is not a "
+          "substitution)", repr((p.get("nvnemotron35supervl") or {}).get("served_as")))
+
+
+def suite_r213_2_token_plan_qwen():
+    """R213-2 (2026-12-27). Three Token Plan models through Qwen Code (the operator's tier Lite): DeepSeek V4 Pro 0813,
+    DeepSeek V4 Pro, GLM 5.4 - and the effort of every qwencli channel, which until now only the plan printed (Qwen
+    Code 0.32.0 sent these models `reasoning_effort: "high"`, one tier below their max; R213, --openai-logging, 3/3).
+    (a) [fix] the per-call system settings carry the channel's effort (`model.reasoningEffort`) beside the memory
+        switches; with no effort the file holds the memory switches only (control);
+    (b) [fix] an effort SAVED for that model in the user's settings (`model.preferences`; Qwen Code's
+        resolveModelPreferenceReasoning: savedEffort ?? the default) is restated by its own key at the channel's
+        effort, thinking on; other models' keys are left alone, and the key matches the exact model id;
+    (c) [control] a system settings file that is not ours: the effort is reported NOT applied, the env is not set;
+    (d) [fix] call_qwencli hands that file to the qwen it starts (read from the env of the call) and its log line
+        names the model sent and how the effort travels;
+    (e) [fix] every dispatch of a CLI caller that has a `bypass` parameter passes it (the round's FIRST dispatch of
+        qwencli / claudecli / mimocli passed none, so -y / every permission bypassed ran by default);
+    (f) [fix] the panel home is refreshed without a moment with no settings.json: a link that already IS the user's
+        file is kept, a stale copy is replaced in one step (os.remove is never called on it);
+    (g) the registry: three qwencli channels, effort max in their supported list, cost subscription, distribution
+        both, explicit_only in the kit; group deepseekv4pro == its cascade [qc0813, qc, or]; the family words on the
+        group, none left on ordeepseekv4pro's model; GLM 5.4's words on qcglm54's model; family / cli groups;
+    (h) the plans: the kit's standard panel starts none of the four; the operator's settings (the two Token Plan
+        DeepSeek copies not explicit_only, ordeepseekv4pro only_with_subscription) start ONE DeepSeek V4 Pro voice,
+        the Token Plan copy, and no GLM 5.4; «только глм 5.4» -> qcglm54 alone;
+    (i) readiness: Qwen Code settings that do not declare the model are a reason, the exact id declared is ready.
+    """
+    import ast
+    import copy as _copy
+    import inspect
+    import orchestrate as o
+    import routing as rt
+    section("R213-2: Token Plan models through Qwen Code; the qwencli effort reaches the wire")
+    saved_env = {k: os.environ.get(k) for k in ("QWEN_HOME", "QWEN_CODE_SYSTEM_SETTINGS_PATH")}
+    saved_def = getattr(o, "QWENCLI_DEFAULT_SYSTEM_SETTINGS", None)
+    d = tempfile.mkdtemp(prefix="r2132-")
+    try:
+        user = os.path.join(d, "user-qwen")
+        os.makedirs(user)
+        prefs = {"openai/deepseek-v4-pro#0f0f": {"reasoning": {"enabled": True, "effort": "low"}},
+                 "openai/deepseek-v4-pro-0813": {"reasoning": {"enabled": False}},
+                 "openai/glm-5.4": {"contextWindow": 1000}}
+        with open(os.path.join(user, "settings.json"), "w", encoding="utf-8") as fh:
+            json.dump({"model": {"name": "deepseek-v4-pro", "preferences": prefs},
+                       "modelProviders": {"openai": [{"id": "deepseek-v4-pro"}, {"id": "deepseek-v4-pro-0813"}]}}, fh)
+        os.environ["QWEN_HOME"] = user
+        os.environ.pop("QWEN_CODE_SYSTEM_SETTINGS_PATH", None)
+        o.QWENCLI_DEFAULT_SYSTEM_SETTINGS = {sys.platform: os.path.join(d, "no-system-settings.json")}
+        home = os.path.join(d, "panel-home")
+        os.makedirs(home)
+
+        def sysfile(model, effort):
+            try:
+                env, _memdir, notes = o._qwencli_memory_off(home, model, effort)
+            except TypeError as exc:                   # the one-argument helper before R213-2
+                return None, [repr(exc)], {}
+            path = env.get("QWEN_CODE_SYSTEM_SETTINGS_PATH")
+            data = None
+            if path and os.path.isfile(path):
+                with open(path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+            return data, notes, env
+
+        s_max, n_max, _e = sysfile("deepseek-v4-pro", "max")
+        mem = (s_max or {}).get("memory") or {}
+        check(bool(s_max) and (s_max.get("model") or {}).get("reasoningEffort") == "max"
+              and mem.get("enableManagedAutoMemory") is False and mem.get("enableManagedAutoDream") is False,
+              "[fix] R213-2 (a) the per-call system settings carry model.reasoningEffort = the channel's effort, beside "
+              "the memory switches", repr((s_max, n_max))[:300])
+        s_none, _n, _e = sysfile("deepseek-v4-pro", None)
+        check(bool(s_none) and "model" not in s_none
+              and s_none.get("memory") == o.QWENCLI_PANEL_SYSTEM_SETTINGS.get("memory"),
+              "R213-2 (a) control: no effort -> the file holds the memory switches only (as before)", repr(s_none)[:200])
+        sp = ((s_max or {}).get("model") or {}).get("preferences") or {}
+        check(sp == {"openai/deepseek-v4-pro#0f0f": {"reasoning": {"enabled": True, "effort": "max"}}},
+              "[fix] R213-2 (b) an effort saved for THIS model (model.preferences outranks the default) is restated by "
+              "its own key at the channel's effort; the 0813 snapshot's and GLM's keys are left alone", repr(sp)[:300])
+        s_08, _n, _e = sysfile("deepseek-v4-pro-0813", "max")
+        sp08 = ((s_08 or {}).get("model") or {}).get("preferences") or {}
+        check(list(sp08) == ["openai/deepseek-v4-pro-0813"]
+              and sp08["openai/deepseek-v4-pro-0813"].get("reasoning") == {"enabled": True, "effort": "max"},
+              "[fix] R213-2 (b) a saved «thinking off» of the 0813 snapshot is switched back on at max (the key matches "
+              "the exact model id, never a prefix)", repr(sp08)[:300])
+        os.environ["QWEN_CODE_SYSTEM_SETTINGS_PATH"] = os.path.join(d, "someone-elses.json")
+        try:
+            _s, n_c, e_c = sysfile("glm-5.4", "max")
+        finally:
+            os.environ.pop("QWEN_CODE_SYSTEM_SETTINGS_PATH", None)
+        check("QWEN_CODE_SYSTEM_SETTINGS_PATH" not in e_c and any("effort max NOT applied" in n for n in n_c),
+              "R213-2 (c) control: a system settings file that is not ours -> the effort is reported NOT applied",
+              repr((e_c, n_c))[:300])
+
+        # (d) the call: what the started qwen gets, read from the env call_qwencli passes
+        class _P:
+            def __init__(self, out):
+                self.stdout, self.stderr, self.returncode = out, "", 0
+
+        seen = {}
+
+        def fake_run(cmd, **k):
+            cmd = list(cmd)
+            if "--model" in cmd and "cmd" not in seen:
+                seen["cmd"] = cmd
+                path = (k.get("env") or {}).get("QWEN_CODE_SYSTEM_SETTINGS_PATH")
+                if path and os.path.isfile(path):
+                    with open(path, encoding="utf-8") as fh:
+                        seen["sys"] = json.load(fh)
+            return _P("{}")
+
+        mark = "R2132-END"
+        saved = (o.subprocess.run, o._qwencli_panel_home, o.qwen_bin, o._qwencli_result_obj)
+        buf = io.StringIO()
+        o._qwencli_panel_home = lambda: home
+        o.qwen_bin = lambda: "qwen"
+        o._qwencli_result_obj = lambda raw: {"type": "result", "subtype": "success", "is_error": False,
+                                             "result": "answer\n" + mark, "num_turns": 1}
+        o.subprocess.run = fake_run
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                o.call_qwencli("brief", mark, os.path.join(d, "q.md"), model="glm-5.4", effort="max",
+                               timeout="45m", name="qcglm54", bypass=False)
+        except Exception as exc:                       # noqa: BLE001 - reported below
+            seen["raised"] = repr(exc)
+        finally:
+            o.subprocess.run, o._qwencli_panel_home, o.qwen_bin, o._qwencli_result_obj = saved
+        cmd = seen.get("cmd") or []
+        line = [ln for ln in buf.getvalue().splitlines() if "Qwen Code CLI (" in ln]
+        check(((seen.get("sys") or {}).get("model") or {}).get("reasoningEffort") == "max"
+              and "--model" in cmd and cmd[cmd.index("--model") + 1] == "glm-5.4",
+              "[fix] R213-2 (d) the qwen call_qwencli starts gets the system settings with reasoningEffort max (read "
+              "from the call's own env) and --model glm-5.4", repr((seen.get("sys"), cmd[:8], seen.get("raised")))[:300])
+        check(len(line) == 1 and "glm-5.4" in line[0] and "qwen3.8-max" not in line[0]
+              and "effort=max (per-call system settings model.reasoningEffort)" in line[0],
+              "[fix] R213-2 (d) its log line names the model sent and how the effort travels (it always said "
+              "«qwen3.8-max via BAILIAN_TOKEN_PLAN_API_KEY» and «effort (vendor-side)»)", repr(line[:1])[:300])
+    finally:
+        for k, v in saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        if saved_def is not None:
+            o.QWENCLI_DEFAULT_SYSTEM_SETTINGS = saved_def
+
+    # (e) every dispatch of a caller with a `bypass` parameter passes it
+    with open(o.__file__, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read())
+    has_bypass = {n for n, f in vars(o).items()
+                  if n.startswith("call_") and callable(f) and "bypass" in getattr(inspect.signature(f), "parameters", {})}
+    subs = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "submit"
+                and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in has_bypass):
+            subs.append((node.args[0].id, node.lineno, any(kw.arg == "bypass" for kw in node.keywords)))
+    missing = [s for s in subs if not s[2]]
+    check({"call_qwencli", "call_claudecli", "call_mimocli"} <= has_bypass and len(subs) >= 2 * 3 and not missing,
+          "[fix] R213-2 (e) every executor dispatch of a CLI caller with a `bypass` parameter passes it (the round's "
+          "first dispatch of qwencli / claudecli / mimocli passed none: -y / every permission bypassed by default)",
+          repr((sorted(has_bypass), missing))[:300])
+
+    # (f) the panel home relink never leaves the folder without settings.json
+    import os.path as _ospath
+    import tempfile as _tf
+    sb = tempfile.mkdtemp(prefix="r2132-home-")
+    real = os.path.join(sb, "real-qwen")
+    os.makedirs(real)
+    with open(os.path.join(real, "settings.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"model": {"name": "x"}}')
+    removed, calls = [], []
+    saved_x, saved_t, saved_rm = _ospath.expanduser, _tf.gettempdir, os.remove
+
+    def _rec_remove(p, *a, **k):
+        removed.append(os.path.abspath(p))
+        return saved_rm(p, *a, **k)
+
+    _ospath.expanduser = lambda p: real if p == "~/.qwen" else saved_x(p)
+    _tf.gettempdir = lambda: sb
+    try:
+        h1 = o._qwencli_panel_home()
+        dst = os.path.join(h1, "settings.json")
+        first_same = os.path.exists(dst) and os.path.samefile(dst, os.path.join(real, "settings.json"))
+        os.remove(dst)                                  # a stale COPY in its place (another file, other bytes)
+        with open(dst, "w", encoding="utf-8") as fh:
+            fh.write('{"stale": true}')
+        os.remove = _rec_remove
+        try:
+            o._qwencli_panel_home()
+            calls.append(os.path.exists(dst))
+            o._qwencli_panel_home()                     # now the link IS the user's file: kept as it is
+            calls.append(os.path.exists(dst))
+        finally:
+            os.remove = saved_rm
+        with open(dst, encoding="utf-8") as fh:
+            body = fh.read()
+    except Exception as exc:                            # noqa: BLE001 - reported below
+        first_same, body = False, "raised %r" % (exc,)
+    finally:
+        _ospath.expanduser, _tf.gettempdir, os.remove = saved_x, saved_t, saved_rm
+        shutil.rmtree(sb, ignore_errors=True)
+    check(first_same and calls == [True, True] and '"name": "x"' in body
+          and not [p for p in removed if p.endswith(os.sep + "settings.json")],
+          "[fix] R213-2 (f) the panel home: a stale settings.json is replaced in one step (os.replace, never os.remove "
+          "first), a link that is already the user's file is kept", repr((first_same, calls, body[:40], removed))[:300])
+
+    # (g) the registry
+    reg = rt.load_registry(overlay=False)
+    ch = reg.get("channels") or {}
+    groups = reg.get("groups") or {}
+    qc = ("qcdeepseekv4pro0813", "qcdeepseekv4pro", "qcglm54")
+    bad = [c for c in qc if not ((ch.get(c) or {}).get("kind") == "qwencli" and (ch.get(c) or {}).get("effort") == "max"
+                                 and "max" in ((ch.get(c) or {}).get("supported_efforts") or [])
+                                 and (ch.get(c) or {}).get("cost") == "subscription"
+                                 and (ch.get(c) or {}).get("distribution") == "both"
+                                 and (ch.get(c) or {}).get("explicit_only") is True
+                                 and (ch.get(c) or {}).get("enabled") is True)]
+    models = {c: (ch.get(c) or {}).get("model") for c in qc}
+    check(not bad and models == {"qcdeepseekv4pro0813": "deepseek-v4-pro-0813", "qcdeepseekv4pro": "deepseek-v4-pro",
+                                 "qcglm54": "glm-5.4"},
+          "R213-2 (g) three qwencli channels on the Token Plan ids, effort max (in their supported list), cost "
+          "subscription, distribution both, explicit_only in the kit", repr((bad, models)))
+    voice = (groups.get("deepseekv4pro") or {}).get("channels")
+    casc = [list(x) for x in reg.get("_cascade_groups") or [] if "ordeepseekv4pro" in x]
+    fam = {"deepseek v4 pro", "deepseek-v4-pro", "v4 pro", "дипсик v4"}
+    g_al = set((groups.get("deepseekv4pro") or {}).get("aliases") or [])
+    or_al = {a for m in ((ch.get("ordeepseekv4pro") or {}).get("models") or {}).values() for a in m.get("aliases") or []}
+    glm_al = {a for m in ((ch.get("qcglm54") or {}).get("models") or {}).values() for a in m.get("aliases") or []}
+    check(voice == ["qcdeepseekv4pro0813", "qcdeepseekv4pro", "ordeepseekv4pro"] and casc == [voice]
+          and fam <= g_al and not (fam & or_al) and {"glm 5.4", "glm-5.4", "глм 5.4"} <= glm_al,
+          "[fix] R213-2 (g) group deepseekv4pro = its cascade (Token Plan 0813 -> Token Plan -> OpenRouter); the family "
+          "words on the group, none on ordeepseekv4pro's model (ledger R211-2 #2); GLM 5.4's words on qcglm54",
+          repr((voice, casc, sorted(fam - g_al), sorted(fam & or_al), sorted(glm_al)))[:300])
+    check({"qcdeepseekv4pro0813", "qcdeepseekv4pro"} <= set((groups.get("deepseek") or {}).get("channels") or [])
+          and "qcglm54" in ((groups.get("glm") or {}).get("channels") or [])
+          and set(qc) <= set((groups.get("cli") or {}).get("channels") or []),
+          "R213-2 (g) the new channels sit in their family groups (deepseek, glm) and in cli",
+          repr([g for g in ("deepseek", "glm", "cli") if not set(qc) & set((groups.get(g) or {}).get("channels") or [])]))
+
+    # (h) the plans
+    def on(plan):
+        return sorted(c for c, v in (plan or {}).items() if v.get("enabled"))
+
+    four = set(qc) | {"ordeepseekv4pro"}
+    p_kit = rt.resolve(_copy.deepcopy(reg), panel="standard")
+    check(not (set(on(p_kit)) & four),
+          "R213-2 (h) the kit's standard panel starts none of the four (DeepSeek V4 Pro off by default: the operator "
+          "2026-11-17; GLM 5.4 by name only)", repr(sorted(set(on(p_kit)) & four)))
+    op = _copy.deepcopy(reg)
+    for c in ("qcdeepseekv4pro0813", "qcdeepseekv4pro"):
+        op["channels"][c]["explicit_only"] = False
+    op["channels"]["ordeepseekv4pro"]["explicit_only"] = False
+    op["channels"]["ordeepseekv4pro"]["only_with_subscription"] = True
+    p_op = rt.resolve(op, panel="standard")
+    ds = [c for c in on(p_op) if c in four]
+    check(ds == ["qcdeepseekv4pro0813"],
+          "[fix] R213-2 (h) the operator's settings: the standard panel holds ONE DeepSeek V4 Pro voice, the Token Plan "
+          "copy, and no GLM 5.4", repr(ds))
+    try:
+        p_glm, e_glm = rt.resolve(_copy.deepcopy(reg), route="только глм 5.4"), ""
+    except rt.RouteError as exc:
+        p_glm, e_glm = None, str(exc)
+    check(on(p_glm) == ["qcglm54"], "[fix] R213-2 (h) «только глм 5.4» -> qcglm54 alone", e_glm[:200] or repr(on(p_glm)))
+
+    # (i) readiness: the exact model id in the user's Qwen Code settings
+    td = tempfile.mkdtemp(prefix="r2132-ready-")
+    old = os.environ.get("QWEN_HOME")
+    res = []
+    try:
+        os.environ["QWEN_HOME"] = td
+        with open(os.path.join(td, "settings.json"), "w", encoding="utf-8") as fh:
+            json.dump({"modelProviders": {"openai": [{"id": "deepseek-v4-pro-0813"}]}}, fh)
+        res = [o._qwen_model_problem(ch.get(c) or {}) for c in qc]
+    except Exception as exc:                            # noqa: BLE001 - reported below
+        res = ["CRASH %r" % (exc,)]
+    finally:
+        if old is None:
+            os.environ.pop("QWEN_HOME", None)
+        else:
+            os.environ["QWEN_HOME"] = old
+        shutil.rmtree(td, ignore_errors=True)
+    check(len(res) == 3 and res[0] is None and isinstance(res[1], str) and "deepseek-v4-pro" in res[1]
+          and isinstance(res[2], str) and "glm-5.4" in res[2],
+          "R213-2 (i) readiness = the exact id in the user's Qwen Code settings: 0813 declared -> ready; the bare "
+          "deepseek-v4-pro (a prefix of it) and glm-5.4 not declared -> a reason naming the model", repr(res)[:300])
 
 
 def suite_r210_codex63_agy_helium():
@@ -29493,6 +29992,9 @@ def suite_r171_nvidia_deepseek():
         the hole that leaked an operator's admin page in a panel on 2026-10-24 - and still allows a public address;
         A4 (R171 И-5): mapped IPv6, NAT64, 6to4, ULA, loopback, capitals, trailing dot on every CI leg;
     (f) A6 (R171 И-5): when both NVIDIA channels are not ready, the fallback prints OFF in this run.
+    R211-2 (2026-12-26): NVIDIA retired the model (HTTP 410, end of life 2026-11-16) - nvdeepseekv41flash ships OFF
+    (named only), the Go copy falls back to the paid copy directly, and where the Go plan is not listed the paid
+    copy carries the voice (twin_only, R181 И-4). (a), (c), (d), (f) say so.
     """
     import copy
     import citecheck as cc
@@ -29503,13 +30005,15 @@ def suite_r171_nvidia_deepseek():
     d, g = ch.get("nvdeepseekv41flash") or {}, ch.get("nvglm53flash") or {}
     casc = [grp for grp in (reg.get("_cascade_groups") or []) if "nvdeepseekv41flash" in grp]
     check(d.get("kind") == "oai" and d.get("provider") == "nvidia" and d.get("panel") == "cheap"
-          and d.get("enabled") is True and d.get("distribution") == "both" and d.get("cost") == "free"
+          and d.get("enabled") is False and "410" in str(d.get("_enabled_r211_2") or "")
+          and d.get("distribution") == "both" and d.get("cost") == "free"
           and d.get("model") == "deepseek-ai/deepseek-v4.1-flash" and (d.get("reasoning") or {}).get("effort") == "max"
           and d.get("max_tokens") == 131072 and d.get("timeout") == "61m"
           and (d.get("fetch_tool") or {}).get("enabled") is True and (d.get("web") or {}).get("enabled") is False
           and d.get("fallback") == "ordeepseekv41flash" and casc
           and casc[0][:2] == ["ocdeepseekv41flashgo", "nvdeepseekv41flash"],
-          "R171 (a) nvdeepseekv41flash: oai/nvidia, cheap, ships on, free, effort max, 131072, 61m, fetch_url, no "
+          "R171 (a) nvdeepseekv41flash: oai/nvidia, cheap, ships OFF since R211-2 (NVIDIA 410, its dated note), free, "
+          "effort max, 131072, 61m, fetch_url, no "
           "search, fallback ordeepseekv41flash (R181 И-2: the paid copy of the same model; was nvglm53flash), the first "
           "free member of DeepSeek V4.1 Flash's cascade, after the Go copy (R181)",
           repr((d.get("kind"), d.get("provider"), d.get("enabled"), d.get("distribution"), d.get("model"),
@@ -29537,14 +30041,15 @@ def suite_r171_nvidia_deepseek():
         pc = rt.resolve(copy.deepcopy(reg), tier="max", ready=nogo, panel="cheap")
         pc = pc[0] if isinstance(pc, tuple) else pc
         run = sorted(n for n, v in pc.items() if v.get("enabled"))
-        fb = (pc.get("nvdeepseekv41flash") or {}).get("fallback") or {}
     except Exception as exc:  # noqa: BLE001
-        run, fb = "RAISED %r" % exc, {}
-    check(isinstance(run, list) and "nvdeepseekv41flash" in run and not any("step5" in n for n in run)
-          and fb.get("channel") == "ordeepseekv41flash" and not fb.get("off"),
-          "R171 (c) where the Go plan is not listed (R181) the cheap plan runs nvdeepseekv41flash with its paid DeepSeek "
-          "fallback armed (R181 И-2; SUPERSEDED: its GLM fallback) and no Step 5 channel",
-          repr((run, fb.get("channel"), fb.get("off"))))
+        run = "RAISED %r" % exc
+    dsw = " ".join(str(w) for w in (pc.get("ordeepseekv41flash") or {}).get("why") or []) if isinstance(run, list) else ""
+    check(isinstance(run, list) and "nvdeepseekv41flash" not in run and "ordeepseekv41flash" in run
+          and not any("step5" in n for n in run) and "PAID" in dsw,
+          "R171 (c) where the Go plan is not listed (R181) the cheap plan runs the paid DeepSeek copy, printed PAID, "
+          "and no Step 5 channel (R211-2: the NVIDIA copy is off - 410; SUPERSEDED: «runs nvdeepseekv41flash with its "
+          "paid DeepSeek fallback armed», before that its GLM fallback)",
+          repr((run, dsw[:160])))
     groups = reg.get("groups") or {}
     fam = {w: sorted((groups.get(w) or {}).get("channels") or []) for w in ("deepseek", "glm")}
     try:
@@ -29558,11 +30063,11 @@ def suite_r171_nvidia_deepseek():
           and {"orglm53", "nvglm53flash"} <= set(fam["glm"])
           and "дипсик" in ((groups.get("deepseek") or {}).get("aliases") or [])
           and isinstance(no_ds, list) and not any(n in no_ds for n in ("nvdeepseekv41flash", "ocdeepseekv41flashgo"))
-          and fb_g.get("channel") == "nvdeepseekv41flash" and not fb_g.get("off")
-          and (fb_g.get("then") or {}).get("channel") == "ordeepseekv41flash" and (fb_g.get("then") or {}).get("off")
+          and fb_g.get("channel") == "ordeepseekv41flash" and fb_g.get("off") and "then" not in fb_g
           and only_ds == ["ocdeepseekv41flashgo"],
           "R171 (d) «deepseek» / «дипсик» and «glm» are family groups: «не используй deepseek» drops every DeepSeek V4.1 "
-          "Flash transport; «не используй openrouter» turns the voice's paid second link off (R181 И-2; SUPERSEDED: «не "
+          "Flash transport; «не используй openrouter» turns the voice's paid fallback off (R211-2: the first link now; "
+          "R181 И-2: the second link; SUPERSEDED: «не "
           "используй glm» turned a GLM fallback off); «только дипсик» runs ONE DeepSeek voice in the cheap panel - the Go "
           "copy where it is ready (R181; was the NVIDIA copy)", repr((fam, no_ds, fb_g, only_ds)))
     # A4 (R171 И-5): address forms that every CI leg must prove.
@@ -29603,11 +30108,10 @@ def suite_r171_nvidia_deepseek():
     except Exception as exc:  # noqa: BLE001
         ds_nk, fb_nk = {"err": repr(exc)}, {}
     check(ds_nk.get("enabled") and fb_nk.get("channel") == "ordeepseekv41flash" and not fb_nk.get("off")
-          and (fb_nk.get("skipped") or {}).get("channel") == "nvdeepseekv41flash"
-          and "cannot run" in str((fb_nk.get("skipped") or {}).get("why", "")) and "then" not in fb_nk,
+          and not fb_nk.get("skipped") and "then" not in fb_nk,
           "R171 (f) when both NVIDIA channels are not ready, DeepSeek still appears in the plan (its Go copy since R181); "
-          "its NVIDIA step cannot run, so the fallback is the PAID copy directly, the skipped step named with its "
-          "reason, never a third (SUPERSEDED 2026-11-15, R181 И-4: was «NVIDIA fallback OFF, nothing behind it» - the "
+          "the fallback is the PAID copy directly, never a third (R211-2: there is no NVIDIA step any more, so none is "
+          "skipped; SUPERSEDED «its NVIDIA step cannot run ... the skipped step named with its reason»; SUPERSEDED 2026-11-15, R181 И-4: was «NVIDIA fallback OFF, nothing behind it» - the "
           "kit world W7)", repr((ds_nk.get("enabled"), fb_nk)))
 
 
